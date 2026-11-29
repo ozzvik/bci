@@ -60,6 +60,11 @@
     <div class="muted small" style="margin-top:4px">קו מלא: VPD אוויר (חיישן התחנה) · קו מקווקו: VPD עלה (Seymour, לפי טמפרטורת העלה)</div>
   </section>
 
+  <section class="card" id="soilCard">
+    <h2>מצע ונקז <span class="muted small">(Seymour · אינדור 1 · לחיצה על אריח = גרף)</span></h2>
+    <div class="tiles" id="soilTiles"><div class="msg">טוען…</div></div>
+  </section>
+
   <section class="card" id="specCard">
     <h2>ספקטרום האור <span class="muted small">(Seymour · אינדור 1)</span></h2>
     <div id="specNow"><div class="msg">טוען…</div></div>
@@ -133,6 +138,20 @@ const SPEC_DEV = '84901ec0-122a-11f1-b902-5ff1ea8c4cf9';
 const SPEC = [['incomingPurple415nm', 415, '#7b2ff7'], ['incomingBlue445nm', 445, '#2f5bff'], ['incomingCyan480nm', 480, '#00b4e6'], ['incomingGreen515nm', 515, '#00c060'],
   ['incomingLime555nm', 555, '#9ccf00'], ['incomingYellow590nm', 590, '#f5c400'], ['incomingOrange630nm', 630, '#ff7a00'], ['incomingRed680nm', 680, '#e0202a']];
 const SP = { at: 0, days: 0, p: null, d: null };
+/* runoff EC (per irrigation) and substrate moisture from the two Seymour runoff sensors of Indoor 1 */
+let SOIL_AT = 0;
+async function soilLoad() {
+  if (Date.now() - SOIL_AT < 5 * 60000) return; SOIL_AT = Date.now();
+  try {
+    const [N, S] = await Promise.all([seyKeys(SEY_DRAIN.N, 'irrigationCycleEC,soilMoisture', 3), seyKeys(SEY_DRAIN.S, 'irrigationCycleEC,soilMoisture', 3)]);
+    const last = (a) => a && a.length ? a[a.length - 1] : null;
+    const dN = last(N.irrigationCycleEC), dS = last(S.irrigationCycleEC), mS = last(S.soilMoisture), mN = last(N.soilMoisture);
+    const when = (x) => x ? dm(x[0]) + ' ' + hm(x[0]) : 'אין נתון';
+    $('soilTiles').innerHTML = [tile('EC נקז דרום', dS ? fmt(dS[1], 2) : '—', 'mS/cm', 'נקז אחרון ' + when(dS)), tile('EC נקז צפון', dN ? fmt(dN[1], 2) : '—', 'mS/cm', 'נקז אחרון ' + when(dN)),
+      tile('לחות מצע', mS ? fmt(mS[1], 1) : '—', '%', 'דרום · ' + (mS ? ago(mS[0]) : '')), tile('לחות מצע צפון', mN ? fmt(mN[1], 1) : '—', '%', 'צפון · ' + (mN ? ago(mN[0]) : ''))].join('');
+    const t = $('soilTiles').querySelectorAll('.tile'); if (t[3]) t[3].dataset.chart = 'moistN';
+  } catch (e) { SOIL_AT = 0; $('soilTiles').innerHTML = '<div class="msg">' + esc(e.message) + '</div>'; }
+}
 function specLoad() {
   const days = Math.min(7, Math.max(1, G.range));
   if (SP.d && days <= SP.days && Date.now() - SP.at < 10 * 60000) { specDraw(); return; }
@@ -189,7 +208,7 @@ function charts() {
     chart($('sChart'), { t0, t1, height: 120, yl: { min: Math.min(0, ...sv), max: Math.max(10, ...sv) * 1.1 }, series: [{ pts: hours, color: 'var(--green)', bars: 3600000 }] });
   } else { $('wChart').innerHTML = '<div class="msg">אין קריאות בטווח הזה</div>'; $('sChart').innerHTML = ''; }
   noiseChart(t0, t1);
-  specLoad();
+  specLoad(); soilLoad();
   const air = P.air.filter((p) => p.t >= t0);
   $('airCard').style.display = air.length ? '' : 'none';
   if (air.length) {
