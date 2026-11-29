@@ -20,7 +20,9 @@
 </header>
 
 <main class="wrap grid">
-  <section class="grid two">
+  <!-- every card can be moved / hidden in the settings ("סדר הכרטיסים בדף חדר הגידול") -->
+  <div class="grid" data-lay="grow">
+  <section class="grid two" data-sec="top">
     <div>
       <div class="photo" id="photo"><div class="empty">טוען תמונה…</div></div>
       <div class="strip" id="strip"></div>
@@ -38,21 +40,27 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" data-sec="weight">
     <h2>משקל וייבוש לאורך זמן
       <span class="r"><span class="seg" id="range"><button data-d="1">24 ש׳</button><button data-d="3" class="on">3 ימים</button><button data-d="7">שבוע</button><button data-d="14">14 ימים</button></span></span>
     </h2>
     <div class="legend"><span><i style="background:var(--green)"></i>משקל</span><span><i class="dash" style="color:var(--muted)"></i>משקל מלא</span><span><i class="dash" style="color:var(--amber)"></i>סף השקיה</span><span><i style="background:var(--blue);height:8px;width:8px;border-radius:4px"></i>השקיה</span><span><i style="background:var(--night);height:10px"></i>לילה</span></div>
     <div class="chart" id="wChart"></div>
-    <h2 style="margin-top:14px">קצב ייבוש <span class="muted small">(גרם לשעה)</span></h2>
+  </section>
+
+  <section class="card" data-sec="dry">
+    <h2>קצב ייבוש <span class="muted small">(גרם לשעה)</span></h2>
     <div class="chart" id="sChart"></div>
-    <h2 style="margin-top:14px">רעש במשקל <span class="muted small">(גרם · האם הקפיצות חשמליות?)</span></h2>
+  </section>
+
+  <section class="card" data-sec="noise">
+    <h2>רעש במשקל <span class="muted small">(גרם · האם הקפיצות חשמליות?)</span></h2>
     <div class="legend"><span><i style="background:var(--violet)"></i>ריצוד – רעש חשמלי</span><span><i style="background:var(--muted)"></i>פיזור ב-5 דק׳ (כולל שינוי אמיתי)</span><span><i style="background:var(--red);height:8px"></i>קריאות שבורות</span></div>
     <div class="chart" id="nChart"></div>
     <div class="muted small">רעש חשמלי = הקו הסגול קופץ כשהאור נדלק. חימום מהמנורה = המשקל עולה בהדרגה והקו הסגול נשאר נמוך.</div>
   </section>
 
-  <section class="card" id="airCard">
+  <section class="card" id="airCard" data-sec="air">
     <h2>טמפרטורה, לחות ו-VPD</h2>
     <div class="legend"><span><i style="background:var(--amber)"></i>טמפרטורה (°C)</span><span><i style="background:var(--blue)"></i>לחות (%)</span><span><i style="background:var(--green)"></i>VPD (kPa)</span><span><i style="background:color-mix(in srgb,var(--green) 15%,transparent);height:10px"></i>טווח VPD טוב 0.8–1.5</span></div>
     <div class="chart" id="aChart"></div>
@@ -60,12 +68,12 @@
     <div class="muted small" style="margin-top:4px">קו מלא: VPD אוויר (חיישן התחנה) · קו מקווקו: VPD עלה (Seymour, לפי טמפרטורת העלה)</div>
   </section>
 
-  <section class="card" id="soilCard">
+  <section class="card" id="soilCard" data-sec="soil">
     <h2>מצע ונקז <span class="muted small">(Seymour · אינדור 1 · לחיצה על אריח = גרף)</span></h2>
     <div class="tiles" id="soilTiles"><div class="msg">טוען…</div></div>
   </section>
 
-  <section class="card" id="specCard">
+  <section class="card" id="specCard" data-sec="spec">
     <h2>ספקטרום האור <span class="muted small">(Seymour · אינדור 1)</span></h2>
     <div id="specNow"><div class="msg">טוען…</div></div>
     <h2 style="margin-top:14px">יחס כחול : אדום לאורך זמן</h2>
@@ -73,10 +81,11 @@
     <div class="muted small" style="margin-top:4px">ערכים יחסיים של חיישן Seymour (לא אנרגיה מוחלטת) – טובים להשוואה בין ימים ולזיהוי שינוי בתאורה. כחול = 415–480 ננומטר, אדום = 630–680.</div>
   </section>
 
-  <section class="card">
+  <section class="card" data-sec="days">
     <h2>לפי יום</h2>
     <div class="scroll"><table><thead><tr><th>תאריך</th><th class="n">יום</th><th class="n">השקיות</th><th class="n">מים שנכנסו</th><th class="n">ירידה</th><th class="n">ייבוש מקס׳</th><th class="n">VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div>
   </section>
+  </div>
   <div class="msg" id="msg"></div>
   <div class="foot">BCI · חדר גידול · <a href="#" id="admin" class="muted">הגדרות מחזור ויישור מצלמות באדמין</a></div>
 </main>
@@ -208,7 +217,8 @@ function charts() {
     chart($('sChart'), { t0, t1, height: 120, yl: { min: Math.min(0, ...sv), max: Math.max(10, ...sv) * 1.1 }, series: [{ pts: hours, color: 'var(--green)', bars: 3600000 }] });
   } else { $('wChart').innerHTML = '<div class="msg">אין קריאות בטווח הזה</div>'; $('sChart').innerHTML = ''; }
   noiseChart(t0, t1);
-  specLoad(); soilLoad();
+  const shown = (id) => { const e = $(id); return e && !e.classList.contains('lay-hide'); };
+  if (shown('specCard')) specLoad(); if (shown('soilCard')) soilLoad();
   const air = P.air.filter((p) => p.t >= t0);
   $('airCard').style.display = air.length ? '' : 'none';
   if (air.length) {
