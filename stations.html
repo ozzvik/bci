@@ -59,15 +59,18 @@ const OFF_MIN = 20;                                         // no data for 20 mi
 function card(s) {
   const lastT = s.last ? Date.parse(s.last) : 0, off = !lastT || Date.now() - lastT > OFF_MIN * 60000;
   const T = [];
-  if (s.w != null) T.push(tile('משקל', fmt(s.w, 0), 'g', s.wAt ? hm(Date.parse(s.wAt)) : ''));
+  // every tile opens its own chart: the key says which device / sensor / value (see metricOf in app.js)
+  const ch = (html, key, n, u, d) => html.replace('<div class="tile', '<div data-chart="' + esc(key) + '"' + (n ? ' data-chart-n="' + esc(n) + '"' : '') + (u ? ' data-chart-u="' + esc(u) + '"' : '') + (d != null ? ' data-chart-d="' + d + '"' : '') + ' class="tile');
+  const nm = s.name || s.id;
+  if (s.w != null) T.push(ch(tile('משקל', fmt(s.w, 0), 'g', s.wAt ? hm(Date.parse(s.wAt)) : ''), 'pw|' + s.id + '|w'));
   if (s.t != null) {
     const v = vpdOf(s.t, s.h);
-    T.push(tile('טמפ׳', fmt(s.t, 1), '°C', ''), tile('לחות', fmt(s.h, 0), '%', ''), tile('VPD', fmt(v, 2), 'kPa', '', vpdState(v)));
+    T.push(ch(tile('טמפ׳', fmt(s.t, 1), '°C', ''), 'pw|' + s.id + '|t'), ch(tile('לחות', fmt(s.h, 0), '%', ''), 'pw|' + s.id + '|h'), ch(tile('VPD', fmt(v, 2), 'kPa', '', vpdState(v)), 'vpd'));
   }
   Object.keys(s.sensors || {}).sort((a, b) => a - b).forEach((id) => {
-    const x = s.sensors[id], def = SENSOR[id];
-    if (def) def.tiles(x.v, (s.cal || {})[id]).forEach((t) => T.push(tile(t[0], t[1], t[2], t[3])));
-    else T.push(tile('מכשיר ' + id, x.v.map((n) => fmt(n, 2)).join(' · '), '', ''));
+    const x = s.sensors[id], def = SENSOR[id], c = (s.cal || {})[id];
+    if (def) def.tiles(x.v, c).forEach((t, i) => T.push(ch(tile(t[0], t[1], t[2], t[3]), 'st|' + s.id + '|' + id + '|' + i + '|' + (def.ec && i === 0 && c ? 1 : 0), t[0] + ' · ' + nm, t[2] || (def.ec && i === 0 ? 'גולמי' : ''), t[0] === 'LUX' || t[0] === 'PPFD' ? 0 : t[0].indexOf('טמפ׳') >= 0 ? 1 : 2)));
+    else T.push(ch(tile('מכשיר ' + id, x.v.map((n) => fmt(n, 2)).join(' · '), '', ''), 'st|' + s.id + '|' + id + '|0|0', 'מכשיר ' + id + ' · ' + nm, '', 2));
   });
   const title = s.name || s.id;
   const ed = editing === s.id ? '<div class="ed"><div class="form">' +
