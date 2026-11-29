@@ -644,6 +644,7 @@ applyLook();
 /* the order / hidden cards of a page: <div data-lay="home"> with children <… data-sec="room"> */
 const LAYOUTS = {
   home: [['alerts', 'התראות'], ['room', 'חדר פריחה (מדדים)'], ['chart', 'גרף 48 שעות'], ['prop', 'ריבוי'], ['caro', 'אזורים (קרוסלה)']],
+  grow: [['top', 'תמונה + מדדים עכשיו'], ['weight', 'משקל וייבוש לאורך זמן'], ['dry', 'קצב ייבוש'], ['noise', 'רעש במשקל (אבחון)'], ['air', 'טמפרטורה, לחות ו-VPD'], ['soil', 'מצע ונקז (Seymour)'], ['spec', 'ספקטרום האור'], ['days', 'טבלה לפי יום']],
   batch: [['fert', 'דישון לשלב'], ['notes', 'הערות לשלב'], ['tasks', 'משימות השלב'], ['cf', 'CannaFlow · גאנט'], ['photo', 'תמונה אחרונה'], ['links', 'קישורים']],
 };
 function applyLayout(root) {
