@@ -581,7 +581,7 @@ function openMetric(key, ph, meta) {
 function metricTiles(box, ph) { window.PH_NOW = ph; box.querySelectorAll('[data-m]').forEach((el) => { el.style.cursor = 'pointer'; el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openMetric(el.dataset.m, ph); }; }); }
 /* every other tile in the app: its name tells which chart it opens (a tile can also say it itself with data-chart="key").
    Done for all pages at once – tiles drawn later are picked up as they appear. */
-const TILE_CHART = { 'VPD': 'vpd', 'VPD אוויר': 'vpd', 'טמפרטורה': 'temp', 'טמפ׳': 'temp', 'טמפ׳ · לחות': 'temp', 'לחות': 'rh', 'ייבוש': 'db', 'ייבוש מקס׳': 'db', 'משקל': 'w',
+const TILE_CHART = { 'VPD': 'vpd', 'VPD אוויר': 'vpd', 'טמפרטורה': 'temp', 'טמפ׳': 'temp', 'טמפ׳ · לחות': 'temp', 'לחות': 'rh', 'ייבוש': 'db', 'ייבוש (דרייבק)': 'db', 'ייבוש מקס׳': 'db', 'משקל': 'w',
   'VPD עלה': 'leaf', 'טמפ׳ עלה': 'leaft', 'PPFD': 'ppfd', 'CO2': 'co2', 'CO₂': 'co2', 'כחול : אדום': 'br', 'EC נקז צפון': 'drainN', 'EC נקז דרום': 'drainS', 'לחות מצע': 'moistS' };
 function tileLabel(el) { const l = el.querySelector('.l'); return l ? l.textContent.replace(/\s+/g, ' ').trim() : ''; }
 function chartify(root) {
