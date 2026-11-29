@@ -141,8 +141,11 @@ function chart(el, o) {
   (o.bands || []).forEach((b) => { s += '<rect x="' + L + '" y="' + yl(b[1]).toFixed(1) + '" width="' + (W - L - R) + '" height="' + Math.max(0, yl(b[0]) - yl(b[1])).toFixed(1) + '" fill="' + b[2] + '"/>'; });
   niceTicks(o.yl.min, o.yl.max, 4).forEach((v) => { const y = yl(v).toFixed(1); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="var(--grid)"/><text x="' + (L - 6) + '" y="' + y + '" dy="4" text-anchor="end">' + (o.yl.fmt ? o.yl.fmt(v) : fmt(v)) + '</text>'; });
   if (o.yr) niceTicks(Math.min(o.yr.min, o.yr.max), Math.max(o.yr.min, o.yr.max), 4).forEach((v) => { const t = o.yr.fmt ? o.yr.fmt(v) : fmt(v); if (t) s += '<text x="' + (W - R + 5) + '" y="' + yr(v).toFixed(1) + '" dy="4">' + t + '</text>'; });
-  const spanD = (o.t1 - o.t0) / DAY, stepH = spanD <= 1.2 ? 6 : spanD <= 4 ? 12 : 24, every = Math.max(1, Math.ceil(spanD / (W < 500 ? 5 : 10)));
-  const first = new Date(o.t0); first.setMinutes(0, 0, 0); first.setHours(Math.ceil(first.getHours() / stepH) * stepH);
+  // time labels: every 30 min for a few hours, then 1 / 2 / 3 / 6 / 12 hours, then days
+  const spanD = (o.t1 - o.t0) / DAY, spanH = spanD * 24, narrow = W < 500;
+  const stepH = spanH <= (narrow ? 2.5 : 4) ? 0.5 : spanH <= (narrow ? 5 : 8) ? 1 : spanH <= (narrow ? 10 : 16) ? 2 : spanH <= (narrow ? 15 : 24) ? 3 : spanD <= 1.2 ? 6 : spanD <= 4 ? 12 : 24, every = Math.max(1, Math.ceil(spanD / (narrow ? 5 : 10)));
+  const first = new Date(o.t0); first.setSeconds(0, 0);
+  if (stepH < 1) first.setMinutes(Math.ceil(first.getMinutes() / 30) * 30); else { if (first.getMinutes()) first.setHours(first.getHours() + 1); first.setMinutes(0); first.setHours(Math.ceil(first.getHours() / stepH) * stepH); }
   for (let t = first.getTime(), k = 0; t <= o.t1; t += stepH * 3600000) { const d = new Date(t), mid = d.getHours() === 0; if (stepH === 24 && (k++ % every)) continue; s += '<text x="' + x(t).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + (mid || stepH === 24 ? dm(t) : hm(t)) + '</text>'; }
   (o.series || []).forEach((se) => {
     const y = se.axis === 'r' ? yr : yl; let d = '', prev = null;
@@ -474,7 +477,7 @@ function rangeSeg(el, opts, onChange) {
   draw(); return () => h;
 }
 /* ---------- one measured value, big: chart for a chosen range, min / avg / max, and the numbers as a CSV file ---------- */
-/* ---------- the big chart of one parameter: tap any tile → its chart (the last 2 days first), another range or dates, CSV ----------
+/* ---------- the big chart of one parameter: tap any tile → its chart (the last 2 hours first), another range or dates, CSV ----------
    Every metric: name, unit, colour, decimals, and where its points come from:
    of(P)       – from the grow data (station air + scale of the batch), or
    load(days)  – its own data (Seymour, the station sensors ...), [[t, value], ...] */
@@ -538,8 +541,8 @@ function openMetric(key, ph, meta) {
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   const close = () => { ov.remove(); document.body.style.overflow = ''; };
   ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); };
-  let pts = [], H = 48, from = null, to = null, loadedDays = 0;           // H = hours back from now; from/to = chosen dates (ms)
-  const opts = [[24, '24 שע׳'], [48, 'יומיים'], [72, '3 ימים'], [168, 'שבוע'], [336, '14 יום'], [720, '30 יום'], [0, '📅 תאריכים']];
+  let pts = [], H = 2, from = null, to = null, loadedDays = 0;           // H = hours back from now; from/to = chosen dates (ms)
+  const opts = [[2, '2 שע׳'], [6, '6 שע׳'], [12, '12 שע׳'], [24, '24 שע׳'], [48, 'יומיים'], [168, 'שבוע'], [720, '30 יום'], [0, '📅 תאריכים']];
   const range = () => from != null ? [from, to] : [Date.now() - H * 3600000, Date.now()];
   const seg = () => { $('mxR').innerHTML = opts.map((o) => '<button class="' + ((o[0] === 0 ? from != null : from == null && o[0] === H) ? 'on' : '') + '" data-h="' + o[0] + '">' + o[1] + '</button>').join('');
     $('mxR').querySelectorAll('button').forEach((b) => b.onclick = () => { const h = +b.dataset.h; if (!h) { $('mxD').hidden = false; return; } H = h; from = to = null; $('mxD').hidden = true; seg(); load(); }); };
