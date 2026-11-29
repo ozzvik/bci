@@ -474,54 +474,134 @@ function rangeSeg(el, opts, onChange) {
   draw(); return () => h;
 }
 /* ---------- one measured value, big: chart for a chosen range, min / avg / max, and the numbers as a CSV file ---------- */
+/* ---------- the big chart of one parameter: tap any tile → its chart (the last 2 days first), another range or dates, CSV ----------
+   Every metric: name, unit, colour, decimals, and where its points come from:
+   of(P)       – from the grow data (station air + scale of the batch), or
+   load(days)  – its own data (Seymour, the station sensors ...), [[t, value], ...] */
+const SEY_IN1 = 'אינדור 1', SEY_DRAIN = { N: '26f18800-0021-11f1-b902-5ff1ea8c4cf9', S: '35c352f0-0021-11f1-b902-5ff1ea8c4cf9' }, SEY_CLIM = '84901ec0-122a-11f1-b902-5ff1ea8c4cf9';
+const MXC = {};                                             // small cache of loaded data, 5 minutes
+async function mxGet(k, f) { const c = MXC[k]; if (c && Date.now() - c.at < 5 * 60000) return c.p; const p = f(); MXC[k] = { at: Date.now(), p }; p.catch(() => delete MXC[k]); return p; }
+async function seyIn1(days, k) {
+  const j = await mxGet('sey' + days, () => api('action=seymour&days=' + days));
+  const s = (j.sensors || []).find((x) => String(x.label).indexOf(SEY_IN1) >= 0) || (j.sensors || []).find((x) => (x.points || []).some((p) => p[k] != null));
+  return s ? s.points.map((p) => [Date.parse(p.at), p[k]]) : [];
+}
+async function seyKeys(id, keys, days) {
+  const j = await mxGet('sr' + id + keys + days, () => api('action=seyraw&id=' + id + '&keys=' + keys + '&days=' + Math.min(30, days)));
+  if (!j.ok) throw new Error(j.error || 'Seymour'); return j.data || {};
+}
+async function stSensor(dev, id, idx, days, useCal) {
+  const [j, st] = await Promise.all([mxGet('ss' + dev + days, () => api('action=sensors&days=' + Math.min(60, days) + '&device=' + encodeURIComponent(dev))), useCal ? mxGet('stations', () => api('action=stations')) : null]);
+  const c = useCal && st ? (((st.stations || []).find((x) => x.id === dev) || {}).cal || {})[id] : null;
+  return (j.points || []).filter((r) => String(r.id) === String(id)).map((r) => { const v = Number(r.v[idx]); return [Date.parse(r.at), c ? c.a * v + c.b : v]; });
+}
+async function plantW(dev, days, k) {
+  const j = await mxGet('pw' + days, () => api('action=plantweight&days=' + Math.min(120, days)));
+  return (j.points || []).filter((p) => p.device === dev && p[k] != null).map((p) => [Date.parse(p.at), Number(p[k])]);
+}
 const METRICS = {
   vpd:  { name: 'VPD', unit: 'kPa', color: COL.vpd, d: 2, of: (P) => P.air.map((p) => [p.t, p.vpd]), band: 'vpd' },
   temp: { name: 'טמפרטורה', unit: '°C', color: COL.temp, d: 1, of: (P) => P.air.map((p) => [p.t, p.temp]), band: 'temp' },
   rh:   { name: 'לחות', unit: '%', color: COL.rh, d: 0, of: (P) => P.air.map((p) => [p.t, p.rh]), band: 'rh' },
   db:   { name: 'ייבוש (dryback)', unit: '%', color: COL.w, d: 1, of: (P) => P.A.pts.map((p) => [p.t, p.db]), band: 'db' },
   w:    { name: 'משקל', unit: 'g', color: COL.w, d: 0, of: (P) => P.A.pts.map((p) => [p.t, p.w]) },
+  leaf: { name: 'VPD עלה · Seymour', unit: 'kPa', color: '#e879f9', d: 2, load: (d) => seyIn1(d, 'vpdLeaf'), band: 'vpd' },
+  leaft:{ name: 'טמפ׳ עלה · Seymour', unit: '°C', color: '#e879f9', d: 1, load: (d) => seyIn1(d, 'leaf') },
+  ppfd: { name: 'PPFD · Seymour', unit: 'µmol', color: '#f5c400', d: 0, load: (d) => seyIn1(d, 'ppfd') },
+  co2:  { name: 'CO₂ · Seymour', unit: 'ppm', color: '#94a3b8', d: 0, load: (d) => seyIn1(d, 'co2') },
+  br:   { name: 'יחס כחול : אדום · Seymour', unit: '', color: COL.rh, d: 2, load: async (d) => {
+    const D = await seyKeys(SEY_CLIM, 'incomingPurple415nm,incomingBlue445nm,incomingCyan480nm,incomingOrange630nm,incomingRed680nm,PAR', Math.min(d, 7)), T = {};
+    Object.keys(D).forEach((k) => D[k].forEach(([t, v]) => { (T[t] = T[t] || {})[k] = v; }));
+    return Object.keys(T).map(Number).sort((a, b) => a - b).map((t) => { const v = T[t]; return v.PAR > 20 && v.incomingRed680nm != null ? [t, (v.incomingPurple415nm + v.incomingBlue445nm + v.incomingCyan480nm) / ((v.incomingOrange630nm + v.incomingRed680nm) || 1)] : [t, null]; });
+  } },
+  drainN: { name: 'EC נקז · צפון (Seymour)', unit: 'mS/cm', color: COL.rh, d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'irrigationCycleEC', d)).irrigationCycleEC || [] },
+  drainS: { name: 'EC נקז · דרום (Seymour)', unit: 'mS/cm', color: COL.rh, d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'irrigationCycleEC', d)).irrigationCycleEC || [] },
+  moistS: { name: 'לחות מצע · דרום (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'soilMoisture', d)).soilMoisture || [] },
+  moistN: { name: 'לחות מצע · צפון (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'soilMoisture', d)).soilMoisture || [] },
 };
-/** opens the big view of a metric. ph = the targets in force (for the green band). The data comes from the server for the chosen range. */
-function openMetric(key, ph) {
-  const M = METRICS[key]; if (!M) return;
+/** keys made on the spot: st|device|sensorId|value#|cal(1/0)  – a station sensor;  pw|device|w/t/h  – a station's weight / air */
+function metricOf(key, meta) {
+  if (METRICS[key]) return METRICS[key];
+  const p = String(key).split('|'), m = meta || {};
+  if (p[0] === 'st') return { name: m.n || ('חיישן ' + p[2]) + ' · ' + p[1], unit: m.u || '', color: m.c || COL.vpd, d: m.d != null ? +m.d : 2, load: (d) => stSensor(p[1], p[2], +p[3] || 0, d, p[4] === '1') };
+  if (p[0] === 'pw') { const n = { w: ['משקל', 'g', 0, COL.w], t: ['טמפרטורה', '°C', 1, COL.temp], h: ['לחות', '%', 0, COL.rh] }[p[2]] || ['?', '', 1, COL.w]; return { name: n[0] + ' · ' + p[1], unit: n[1], color: n[3], d: n[2], load: (d) => plantW(p[1], d, p[2]) }; }
+  return null;
+}
+/** opens the big view of a metric. ph = the targets in force (for the green band). */
+function openMetric(key, ph, meta) {
+  const M = metricOf(key, meta); if (!M) return;
   const ov = document.createElement('div'); ov.className = 'mx';
-  ov.innerHTML = '<div class="mxb"><div class="mxh"><b><span class="dot" style="background:' + M.color + '"></span>' + M.name + ' <small>' + M.unit + '</small></b><span class="fl"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div>' +
-    '<div class="seg rng" id="mxR"></div><div class="mxv" id="mxV">טוען…</div><div class="chart" id="mxC"></div><div class="mxs" id="mxS"></div>' +
+  ov.innerHTML = '<div class="mxb"><div class="mxh"><b><span class="dot" style="background:' + M.color + '"></span>' + esc(M.name) + ' <small>' + esc(M.unit) + '</small></b><span class="fl"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div>' +
+    '<div class="seg rng" id="mxR"></div><div class="mxd" id="mxD" hidden><label>מ<input type="date" id="mxF"></label><label>עד<input type="date" id="mxT"></label><button class="btn" id="mxGo">הצג</button></div>' +
+    '<div class="mxv" id="mxV">טוען…</div><div class="chart" id="mxC"></div><div class="mxs" id="mxS"></div>' +
     '<div class="links"><button class="btn primary" id="mxCsv">⬇ ייצוא CSV</button></div></div>';
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   const close = () => { ov.remove(); document.body.style.overflow = ''; };
   ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); };
-  let pts = [], H = 48;
-  const opts = [[24, '24 שע׳'], [48, 'יומיים'], [168, '7 ימים'], [720, '30 יום']];
-  const seg = () => { $('mxR').innerHTML = opts.map((o) => '<button class="' + (o[0] === H ? 'on' : '') + '" data-h="' + o[0] + '">' + o[1] + '</button>').join(''); $('mxR').querySelectorAll('button').forEach((b) => b.onclick = () => { H = +b.dataset.h; seg(); load(); }); };
+  let pts = [], H = 48, from = null, to = null, loadedDays = 0;           // H = hours back from now; from/to = chosen dates (ms)
+  const opts = [[24, '24 שע׳'], [48, 'יומיים'], [72, '3 ימים'], [168, 'שבוע'], [336, '14 יום'], [720, '30 יום'], [0, '📅 תאריכים']];
+  const range = () => from != null ? [from, to] : [Date.now() - H * 3600000, Date.now()];
+  const seg = () => { $('mxR').innerHTML = opts.map((o) => '<button class="' + ((o[0] === 0 ? from != null : from == null && o[0] === H) ? 'on' : '') + '" data-h="' + o[0] + '">' + o[1] + '</button>').join('');
+    $('mxR').querySelectorAll('button').forEach((b) => b.onclick = () => { const h = +b.dataset.h; if (!h) { $('mxD').hidden = false; return; } H = h; from = to = null; $('mxD').hidden = true; seg(); load(); }); };
+  const today = dayKey(Date.now()); $('mxT').value = today; $('mxF').value = dayKey(Date.now() - 7 * DAY); $('mxF').max = $('mxT').max = today;
+  $('mxGo').onclick = () => { const f = Date.parse($('mxF').value + 'T00:00'), t = Date.parse($('mxT').value + 'T23:59:59'); if (!isFinite(f) || !isFinite(t) || t <= f) return; from = f; to = Math.min(t, Date.now()); seg(); load(); };
   const draw = () => {
-    const t1 = Date.now(), t0 = t1 - H * 3600000, P2 = pts.filter((p) => p[0] >= t0 && p[1] != null && isFinite(p[1])), v = P2.map((p) => p[1]);
+    const [t0, t1] = range(), P2 = pts.filter((p) => p[0] >= t0 && p[0] <= t1 && p[1] != null && isFinite(p[1])), v = P2.map((p) => p[1]);
     if (!v.length) { $('mxC').innerHTML = ''; $('mxV').textContent = 'אין נתונים בטווח הזה'; $('mxS').innerHTML = ''; return; }
-    const mn = arrMin(v), mx = arrMax(v), avg = v.reduce((a, b) => a + b, 0) / v.length, pad = (mx - mn) * 0.1 || 1, b = ph && M.band && ph[M.band];
+    const mn = arrMin(v), mx = arrMax(v), avg = v.reduce((a, b) => a + b, 0) / v.length, pad = (mx - mn) * 0.1 || Math.abs(mx) * 0.05 || 1, b = ph && M.band && ph[M.band];
     const lo = Math.min(mn, b ? b[0] : mn) - pad, hi = Math.max(mx, b ? b[1] : mx) + pad, last = P2[P2.length - 1];
-    $('mxV').innerHTML = '<b>' + fmt(last[1], M.d) + '</b> ' + M.unit + ' <span class="muted small">' + dm(last[0]) + ' ' + hm(last[0]) + (Date.now() - last[0] > 30 * 60000 ? ' · ⚠ ' + ago(last[0]) : '') + '</span>';
-    chart($('mxC'), { t0, t1, height: Math.min(360, Math.max(220, window.innerHeight * 0.4)), yl: { min: lo, max: hi, fmt: (x) => fmt(x, M.d) }, bands: b ? [[b[0], b[1], 'color-mix(in srgb, var(--green) 14%, transparent)']] : [],
-      series: [{ pts: P2, color: M.color, gap: 40 * 60000, width: 2 }],
-      onHover: (t) => { let best = null, bd = Infinity; P2.forEach((p) => { const d = Math.abs(p[0] - t); if (d < bd) { bd = d; best = p; } }); if (!best) return null; $('mxV').innerHTML = '<b>' + fmt(best[1], M.d) + '</b> ' + M.unit + ' <span class="muted small">' + dm(best[0]) + ' ' + hm(best[0]) + '</span>'; return { t: best[0], v: best[1] }; }, photos: true });
+    $('mxV').innerHTML = '<b>' + fmt(last[1], M.d) + '</b> ' + esc(M.unit) + ' <span class="muted small">' + dm(last[0]) + ' ' + hm(last[0]) + (from == null && Date.now() - last[0] > 30 * 60000 && !M.dots ? ' · ⚠ ' + ago(last[0]) : '') + '</span>';
+    chart($('mxC'), { t0, t1, height: Math.min(360, Math.max(220, window.innerHeight * 0.4)), tip: false, yl: { min: lo, max: hi, fmt: (x) => fmt(x, M.d) }, bands: b ? [[b[0], b[1], 'color-mix(in srgb, var(--green) 14%, transparent)']] : [],
+      series: [{ pts: P2, color: M.color, gap: M.dots ? 4 * DAY : 40 * 60000, width: 2 }],
+      markers: M.dots ? P2.map((p) => ({ t: p[0], color: M.color })) : undefined,
+      onHover: (t) => { let best = null, bd = Infinity; P2.forEach((p) => { const d = Math.abs(p[0] - t); if (d < bd) { bd = d; best = p; } }); if (!best) return null; $('mxV').innerHTML = '<b>' + fmt(best[1], M.d) + '</b> ' + esc(M.unit) + ' <span class="muted small">' + dm(best[0]) + ' ' + hm(best[0]) + '</span>'; return { t: best[0], v: best[1] }; }, photos: true });
     const inB = b ? v.filter((x) => x >= b[0] && x <= b[1]).length / v.length * 100 : null;
     $('mxS').innerHTML = [['מינימום', fmt(mn, M.d)], ['ממוצע', fmt(avg, M.d)], ['מקסימום', fmt(mx, M.d)]].concat(inB != null ? [['בטווח היעד', fmt(inB) + '%']] : []).concat([['מדידות', v.length]]).map((x) => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('');
   };
   const load = async () => {
+    const [t0] = range(), days = Math.max(1, Math.ceil((Date.now() - t0) / DAY) + 1);
+    if (days <= loadedDays) { draw(); return; }
     $('mxV').textContent = 'טוען…';
-    try { const days = H > 168 ? 30 : H > 48 ? 7 : 3, j = await api('action=grow&days=' + days); pts = M.of(plantNow(j.points || [], j.cycle || {})); draw(); }
-    catch (e) { $('mxV').textContent = 'לא נטען – ' + e.message; }
+    try {
+      if (M.load) pts = (await M.load(days)).filter((p) => p && isFinite(p[0])).sort((a, b) => a[0] - b[0]);
+      else { const j = await api('action=grow&days=' + Math.min(120, days)); pts = M.of(plantNow(j.points || [], j.cycle || {})); }
+      loadedDays = days; draw();
+    } catch (e) { $('mxV').textContent = 'לא נטען – ' + e.message; }
   };
   $('mxCsv').onclick = () => {
-    const t0 = Date.now() - H * 3600000, rows = pts.filter((p) => p[0] >= t0 && p[1] != null);
+    const [t0, t1] = range(), rows = pts.filter((p) => p[0] >= t0 && p[0] <= t1 && p[1] != null);
     const pad2 = (n) => String(n).padStart(2, '0'), loc = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
-    const csv = '﻿' + 'time,' + key + ' (' + M.unit + ')\n' + rows.map((p) => loc(p[0]) + ',' + (+p[1]).toFixed(M.d + 1)).join('\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'bci_' + key + '_' + dayKey(Date.now()) + '_' + (H / 24 >= 1 ? H / 24 + 'd' : H + 'h') + '.csv';
+    const csv = '﻿' + 'time,' + M.name.replace(/,/g, ' ') + (M.unit ? ' (' + M.unit + ')' : '') + '\n' + rows.map((p) => loc(p[0]) + ',' + (+p[1]).toFixed(M.d + 1)).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'bci_' + String(key).replace(/[^\w]+/g, '_') + '_' + dayKey(t0) + '_' + dayKey(t1) + '.csv';
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   };
   seg(); load();
 }
 /** makes the metric tiles of a box open the big view: tiles carry data-m="vpd|temp|rh|db|w" */
-function metricTiles(box, ph) { box.querySelectorAll('[data-m]').forEach((el) => { el.style.cursor = 'pointer'; el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openMetric(el.dataset.m, ph); }; }); }
+function metricTiles(box, ph) { window.PH_NOW = ph; box.querySelectorAll('[data-m]').forEach((el) => { el.style.cursor = 'pointer'; el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openMetric(el.dataset.m, ph); }; }); }
+/* every other tile in the app: its name tells which chart it opens (a tile can also say it itself with data-chart="key").
+   Done for all pages at once – tiles drawn later are picked up as they appear. */
+const TILE_CHART = { 'VPD': 'vpd', 'VPD אוויר': 'vpd', 'טמפרטורה': 'temp', 'טמפ׳': 'temp', 'טמפ׳ · לחות': 'temp', 'לחות': 'rh', 'ייבוש': 'db', 'ייבוש מקס׳': 'db', 'משקל': 'w',
+  'VPD עלה': 'leaf', 'טמפ׳ עלה': 'leaft', 'PPFD': 'ppfd', 'CO2': 'co2', 'CO₂': 'co2', 'כחול : אדום': 'br', 'EC נקז צפון': 'drainN', 'EC נקז דרום': 'drainS', 'לחות מצע': 'moistS' };
+function tileLabel(el) { const l = el.querySelector('.l'); return l ? l.textContent.replace(/\s+/g, ' ').trim() : ''; }
+function chartify(root) {
+  (root || document).querySelectorAll('.tile:not([data-chart]):not([data-nochart]), .k:not([data-m]):not([data-chart]):not([data-nochart])').forEach((el) => {
+    if (el.closest('[data-nochart]')) { el.dataset.nochart = '1'; return; }
+    const k = TILE_CHART[tileLabel(el)]; if (!k) { el.dataset.nochart = '1'; return; }
+    el.dataset.chart = k;
+  });
+  (root || document).querySelectorAll('[data-chart]').forEach((el) => { if (!el.classList.contains('chartable')) { el.classList.add('chartable'); el.setAttribute('role', 'button'); el.title = 'גרף מורחב'; } });
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-chart]'); if (!el || e.target.closest('a,button,input,select,label')) return;
+  e.preventDefault(); openMetric(el.dataset.chart, window.PH_NOW || null, { n: el.dataset.chartN, u: el.dataset.chartU, d: el.dataset.chartD, c: el.dataset.chartC });
+});
+(function watchTiles() {
+  let q = false; const go = () => { q = false; try { chartify(document); } catch (e) {} };
+  const mo = new MutationObserver(() => { if (!q) { q = true; requestAnimationFrame(go); } });
+  const start = () => { mo.observe(document.body, { childList: true, subtree: true }); go(); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
 
 /* ---------- areas of the app (side rail on wide screens, carousel on the home page), the order / hidden ones from the settings ---------- */
 const AREAS = [
