@@ -533,6 +533,7 @@ function metricOf(key, meta) {
 /** opens the big view of a metric. ph = the targets in force (for the green band). */
 function openMetric(key, ph, meta) {
   const M = metricOf(key, meta); if (!M) return;
+  track('chart', key);
   const ov = document.createElement('div'); ov.className = 'mx';
   ov.innerHTML = '<div class="mxb"><div class="mxh"><b><span class="dot" style="background:' + M.color + '"></span>' + esc(M.name) + ' <small>' + esc(M.unit) + '</small></b><span class="fl"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div>' +
     '<div class="seg rng" id="mxR"></div><div class="mxd" id="mxD" hidden><label>מ<input type="date" id="mxF"></label><label>עד<input type="date" id="mxT"></label><button class="btn" id="mxGo">הצג</button></div>' +
@@ -545,7 +546,7 @@ function openMetric(key, ph, meta) {
   const opts = [[2, '2 שע׳'], [6, '6 שע׳'], [12, '12 שע׳'], [24, '24 שע׳'], [48, 'יומיים'], [168, 'שבוע'], [720, '30 יום'], [0, '📅 תאריכים']];
   const range = () => from != null ? [from, to] : [Date.now() - H * 3600000, Date.now()];
   const seg = () => { $('mxR').innerHTML = opts.map((o) => '<button class="' + ((o[0] === 0 ? from != null : from == null && o[0] === H) ? 'on' : '') + '" data-h="' + o[0] + '">' + o[1] + '</button>').join('');
-    $('mxR').querySelectorAll('button').forEach((b) => b.onclick = () => { const h = +b.dataset.h; if (!h) { $('mxD').hidden = false; return; } H = h; from = to = null; $('mxD').hidden = true; seg(); load(); }); };
+    $('mxR').querySelectorAll('button').forEach((b) => b.onclick = () => { const h = +b.dataset.h; track('range', key, b.textContent); if (!h) { $('mxD').hidden = false; return; } H = h; from = to = null; $('mxD').hidden = true; seg(); load(); }); };
   const today = dayKey(Date.now()); $('mxT').value = today; $('mxF').value = dayKey(Date.now() - 7 * DAY); $('mxF').max = $('mxT').max = today;
   $('mxGo').onclick = () => { const f = Date.parse($('mxF').value + 'T00:00'), t = Date.parse($('mxT').value + 'T23:59:59'); if (!isFinite(f) || !isFinite(t) || t <= f) return; from = f; to = Math.min(t, Date.now()); seg(); load(); };
   const draw = () => {
@@ -741,3 +742,27 @@ api('action=appsettings').then((j) => { if (!j || !j.ok) return; const changed =
     if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) {}
   });
 })();
+
+/* ---------- usage tracking (only to the own server / sheet "App_Usage"): which pages, how long, which charts / ranges / buttons.
+   Nothing is typed text – only names of pages, buttons and charts. Sent in small batches every minute and when leaving. ---------- */
+const UT = { q: [], vis: document.visibilityState === 'visible' ? Date.now() : 0, sec: 0, page: (location.pathname.split('/').pop() || 'index.html').replace('.html', '') };
+function track(e, k, v) { try { UT.q.push({ t: Date.now(), p: UT.page, e, k: String(k || '').slice(0, 80), v: v == null ? '' : String(v).slice(0, 40) }); if (UT.q.length > 150) UT.q.splice(0, UT.q.length - 150); } catch (x) {} }
+function utWho() { let d = store.get('dev'); if (!d) { d = 'dev-' + Math.random().toString(36).slice(2, 8); store.set('dev', d); } return (typeof USER !== 'undefined' && USER && USER.name ? USER.name + ' · ' : '') + d + (window.innerWidth < 700 ? ' · טלפון' : ' · מחשב'); }
+function utFlush(leaving) {
+  if (UT.vis) { UT.sec += (Date.now() - UT.vis) / 1000; UT.vis = leaving ? 0 : Date.now(); }
+  if (leaving && UT.sec >= 2) { track('time', '', Math.round(UT.sec)); UT.sec = 0; }
+  if (!UT.q.length || typeof API === 'undefined' || !API) return;
+  const body = JSON.stringify({ action: 'usage', who: utWho(), ev: UT.q.splice(0, UT.q.length) });
+  try { if (leaving && navigator.sendBeacon && navigator.sendBeacon(API, new Blob([body], { type: 'text/plain;charset=utf-8' }))) return; } catch (x) {}
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: true, redirect: 'follow' }).catch(() => {});
+}
+track('view', window.innerWidth < 700 ? 'טלפון' : 'מחשב', window.innerWidth);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') utFlush(true); else UT.vis = Date.now(); });
+window.addEventListener('pagehide', () => utFlush(true));
+setInterval(() => { if (UT.q.length) utFlush(false); }, 60000);
+// every button / link / tab pressed: its visible name (not what was typed)
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button, a, [role="button"], .tile[data-chart], .k[data-m]'); if (!el || el.closest('#mxR')) return;
+  const name = (el.getAttribute('aria-label') || (el.querySelector && el.querySelector('.l') ? el.querySelector('.l').textContent : el.textContent) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (name) track(el.tagName === 'A' ? 'link' : 'press', name);
+}, true);
