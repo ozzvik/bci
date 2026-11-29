@@ -280,3 +280,11 @@ body.np-open { padding-bottom: 330px; }
 .gtab th { text-align: start; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .gtab td { padding: 5px 6px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gtab td.neg { color: var(--red); font-weight: 700; }
+/* tiles that open a big chart */
+.chartable { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.chartable:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.chartable:active { transform: scale(.98); }
+.mxd { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 8px 0; }
+.mxd label { display: flex; flex-direction: column; gap: 3px; font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
+.mxd input { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line, #ccc); background: var(--card2); color: var(--ink); }
+.mxb .seg.rng { display: flex; flex-wrap: wrap; width: auto; max-width: 100%; overflow: visible; }
