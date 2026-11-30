@@ -33,6 +33,8 @@
 <main class="wrap">
   <h2 style="margin:6px 4px 0">חדרים</h2>
   <div class="rooms" id="rooms"><div class="msg">טוען…</div></div>
+  <h2 style="margin:22px 4px 4px">תחנות <span class="muted small" style="font-weight:500">לחיצה ארוכה = שיוך לחדר</span></h2>
+  <div id="stChips"></div>
   <h2 style="margin:22px 4px 0">עוד</h2>
   <div class="more">
     <a href="prop.html"><span>🌱</span><div>ריבוי<small>אמהות ומגשים</small></div></a>
@@ -63,12 +65,13 @@ function render() {
       '<div class="b">' + (grow && c.name ? '🌿 ' + esc(c.name) + (po ? ' · ' + esc(po.stage.name) + ' יום ' + po.day : '') + ' · ' : '') + L.length + ' תחנות' + (on < L.length ? ' · ' + (L.length - on) + ' לא מדווחות' : '') + '</div>' +
       (kv.length ? '<div class="kv">' + kv.map((x) => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div>' : '') + '</a>';
   }).join('') + (none ? '<a class="room" href="settings.html#stations" style="border-style:dashed"><h2>➕ ' + none + ' תחנות בלי חדר</h2><div class="b">לשיוך בהגדרות ← תחנות וחדרים</div></a>' : '')
-    || '<p class="muted">אין עדיין תחנות משויכות לחדרים. משייכים בהגדרות ← תחנות וחדרים.</p>';
+    || '<p class="muted">אין עדיין תחנות משויכות לחדרים. לחיצה ארוכה על תחנה למטה = שיוך לחדר.</p>';
+  stationChips($('stChips'), (ST.stations || []).slice().sort((a, b) => String(a.room).localeCompare(String(b.room), 'he', { numeric: true })), ST.stations || [], (j) => { ST = j; render(); });
 }
 async function loadAll() {
   $('refresh').classList.add('spin');
   const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
-  await Promise.all([cached('stations', 'action=stations', (j) => { ST = j; render(); }, err), cached('grow3', 'action=grow&days=3', (j) => { GR = j; store.set('cycle', j.cycle); render(); }, () => {})]);
+  await Promise.all([cached('stations', 'action=stations', (j) => { ST = j; render(); }, err), cached('grow1', 'action=grow&days=1', (j) => { GR = j; store.set('cycle', j.cycle); render(); }, () => {})]);
   $('refresh').classList.remove('spin');
 }
 $('refresh').onclick = loadAll;
