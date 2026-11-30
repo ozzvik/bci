@@ -857,7 +857,7 @@ async function exportAll(days, say) {
     metrics,
     notes: [
       'station M5-grow: the scale of the grow room (5-min averages). weight_sd_5min includes real change; weight_jitter = reading-to-reading noise (electrical); weight_spikes = broken readings.',
-      'M5-grow air_temp/air_rh come from a sensor on the station that the lamp heats: ~5-7 °C too high in light hours. Seymour air is the reliable room climate.',
+      'M5-grow air_temp/air_rh come from a sensor on the station; in the export of 23-30.11 it read ~1.2 °C above the Seymour LEAF temperature in light hours (before ~27.11 it heated up to +9 °C at light-on).',
       'The weight of GROW1 rises when the light comes on (radiant heat on the load cell), not only from water.',
       'sensor M5-scale2#14 = Culception EC probe in the substrate: a BULK EC reading that follows substrate moisture; ec_cal = calibration in liquid (Bluelab), not valid for substrate.',
       'sensor PAR-B0A9#1 = TSL2591 light board, ppfd = lux x factor (not calibrated against Seymour yet unless a factor was set).',
