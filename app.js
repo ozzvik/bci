@@ -635,6 +635,32 @@ function openMulti(items, ph) {
   };
   seg(); load();
 }
+/** the trays of propagation: place, batch, days since sticking, weight and dryback today, rooting %. Sortable by tapping a column. */
+async function openTrayList(sortBy) {
+  track('traylist', sortBy || '');
+  const ov = document.createElement('div'); ov.className = 'mx';
+  ov.innerHTML = '<div class="mxb"><div class="mxh"><b>🌱 מגשים בריבוי</b><span class="fl"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div><div class="muted small" id="tlS">טוען…</div><div id="tlT" style="overflow-x:auto;margin-top:8px"></div></div>';
+  document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+  ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) { ov.remove(); document.body.style.overflow = ''; } };
+  let J; try { J = await api('action=traysnow'); } catch (e) { $('tlS').textContent = 'לא נטען – ' + e.message; return; }
+  const T = J.trays || [], lim = J.limit || 20; let key = sortBy || 'db', dir = -1;
+  const cols = [['place', 'מקום'], ['tray', 'מגש'], ['day', 'יום'], ['w', 'משקל'], ['db', 'ייבוש'], ['rootPct', 'השרשה'], ['batch', 'אצווה']];
+  const draw = () => {
+    const L = T.slice().sort((a, b) => { const x = a[key], y = b[key]; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? String(x).localeCompare(String(y), 'he', { numeric: true }) : x - y) * dir; });
+    const w = T.filter((t) => t.today).length, need = T.filter((t) => t.today && t.db != null && t.db >= lim && t.irr !== 'Yes').length;
+    $('tlS').textContent = w + ' מתוך ' + T.length + ' נשקלו היום' + (need ? ' · ' + need + ' מעל ' + lim + '% ייבוש' : '') + ' · לחיצה על כותרת = מיון';
+    $('tlT').innerHTML = '<table class="ftab trl"><thead><tr>' + cols.map((c) => '<th data-k="' + c[0] + '" style="cursor:pointer">' + c[1] + (key === c[0] ? (dir < 0 ? ' ▾' : ' ▴') : '') + '</th>').join('') + '</tr></thead><tbody>' +
+      L.map((t) => { const hot = t.db != null && t.db >= lim, irr = t.irr === 'Yes';
+        return '<tr' + (t.today ? '' : ' style="opacity:.55"') + '><td>' + esc(t.place) + '</td><td class="num">' + esc(t.tray) + '</td><td class="num">' + (t.day != null ? t.day : '—') + '</td>' +
+          '<td class="num">' + (t.w != null ? fmt(t.w) + ' g' : '—') + (t.today ? '' : '<br><small class="muted">' + (t.wDay ? t.wDay.slice(8, 10) + '.' + t.wDay.slice(5, 7) : 'לא נשקל') + '</small>') + '</td>' +
+          '<td class="num" style="' + (hot && !irr ? 'color:var(--red);font-weight:700' : '') + '">' + (t.db != null ? fmt(t.db, 1) + '%' : '—') + (irr && t.today ? ' 💧' : '') + '</td>' +
+          '<td class="num">' + (t.rootPct != null ? fmt(t.rootPct) + '%<br><small class="muted">' + t.rooted + '/' + t.counted + '</small>' : '<small class="muted">' + (t.n ? t.n + ' ייחורים' : '—') + '</small>') + '</td>' +
+          '<td class="small">' + esc(String(t.batch || '').replace(/^Batch /, '')) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      '<div class="muted small" style="margin-top:8px">ייבוש = מהמשקל המלא אחרי ההשקיה האחרונה · 💧 = הושקה היום · שורה חיוורת = עוד לא נשקל היום</div>';
+    $('tlT').querySelectorAll('th[data-k]').forEach((th) => th.onclick = () => { if (key === th.dataset.k) dir = -dir; else { key = th.dataset.k; dir = ['place', 'tray', 'batch'].includes(key) ? 1 : -1; } draw(); });
+  };
+  draw();
+}
 /** makes the metric tiles of a box open the big view: tiles carry data-m="vpd|temp|rh|db|w" */
 function metricTiles(box, ph) { window.PH_NOW = ph; box.querySelectorAll('[data-m]').forEach((el) => { el.style.cursor = 'pointer'; el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openMetric(el.dataset.m, ph); }; }); }
 /* every other tile in the app: its name tells which chart it opens (a tile can also say it itself with data-chart="key").
