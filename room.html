@@ -38,7 +38,8 @@
 <body>
 <header class="top">
   <a class="icon-btn" href="start.html" aria-label="חזרה" id="back"></a>
-  <div class="t"><h1 id="title">חדר</h1><div class="sub" id="sub">טוען…</div></div>
+  <div class="t"><h1><span id="title">חדר</span> <button class="linkbtn" id="ren" aria-label="שינוי שם החדר" style="background:none;border:0;cursor:pointer;font-size:15px">✏️</button></h1><div class="sub" id="sub">טוען…</div>
+    <div id="renF" hidden style="display:flex;gap:6px;margin-top:6px"><input id="renI" style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;width:150px"><button class="btn primary" id="renOk">שמור</button><button class="btn" id="renX">ביטול</button></div></div>
   <button class="icon-btn" id="refresh" aria-label="רענון"></button>
 </header>
 <main class="wrap">
@@ -72,7 +73,7 @@ const ROOM = new URLSearchParams(location.search).get('r') || '';
 const roomName = (r) => /^\d+$/.test(r) ? 'חדר ' + r : r;
 document.title = roomName(ROOM) + ' · BCI'; $('title').textContent = roomName(ROOM);
 store.set('lastRoom', ROOM);
-const R = { st: null, grow: null, gp: null, vals: {} };
+const R = { st: null, grow: null, gp: null, vals: {}, at: {} };
 const OFF_MIN = 20;
 const SENSOR = {
   1:  [['PPFD', 0, 'µmol', 0, 'קרינה'], ['LUX', 1, '', 0, 'קרינה']],
@@ -117,7 +118,8 @@ function rubrics() {
     });
   });
   if (grow) {
-    const sy = (k, g, label, unit, d, sub) => add(g, k, label, R.vals[k] != null ? fmt(R.vals[k], d) : k in R.vals ? '—' : '…', unit, sub);
+    const sy = (k, g, label, unit, d, sub) => { const at = R.at[k], old = at && Date.now() - at > 6 * 3600000;
+      add(g, k, label, R.vals[k] != null ? fmt(R.vals[k], d) : k in R.vals ? '—' : '…', unit, sub + (at && /^(ppm_|ec_fill|ph_fill|drain)/.test(k) ? ' · ' + dm(at) + ' ' + hm(at) : ''), old && /^(ppm_|ec_fill|ph_fill)/.test(k) ? 'warn' : ''); };
     sy('leaf', 'אוויר', 'VPD עלה', 'kPa', 2, 'Seymour');
     sy('leaft', 'אוויר', 'טמפ׳ עלה', '°C', 1, 'Seymour');
     sy('co2', 'אוויר', 'CO₂', 'ppm', 0, 'Seymour');
@@ -127,9 +129,9 @@ function rubrics() {
     sy('drainN', 'מצע ונקז', 'EC נקז צפון', 'mS/cm', 2, 'Seymour');
     sy('moistS', 'מצע ונקז', 'לחות מצע דרום', '%', 1, 'Seymour');
     sy('moistN', 'מצע ונקז', 'לחות מצע צפון', '%', 1, 'Seymour');
-    ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי אחרון · אלדר'));
-    sy('ec_fill', 'דישון', 'EC מילוי', 'mS/cm', 2, 'אלדר');
-    sy('ph_fill', 'דישון', 'pH מילוי', '', 2, 'אלדר');
+    ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי'));
+    sy('ec_fill', 'דישון', 'EC מילוי', 'mS/cm', 2, 'חיישן אלדר');
+    sy('ph_fill', 'דישון', 'pH מילוי', '', 2, 'חיישן אלדר');
   }
   return out;
 }
@@ -178,7 +180,7 @@ async function loadVals() {
   const keys = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'moistS', 'moistN', 'ppm_N', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
   await Promise.all(keys.map(async (k) => {
     try { const M = METRICS[k], days = /^(ppm_|ec_|ph_)/.test(k) ? 4 : /^drain/.test(k) ? 3 : 1, pts = (await M.load(days)).filter((p) => p[1] != null && isFinite(p[1]));
-      R.vals[k] = pts.length ? pts[pts.length - 1][1] : null; } catch (e) { R.vals[k] = null; }
+      R.vals[k] = pts.length ? pts[pts.length - 1][1] : null; R.at[k] = pts.length ? pts[pts.length - 1][0] : null; } catch (e) { R.vals[k] = null; }
     if (!SEL.on) render();
   }));
 }
@@ -249,6 +251,19 @@ async function loadAll() {
   }
   $('refresh').classList.remove('spin');
 }
+/* ---------- the room's name = the "room" of its stations: renaming moves all of them ---------- */
+$('ren').onclick = () => { $('renF').hidden = false; $('renF').style.display = 'flex'; $('renI').value = ROOM; $('renI').focus(); };
+$('renX').onclick = () => { $('renF').hidden = true; $('renF').style.display = 'none'; };
+$('renOk').onclick = async () => {
+  const nn = $('renI').value.trim(); if (!nn || nn === ROOM) return $('renX').onclick();
+  const L = myStations().concat(((R.st && R.st.stations) || []).filter((s) => s.hidden && String(s.room || '') === ROOM));
+  $('renOk').disabled = true; $('msg').className = 'msg'; $('msg').textContent = 'משנה שם…';
+  try {
+    let j = null; for (const s of L) j = await apiPost({ action: 'savestation', id: s.id, name: s.name || '', room: nn, spot: s.spot || '', hidden: !!s.hidden });
+    if (j) store.set('stations', j); store.set('lastRoom', nn); track('renameroom', nn);
+    location.replace('room.html?r=' + encodeURIComponent(nn));
+  } catch (e) { $('msg').className = 'msg err'; $('msg').textContent = 'לא נשמר – ' + e.message; $('renOk').disabled = false; }
+};
 $('refresh').onclick = () => { VALS_AT = 0; loadAll(); };
 loadAll();
 liveRefresh(() => !document.hidden && !SEL.on, loadAll);
