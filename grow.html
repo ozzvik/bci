@@ -213,12 +213,12 @@ function feedAlerts() {
 /* every fill, newest first: its exact ppm; tap = the L/m3 of every tank, the micro elements and the alerts */
 function feedList(P) {
   const main = ['N', 'P', 'K', 'Ca', 'Mg', 'S'], micro = ['Fe', 'Mn', 'Zn', 'B', 'Cu', 'Mo'], L = P.slice().reverse().slice(0, 60);
-  $('feedList').innerHTML = '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>קוב</th>' + main.map((e) => '<th>' + e + '</th>').join('') + '<th>EC אלדר</th><th>EC מחושב</th><th>pH</th></tr></thead><tbody>' +
+  $('feedList').innerHTML = '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>קוב</th>' + main.map((e) => '<th>' + e + '</th>').join('') + '<th>EC ערבוב</th><th>EC מחושב</th><th>pH ערבוב</th><th>pH מילוי</th></tr></thead><tbody>' +
     L.map((b, i) => {
       const a = alOf(b), bad = a && a.items.some((x) => x.lvl === 'bad');
       return '<tr data-i="' + i + '" class="' + (a ? bad ? 'bad' : 'warn' : '') + '"><td>' + (a ? (bad ? '🔴' : '🟠') : '') + dm(b.t) + ' ' + hm(b.t) + '</td><td class="num">' + esc(b.prog) + '</td><td class="num">' + fmt(b.water, 2) + '</td>' + main.map((e) => '<td class="num">' + fmt(b.ppm[e]) + '</td>').join('') +
-        '<td class="num">' + (b.ec != null ? fmt(b.ec, 2) : '—') + '</td><td class="num">' + (b.ecCalc != null ? fmt(b.ecCalc, 2) : '—') + '</td><td class="num">' + (b.ph != null ? fmt(b.ph, 2) : '—') + '</td></tr>' +
-        '<tr class="fdet" data-d="' + i + '" hidden><td colspan="12"><div class="small">ליטר לקוב: ' + Object.keys(b.inj).map((k) => (k === 'ACID' ? 'חומצה' : k) + ' <b class="num">' + fmt(b.inj[k], 2) + '</b>').join(' · ') +
+        '<td class="num">' + (b.ec != null ? fmt(b.ec, 2) : '—') + '</td><td class="num">' + (b.ecCalc != null ? fmt(b.ecCalc, 2) : '—') + '</td><td class="num">' + (b.ph != null ? fmt(b.ph, 2) : '—') + '</td><td class="num muted">' + (b.ph0 != null ? fmt(b.ph0, 2) : '—') + '</td></tr>' +
+        '<tr class="fdet" data-d="' + i + '" hidden><td colspan="13"><div class="small">ליטר לקוב: ' + Object.keys(b.inj).map((k) => (k === 'ACID' ? 'חומצה' : k) + ' <b class="num">' + fmt(b.inj[k], 2) + '</b>').join(' · ') +
         '<br>מיקרו: ' + micro.map((e) => e + ' <span class="num">' + fmt(b.ppm[e], 2) + '</span>').join(' · ') + ' ppm' + (b.reqph ? '<br>יעד pH ' + fmt(b.reqph, 1) : '') +
         (a ? '<br>' + a.items.map((x) => (x.lvl === 'bad' ? '🔴 ' : '🟠 ') + esc(x.msg)).join('<br>') : '') + '</div></td></tr>';
     }).join('') + '</tbody></table></div>';
