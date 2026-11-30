@@ -11,6 +11,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<style>
+  .ftab { border-collapse: collapse; width: 100%; font-size: 12.5px; white-space: nowrap; }
+  .ftab th, .ftab td { padding: 6px 5px; border-bottom: 1px solid var(--line); text-align: start; }
+  .ftab th { color: var(--muted); font-weight: 600; }
+  .ftab tr[data-i] { cursor: pointer; } .ftab tr.warn td:first-child { color: var(--amber); } .ftab tr.bad td:first-child { color: var(--red); }
+  .ftab tr.fdet td { white-space: normal; background: var(--bg2); }
+</style>
 </head>
 <body>
 <header class="top">
@@ -70,12 +77,15 @@
 
   <section class="card" id="feedCard" data-sec="feed">
     <h2>דישון בפועל <span class="muted small">(מילויי מיכל באלדר · PPM מחושב מהמינונים ומהרכב המיכלים במחשבון)</span></h2>
+    <div id="feedAl"></div>
     <div class="tiles" id="feedTiles"><div class="msg">טוען…</div></div>
     <div class="legend" id="feedLg" style="margin-top:10px"></div>
     <div class="chart" id="feedChart"></div>
     <h2 style="margin-top:14px">EC המילוי: נמדד מול מחושב <span class="muted small">(פער גדול = המיכלים או היחידה לא תואמים למה שמוגדר)</span></h2>
     <div class="legend"><span><i style="background:var(--green)"></i>נמדד באלדר</span><span><i style="background:var(--amber)"></i>מחושב מהמינונים</span></div>
     <div class="chart" id="feedEc"></div>
+    <h2 style="margin-top:14px">כל המילויים <span class="muted small">(לחיצה על שורה = פירוט)</span></h2>
+    <div id="feedList"></div>
   </section>
 
   <section class="card" id="soilCard" data-sec="soil">
@@ -164,6 +174,7 @@ function feedLoad(t0, t1) {
   const days = Math.max(2, Math.ceil((Date.now() - t0) / DAY) + 1);
   if (FEED.b && days <= FEED.days && Date.now() - FEED.at < 5 * 60000) return feedDraw(t0, t1);
   if (FEED.p) return;
+  if (!FEED.plan) { FEED.plan = 1; feedPlanPush(G.cycle); }
   FEED.p = eldarLoad(days).then((b) => { FEED.b = b; FEED.at = Date.now(); FEED.days = days; feedDraw(t0, t1); })
     .catch((e) => { $('feedTiles').innerHTML = '<div class="msg">' + esc(e.message) + '</div>'; }).finally(() => { FEED.p = null; });
 }
@@ -183,9 +194,34 @@ function feedDraw(t0, t1) {
   chart($('feedChart'), { t0, t1, height: 200, yl: { min: 0, max: Math.max(50, ...vals) * 1.1 }, markers: P.map((b) => ({ t: b.t, color: 'var(--muted)' })),
     series: main.map((e) => ({ pts: P.map((b) => [b.t, b.ppm[e]]), color: PPM_COL[e], width: 2, gap: 3 * DAY })),
     onHover: (t) => { let b = P[0]; for (const x of P) if (Math.abs(x.t - t) < Math.abs(b.t - t)) b = x; return { t: b.t, v: b.ppm.N, html: '<b>' + dm(b.t) + ' ' + hm(b.t) + '</b><br>' + main.map((e) => e + ' <span class="num">' + fmt(b.ppm[e]) + '</span>').join(' · ') }; } });
+  feedAlerts(); feedList(P);
   const ev = P.flatMap((b) => [b.ec, b.ecCalc]).filter((v) => v != null && isFinite(v));
   chart($('feedEc'), { t0, t1, height: 120, yl: { min: 0, max: Math.max(1, ...ev) * 1.15, fmt: (v) => fmt(v, 1) },
     series: [{ pts: P.map((b) => [b.t, b.ec]), color: 'var(--green)', width: 2, gap: 3 * DAY }, { pts: P.map((b) => [b.t, b.ecCalc]), color: 'var(--amber)', width: 2, dash: '5 3', gap: 3 * DAY }] });
+}
+const alOf = (b) => ELDAR_AL.find((a) => Math.abs(a.t - b.t) < 60000);
+/* the alerts of the last 48 hours above the tiles */
+function feedAlerts() {
+  const A = ELDAR_AL.filter((a) => Date.now() - a.t < 48 * 3600000).reverse();
+  $('feedAl').innerHTML = (A.length ? '<div class="alerts" style="margin-bottom:10px">' + A.slice(0, 3).map((a) => {
+    const bad = a.items.some((x) => x.lvl === 'bad');
+    return '<div class="alert' + (bad ? ' bad' : '') + '" style="display:block"><b>חריגה במילוי ' + dm(a.t) + ' ' + hm(a.t) + '</b> <span class="muted small">תוכנית ' + esc(a.prog) + (a.phase ? ' · ' + esc(a.phase) : '') + '</span><div class="small" style="font-weight:500;margin-top:4px">' + a.items.map((x) => (x.lvl === 'bad' ? '🔴 ' : '🟠 ') + esc(x.msg)).join('<br>') + '</div></div>';
+  }).join('') + (A.length > 3 ? '<div class="muted small">ועוד ' + (A.length - 3) + ' מילויים עם חריגה – ברשימה למטה</div>' : '') + '</div>' : '') +
+    (ELDAR_PLAN ? '' : '<div class="msg">תוכנית הדישון עוד לא נשלחה לשרת – היא נשלחת מהדף הזה, ההתראות יתחילו מהמילוי הבא</div>');
+}
+/* every fill, newest first: its exact ppm; tap = the L/m3 of every tank, the micro elements and the alerts */
+function feedList(P) {
+  const main = ['N', 'P', 'K', 'Ca', 'Mg', 'S'], micro = ['Fe', 'Mn', 'Zn', 'B', 'Cu', 'Mo'], L = P.slice().reverse().slice(0, 60);
+  $('feedList').innerHTML = '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>מ״ק</th>' + main.map((e) => '<th>' + e + '</th>').join('') + '<th>EC</th><th>מחושב</th><th>pH</th></tr></thead><tbody>' +
+    L.map((b, i) => {
+      const a = alOf(b), bad = a && a.items.some((x) => x.lvl === 'bad');
+      return '<tr data-i="' + i + '" class="' + (a ? bad ? 'bad' : 'warn' : '') + '"><td>' + (a ? (bad ? '🔴' : '🟠') : '') + dm(b.t) + ' ' + hm(b.t) + '</td><td>' + esc(b.prog) + '</td><td class="num">' + fmt(b.water, 2) + '</td>' + main.map((e) => '<td class="num">' + fmt(b.ppm[e]) + '</td>').join('') +
+        '<td class="num">' + (b.ec != null ? fmt(b.ec, 2) : '—') + '</td><td class="num">' + (b.ecCalc != null ? fmt(b.ecCalc, 2) : '—') + '</td><td class="num">' + (b.ph != null ? fmt(b.ph, 2) : '—') + '</td></tr>' +
+        '<tr class="fdet" data-d="' + i + '" hidden><td colspan="12"><div class="small">ליטר לקוב: ' + Object.keys(b.inj).map((k) => (k === 'ACID' ? 'חומצה' : k) + ' <b class="num">' + fmt(b.inj[k], 2) + '</b>').join(' · ') +
+        '<br>מיקרו: ' + micro.map((e) => e + ' <span class="num">' + fmt(b.ppm[e], 2) + '</span>').join(' · ') + ' ppm' + (b.reqph ? '<br>יעד pH ' + fmt(b.reqph, 1) : '') +
+        (a ? '<br>' + a.items.map((x) => (x.lvl === 'bad' ? '🔴 ' : '🟠 ') + esc(x.msg)).join('<br>') : '') + '</div></td></tr>';
+    }).join('') + '</tbody></table></div>';
+  $('feedList').querySelectorAll('tr[data-i]').forEach((r) => r.onclick = () => { const d = $('feedList').querySelector('tr[data-d="' + r.dataset.i + '"]'); d.hidden = !d.hidden; });
 }
 /* runoff EC (per irrigation) and substrate moisture from the two Seymour runoff sensors of Indoor 1 */
 let SOIL_AT = 0;
