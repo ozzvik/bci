@@ -645,7 +645,7 @@ applyLook();
 /* the order / hidden cards of a page: <div data-lay="home"> with children <… data-sec="room"> */
 const LAYOUTS = {
   home: [['alerts', 'התראות'], ['room', 'חדר פריחה (מדדים)'], ['chart', 'גרף 48 שעות'], ['prop', 'ריבוי'], ['caro', 'אזורים (קרוסלה)']],
-  grow: [['top', 'תמונה + מדדים עכשיו'], ['weight', 'משקל וייבוש לאורך זמן'], ['dry', 'קצב ייבוש'], ['noise', 'רעש במשקל (אבחון)'], ['air', 'טמפרטורה, לחות ו-VPD'], ['soil', 'מצע ונקז (Seymour)'], ['spec', 'ספקטרום האור'], ['days', 'טבלה לפי יום']],
+  grow: [['top', 'תמונה + מדדים עכשיו'], ['feed', 'דישון בפועל (אלדר)'], ['weight', 'משקל וייבוש לאורך זמן'], ['dry', 'קצב ייבוש'], ['noise', 'רעש במשקל (אבחון)'], ['air', 'טמפרטורה, לחות ו-VPD'], ['soil', 'מצע ונקז (Seymour)'], ['spec', 'ספקטרום האור'], ['days', 'טבלה לפי יום']],
   batch: [['fert', 'דישון לשלב'], ['notes', 'הערות לשלב'], ['tasks', 'משימות השלב'], ['cf', 'CannaFlow · גאנט'], ['photo', 'תמונה אחרונה'], ['links', 'קישורים']],
 };
 function applyLayout(root) {
@@ -874,3 +874,37 @@ async function exportAll(days, say) {
   say('בונה קובץ…');
   return { blob: await makeZip([{ name: 'bci_data.csv', text: csv }, { name: 'context.json', text: JSON.stringify(context, null, 1) }, { name: 'README.txt', text: readme }]), rows: rows.length, warn, name: 'bci_export_' + dayKey(t0) + '_' + dayKey(Date.now()) + '.zip' };
 }
+
+/* ---------- real dosing from the Eldar controller → PPM per element ----------
+   The Eldar 303 events (sent by eldar_upload.py) carry, for every tank fill, the water (m³) and the amount each fertilizer pump
+   (1..6) gave. Pump → concentrate tank (A..E, ACID) and the amount unit are set here (or in SET.fert.eldar).
+   L/m³ of each tank = amount × unit ÷ water; PPM = the dosing calculator's forward() with the tanks defined there. */
+const ELDAR = Object.assign({ map: { A: 5, B: 1, C: 6, D: 2, E: 3, ACID: 4 }, unit: 0.01 }, (typeof SET !== 'undefined' && SET.fert && SET.fert.eldar) || {});
+const PPM_ELEMS = ['N', 'P', 'K', 'Ca', 'Mg', 'S', 'Fe', 'Mn', 'Zn', 'B', 'Cu', 'Mo'];
+const PPM_COL = { N: '#3b8cff', P: '#f5b942', K: '#e0202a', Ca: '#9aa4b2', Mg: '#3ddc97', S: '#c6b200', Fe: '#a0522d', Mn: '#9d8cff', Zn: '#22c3e6', B: '#ff7a00', Cu: '#d2691e', Mo: '#e879f9' };
+let FERT_READY = null;
+function fertReady() { if (!FERT_READY) FERT_READY = (typeof loadFert === 'function' ? loadFert() : Promise.resolve()).catch(() => {}); return FERT_READY; }
+/** tank fills with their PPM: [{t, water, inj:{A..}, ppm:{N..}, ecCalc, ec, ph, reqph}] – small doses with no water right after a fill join that fill */
+function eldarBatches(events) {
+  const out = []; const ev = (events || []).map((e) => Object.assign({}, e, { t: Date.parse(e.at) })).sort((a, b) => a.t - b.t);
+  ev.forEach((e) => {
+    const f = e.f || [], any = f.some((x) => x > 0); if (!any) return;
+    const last = out[out.length - 1];
+    if (!(e.water > 0)) { if (last && e.t - last.t < 20 * 60000) f.forEach((x, i) => { last.amt[i] += x || 0; }); return; }
+    out.push({ t: e.t, water: e.water, amt: f.map((x) => x || 0), ec: e.ec > 0 ? e.ec : null, ph: e.ph > 0 ? e.ph : null, reqph: e.reqph, prog: e.prog });
+  });
+  const stocks = typeof STOCKS !== 'undefined' ? STOCKS : [];
+  out.forEach((b) => {
+    b.inj = {}; Object.keys(ELDAR.map).forEach((sid) => { b.inj[sid] = (b.amt[ELDAR.map[sid] - 1] || 0) * ELDAR.unit / b.water; });
+    if (typeof forward === 'function' && stocks.length) { const r = forward(stocks, b.inj); b.ppm = r.ppm; b.ecCalc = r.ec; } else b.ppm = {};
+  });
+  return out;
+}
+async function eldarLoad(days) {
+  const [j] = await Promise.all([mxGet('eldar' + days, () => api('action=eldar&days=' + Math.min(120, days))), fertReady()]);
+  return eldarBatches(j.events || []);
+}
+PPM_ELEMS.forEach((e) => { METRICS['ppm_' + e] = { name: e + ' – דישון בפועל (אלדר)', unit: 'ppm', color: PPM_COL[e], d: e === 'N' || e === 'P' || e === 'K' || e === 'Ca' || e === 'Mg' || e === 'S' ? 0 : 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ppm[e]]) }; });
+METRICS.ec_fill = { name: 'EC מילוי – נמדד באלדר', unit: 'mS/cm', color: COL.vpd, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ec]) };
+METRICS.ec_fillcalc = { name: 'EC מילוי – מחושב מהמינונים', unit: 'mS/cm', color: COL.temp, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ecCalc]) };
+METRICS.ph_fill = { name: 'pH מילוי – נמדד באלדר', unit: 'pH', color: COL.rh, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ph]) };
