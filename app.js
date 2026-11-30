@@ -661,6 +661,41 @@ async function openTrayList(sortBy) {
   };
   draw();
 }
+/* ---------- stations: long press on a station chip = choose its room ---------- */
+function stationChips(box, list, all, onSaved) {
+  box.innerHTML = list.map((s) => { const off = !s.last || Date.now() - Date.parse(s.last) > 20 * 60000;
+    return '<span class="stc' + (off ? ' off' : '') + '" data-st="' + esc(s.id) + '" title="לחיצה ארוכה = שיוך לחדר">📡 ' + esc(s.spot ? s.spot + ' · ' : '') + esc(s.id) + '</span>'; }).join('');
+  box.querySelectorAll('[data-st]').forEach((el) => {
+    let tm = null; const st = list.find((x) => x.id === el.dataset.st);
+    const open = () => { if (navigator.vibrate) navigator.vibrate(25); roomPicker(st, all, onSaved); };
+    el.addEventListener('pointerdown', () => { clearTimeout(tm); tm = setTimeout(open, 480); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => el.addEventListener(ev, () => clearTimeout(tm)));
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(tm); open(); });
+  });
+}
+function roomPicker(st, all, onSaved) {
+  const rooms = [...new Set((all || []).map((s) => String(s.room || '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'he', { numeric: true }));
+  const nm = (r) => /^\d+$/.test(r) ? 'חדר ' + r : r;
+  const ov = document.createElement('div'); ov.className = 'mx';
+  ov.innerHTML = '<div class="mxb" style="max-width:420px"><div class="mxh"><b>📡 ' + esc(st.id) + '</b><span class="fl"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div>' +
+    '<div class="muted small">באיזה חדר התחנה?' + (st.room ? ' עכשיו: ' + esc(nm(st.room)) : '') + '</div><div class="rp">' +
+    rooms.map((r) => '<button class="btn' + (r === st.room ? ' primary' : '') + '" data-r="' + esc(r) + '">' + esc(nm(r)) + '</button>').join('') + '</div>' +
+    '<div class="rp"><input id="rpNew" placeholder="חדר חדש…"><button class="btn" id="rpAdd">הוסף</button></div>' +
+    '<div class="rp"><label class="muted small">מקום בחדר <input id="rpSpot" value="' + esc(st.spot || '') + '"></label></div>' +
+    '<div class="rp"><button class="btn" data-r="">בלי חדר</button><button class="btn" id="rpHide">' + (st.hidden ? 'הצג שוב' : 'הסתר תחנה') + '</button></div><div class="msg" id="rpMsg"></div></div>';
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); };
+  const save = async (room, hidden) => {
+    ov.querySelector('#rpMsg').textContent = 'שומר…';
+    try { const j = await apiPost({ action: 'savestation', id: st.id, name: st.name || '', room, spot: ov.querySelector('#rpSpot').value.trim(), hidden: hidden != null ? hidden : !!st.hidden });
+      store.set('stations', j); track('stationroom', room); close(); if (onSaved) onSaved(j); }
+    catch (e) { ov.querySelector('#rpMsg').textContent = 'לא נשמר – ' + e.message; }
+  };
+  ov.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => save(b.dataset.r));
+  ov.querySelector('#rpAdd').onclick = () => { const v = ov.querySelector('#rpNew').value.trim(); if (v) save(v); };
+  ov.querySelector('#rpHide').onclick = () => save(st.room || '', !st.hidden);
+}
 /** makes the metric tiles of a box open the big view: tiles carry data-m="vpd|temp|rh|db|w" */
 function metricTiles(box, ph) { window.PH_NOW = ph; box.querySelectorAll('[data-m]').forEach((el) => { el.style.cursor = 'pointer'; el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openMetric(el.dataset.m, ph); }; }); }
 /* every other tile in the app: its name tells which chart it opens (a tile can also say it itself with data-chart="key").
