@@ -937,11 +937,19 @@ function fertReady() { if (!FERT_READY) FERT_READY = (typeof loadFert === 'funct
 /** tank fills with their PPM: [{t, water, inj:{A..}, ppm:{N..}, ecCalc, ec, ph, reqph}] – small doses with no water right after a fill join that fill */
 function eldarBatches(events) {
   const out = []; const ev = (events || []).map((e) => Object.assign({}, e, { t: Date.parse(e.at) })).sort((a, b) => a.t - b.t);
+  // a fill = program ending in 0 with water (10, 60, 90…); the program after it (11, 61, 91…) is the mixing: its small doses join the fill,
+  // and its EC / pH (the last reading of the mixing) are the fill's – the solution is mixed by then. The reading at the fill itself is kept as ec0 / ph0.
   ev.forEach((e) => {
-    const f = e.f || [], any = f.some((x) => x > 0); if (!any) return;
-    const last = out[out.length - 1];
-    if (!(e.water > 0)) { if (last && e.t - last.t < 20 * 60000) f.forEach((x, i) => { last.amt[i] += x || 0; }); return; }
-    out.push({ t: e.t, water: e.water, amt: f.map((x) => x || 0), ec: e.ec > 0 ? e.ec : null, ph: e.ph > 0 ? e.ph : null, reqph: e.reqph, prog: e.prog });
+    const f = e.f || [], any = f.some((x) => x > 0), last = out[out.length - 1];
+    if (!(e.water > 0)) {
+      const mix = last && e.t - last.t < 90 * 60000 && e.t >= last.t && (Math.floor(e.prog / 10) === Math.floor(last.prog / 10) || e.t - last.t < 20 * 60000);
+      if (!mix) return;
+      if (any) f.forEach((x, i) => { last.amt[i] += x || 0; });
+      if (e.prog % 10 === 1 && (e.ec > 0 || e.ph > 0)) { if (e.ec > 0) last.ec = e.ec; if (e.ph > 0) last.ph = e.ph; last.mixAt = e.t; }
+      return;
+    }
+    if (!any) return;
+    out.push({ t: e.t, water: e.water, amt: f.map((x) => x || 0), ec: e.ec > 0 ? e.ec : null, ph: e.ph > 0 ? e.ph : null, ec0: e.ec > 0 ? e.ec : null, ph0: e.ph > 0 ? e.ph : null, reqph: e.reqph, prog: e.prog });
   });
   const stocks = typeof STOCKS !== 'undefined' ? STOCKS : [];
   out.forEach((b) => {
