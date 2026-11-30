@@ -255,7 +255,23 @@ async function hdSrc(id, id2, stitch) {
   const [A, B] = await Promise.all([loadImg(a), loadImg(HD[id2])]);
   return A && B ? joinImages(A, B, stitch, A.width) : a;
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+/* the app updates itself: asks for a new version when it opens, when it comes back to the screen and every 15 minutes;
+   when a new version took over, the page reloads once (not while a form is being filled in) */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    const up = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) up(); });
+    setInterval(up, 15 * 60000); up();
+  }).catch(() => {});
+  let done = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (done || !had) return; done = true;
+    const busy = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    const go = () => { if (busy()) return setTimeout(go, 5000); location.reload(); };
+    go();
+  });
+}
 
 /* ================= AROYA-style pieces: recipe phases, metric tiles with a trend line, one chart of everything, side rail ================= */
 const COL = { vpd: '#3ddc97', temp: '#f5b942', rh: '#22c3e6', w: '#9d8cff', irr: '#3b8cff' };
