@@ -43,6 +43,7 @@
   <button class="icon-btn" id="refresh" aria-label="רענון"></button>
 </header>
 <main class="wrap">
+  <div id="stChips" style="margin:2px 0 8px"></div>
   <section class="card" id="camCard" hidden>
     <h2>מצלמות</h2>
     <div class="cams" id="cams"></div>
@@ -73,7 +74,7 @@ const ROOM = new URLSearchParams(location.search).get('r') || '';
 const roomName = (r) => /^\d+$/.test(r) ? 'חדר ' + r : r;
 document.title = roomName(ROOM) + ' · BCI'; $('title').textContent = roomName(ROOM);
 store.set('lastRoom', ROOM);
-const R = { st: null, grow: null, gp: null, vals: {}, at: {} };
+const R = Object.assign({ st: null, grow: null, gp: null, vals: {}, at: {} }, (() => { const v = store.get('roomVals'); return v && Date.now() - v.t < 6 * 3600000 ? { vals: v.vals || {}, at: v.at || {} } : {}; })());
 const OFF_MIN = 20;
 const SENSOR = {
   1:  [['PPFD', 0, 'µmol', 0, 'קרינה'], ['LUX', 1, '', 0, 'קרינה']],
@@ -86,6 +87,15 @@ const GROUPS = ['אוויר', 'צמח ומשקל', 'מצע ונקז', 'קרינ�
 const myStations = () => ((R.st && R.st.stations) || []).filter((s) => !s.hidden && String(s.room || '') === ROOM);
 const isGrowRoom = () => { const c = (R.grow && R.grow.cycle) || store.get('cycle') || {}; return myStations().some((s) => s.id === c.scale); };
 
+/** the feeding formula of the phase the batch is in (the batch's own L/m³ if set, else the program in the calculator) */
+let BATCH_FERT = store.get('batchFert') || null;
+function formulaOf(po) {
+  if (typeof PROGRAMS === 'undefined' || !po || !po.ph) return '';
+  const ph = po.ph, pid = ph.fert != null ? ph.fert : ph.id, own = BATCH_FERT && BATCH_FERT[ph.id];
+  const pr = pid ? PROGRAMS.find((x) => x.id === pid) || PROGRAMS.find((x) => String(x.name || '').trim().toLowerCase() === String(pid).toLowerCase()) : null;
+  if (!pr && !own) return '';
+  return '<a href="fert.html' + (pr ? '#' + esc(pr.id) : '') + '">💧 ' + esc(pr ? pr.name : 'דישון') + (own ? ' (מותאם לאצווה)' : '') + '</a>';
+}
 /** every rubric: {g: group, key, label, value, unit, sub, cls, meta} */
 function rubrics() {
   const out = [], grow = isGrowRoom(), c = (R.grow && R.grow.cycle) || {}, P = R.grow ? plantNow(R.grow.points || [], c) : null, ph = (phaseOf(c) || {}).ph;
@@ -138,7 +148,8 @@ function rubrics() {
 function render() {
   const L = rubrics(), on = myStations().filter((s) => s.last && Date.now() - Date.parse(s.last) <= OFF_MIN * 60000).length, c = (R.grow && R.grow.cycle) || {};
   const po = isGrowRoom() ? phaseOf(c) : null;
-  $('sub').innerHTML = [isGrowRoom() && c.name ? '<a href="batch.html">🌿 ' + esc(c.name) + '</a>' : '', po ? esc(phaseLabel(po)) : '', myStations().length + ' תחנות · ' + on + ' פעילות'].filter(Boolean).join(' · ');
+  $('sub').innerHTML = [isGrowRoom() && c.name ? '<a href="batch.html">🌿 ' + esc(c.name) + '</a>' : '', po ? esc(phaseLabel(po)) : '', po ? formulaOf(po) : '', on < myStations().length ? '⚠ ' + (myStations().length - on) + ' תחנות לא מדווחות' : ''].filter(Boolean).join(' · ');
+  stationChips($('stChips'), myStations(), (R.st && R.st.stations) || [], (j) => { R.st = j; render(); });
   if (!L.length) { $('rub').innerHTML = '<p class="muted" style="margin:14px 4px">אין עדיין תחנות בחדר הזה. משייכים תחנה לחדר בהגדרות ← נתונים ← תחנות וחדרים.</p>'; return; }
   const picked = new Set(SEL.keys);
   $('rub').innerHTML = GROUPS.filter((g) => L.some((x) => x.g === g)).map((g) => '<div class="grp">' + g + '</div><div class="tiles">' +
@@ -178,11 +189,14 @@ let VALS_AT = 0;
 async function loadVals() {
   if (!isGrowRoom() || Date.now() - VALS_AT < 4 * 60000) return; VALS_AT = Date.now();
   const keys = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'moistS', 'moistN', 'ppm_N', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
+  fertReady().then(() => render());
+  api('action=batch').then((b) => { BATCH_FERT = (b && b.fert) || null; store.set('batchFert', BATCH_FERT); render(); }).catch(() => {});
   await Promise.all(keys.map(async (k) => {
     try { const M = METRICS[k], days = /^(ppm_|ec_|ph_)/.test(k) ? 4 : /^drain/.test(k) ? 3 : 1, pts = (await M.load(days)).filter((p) => p[1] != null && isFinite(p[1]));
       R.vals[k] = pts.length ? pts[pts.length - 1][1] : null; R.at[k] = pts.length ? pts[pts.length - 1][0] : null; } catch (e) { R.vals[k] = null; }
     if (!SEL.on) render();
   }));
+  store.set('roomVals', { t: Date.now(), vals: R.vals, at: R.at });
 }
 
 /* ---------- cameras: the last photo of each one, both joined, and a time-lapse of a range ---------- */
@@ -239,7 +253,7 @@ function more() {
   if (!$('more').innerHTML) $('more').innerHTML = '<details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
     '<details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
   $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
-  days();
+  $('dDays').ontoggle = () => { if ($('dDays').open) cached('grow7', 'action=grow&days=7', (j) => days(j), () => {}); };
 }
 async function feedTable() {
   try {
@@ -252,8 +266,8 @@ async function feedTable() {
       : '<p class="muted">אין מילויים ב-7 הימים האחרונים</p>';
   } catch (e) { $('feedList').textContent = e.message; }
 }
-function days() {
-  const c = R.grow.cycle || {}, P = plantNow(R.grow.points || [], c), A = P.A, D = {};
+function days(G) {
+  const c = G.cycle || {}, P = plantNow(G.points || [], c), A = P.A, D = {};
   A.pts.forEach((p, i) => { const k = dayKey(p.t), d = D[k] || (D[k] = { t: p.t, lost: 0, db: 0, n: 0, inn: 0, v: [] }); if (p.db != null) d.db = Math.max(d.db, p.db); if (i && p.w < A.pts[i - 1].w && p.t - A.pts[i - 1].t < 40 * 60000) d.lost += A.pts[i - 1].w - p.w; });
   A.ev.forEach((e) => { const d = D[dayKey(e.t)]; if (d) { d.n++; d.inn += e.added; } });
   P.air.forEach((p) => { const d = D[dayKey(p.t)]; if (d) d.v.push(p.vpd); });
@@ -267,11 +281,13 @@ async function loadAll() {
   const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
   await Promise.all([
     cached('stations', 'action=stations', (j) => { R.st = j; render(); }, err),
-    cached('grow3', 'action=grow&days=3', (j) => { R.grow = j; store.set('cycle', j.cycle); render(); }, err),
+    cached('grow1', 'action=grow&days=1', (j) => { R.grow = j; store.set('cycle', j.cycle); render(); }, err),
   ]);
   if (isGrowRoom()) {
     cams(); more(); loadVals();
-    api('action=growphotos&days=1').then((j) => { R.gp = j; camLoad(); }).catch(() => camLoad());
+    const sc = store.get('stitchAt');                       // the cameras' alignment changes rarely – asked once a day (that answer carries photos, it is slow)
+    if (sc && Date.now() - sc.t < DAY) { R.gp = { stitch: sc.stitch }; camLoad(); }
+    else api('action=growphotos&days=1').then((j) => { R.gp = { stitch: j.stitch || null }; store.set('stitchAt', { t: Date.now(), stitch: j.stitch || null }); camLoad(); }).catch(() => camLoad());
   }
   $('refresh').classList.remove('spin');
 }
