@@ -916,7 +916,7 @@ async function feedPlanPush(cycle) {
     const add = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return dayKey(x.getTime()); };
     const tl = [], put = (p, from, to) => {
       if (!from || (to && to < from)) return;
-      const pid = p.fert != null ? p.fert : p.id, pr = (PROGRAMS || []).find((x) => x.id === pid), o = own[p.id];
+      const pid = p.fert != null ? p.fert : p.id, pr = pid ? (PROGRAMS || []).find((x) => x.id === pid) || (PROGRAMS || []).find((x) => String(x.name || '').trim().toLowerCase() === String(pid).toLowerCase()) : null, o = own[p.id];
       tl.push({ id: p.id, name: p.name, from, to: to || null, inj: (o && o.inj) || (pr && pr.inj) || null, targets: (pr && pr.targets) || null });
     };
     const nextOf = (id) => { for (let i = STAGE_IDS.indexOf(id) + 1; i < STAGE_IDS.length; i++) if (D[STAGE_IDS[i]]) return add(D[STAGE_IDS[i]], -1); return null; };
