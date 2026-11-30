@@ -879,7 +879,7 @@ async function exportAll(days, say) {
    The Eldar 303 events (sent by eldar_upload.py) carry, for every tank fill, the water (m³) and the amount each fertilizer pump
    (1..6) gave. Pump → concentrate tank (A..E, ACID) and the amount unit are set here (or in SET.fert.eldar).
    L/m³ of each tank = amount × unit ÷ water; PPM = the dosing calculator's forward() with the tanks defined there. */
-const ELDAR = Object.assign({ map: { A: 5, B: 1, C: 6, D: 2, E: 3, ACID: 4 }, unit: 0.01 }, (typeof SET !== 'undefined' && SET.fert && SET.fert.eldar) || {});
+const ELDAR = Object.assign({ map: { A: 5, B: 1, C: 6, D: 2, E: 3, ACID: 4 }, unit: 0.01, progs: [10, 19] }, (typeof SET !== 'undefined' && SET.fert && SET.fert.eldar) || {});
 const PPM_ELEMS = ['N', 'P', 'K', 'Ca', 'Mg', 'S', 'Fe', 'Mn', 'Zn', 'B', 'Cu', 'Mo'];
 const PPM_COL = { N: '#3b8cff', P: '#f5b942', K: '#e0202a', Ca: '#9aa4b2', Mg: '#3ddc97', S: '#c6b200', Fe: '#a0522d', Mn: '#9d8cff', Zn: '#22c3e6', B: '#ff7a00', Cu: '#d2691e', Mo: '#e879f9' };
 let FERT_READY = null;
@@ -904,7 +904,8 @@ let ELDAR_AL = [], ELDAR_PLAN = false;
 async function eldarLoad(days) {
   const [j] = await Promise.all([mxGet('eldar' + days, () => api('action=eldar&days=' + Math.min(120, days))), fertReady()]);
   ELDAR_AL = j.alerts || []; ELDAR_PLAN = !!j.plan;
-  return eldarBatches(j.events || []);
+  const pr = ELDAR.progs || [0, 999];                               // the fill programs of this room (10-19 = indoor); other rooms' fills are left out
+  return eldarBatches(j.events || []).filter((b) => b.prog >= pr[0] && b.prog <= pr[1]);
 }
 /* the dosing plan the server checks every new fill against: g of every element per litre of every tank, the pump map, and for every
    phase of the batch with the sensors its dates, planned L/m3 (the batch's own values, else the program) and ppm targets.
@@ -925,7 +926,7 @@ async function feedPlanPush(cycle) {
     if (D.flower) { const end = nextOf('flower'); RECIPE.forEach((p) => { let to = add(D.flower, Math.min(p.to, 200) * 7 - 1); if (end && to > end) to = end; put(p, add(D.flower, (p.from - 1) * 7), to); }); }
     if (D.dry) put(stageById('dry'), D.dry, null);
     const gpl = {}; STOCKS.forEach((s) => { const g = {}; PPM_ELEMS.concat(['Cl']).forEach((e) => { const v = gPerL(s, e); if (v) g[e] = +v.toFixed(4); }); gpl[s.id] = g; });
-    const plan = { map: ELDAR.map, unit: ELDAR.unit, ecDiv: EC_DIV, ecWater: EC_WATER, tol: (SET.fert && SET.fert.tol) || { inj: 0.15, ppm: 0.2, ec: 0.3, ph: 0.5 }, gpl, timeline: tl };
+    const plan = { map: ELDAR.map, unit: ELDAR.unit, progs: ELDAR.progs, ecDiv: EC_DIV, ecWater: EC_WATER, tol: (SET.fert && SET.fert.tol) || { inj: 0.15, ppm: 0.2, ec: 0.3, ph: 0.5 }, gpl, timeline: tl };
     const h = JSON.stringify(plan), last = store.get('feedplan') || {};
     if (last.h === h && Date.now() - (last.at || 0) < DAY) return;
     await apiPost({ action: 'feedplan', plan }); store.set('feedplan', { h, at: Date.now() });
