@@ -900,9 +900,36 @@ function eldarBatches(events) {
   });
   return out;
 }
+let ELDAR_AL = [], ELDAR_PLAN = false;
 async function eldarLoad(days) {
   const [j] = await Promise.all([mxGet('eldar' + days, () => api('action=eldar&days=' + Math.min(120, days))), fertReady()]);
+  ELDAR_AL = j.alerts || []; ELDAR_PLAN = !!j.plan;
   return eldarBatches(j.events || []);
+}
+/* the dosing plan the server checks every new fill against: g of every element per litre of every tank, the pump map, and for every
+   phase of the batch with the sensors its dates, planned L/m3 (the batch's own values, else the program) and ppm targets.
+   Sent when it changed, or once a day. */
+async function feedPlanPush(cycle) {
+  try {
+    await fertReady(); if (typeof STOCKS === 'undefined' || typeof gPerL !== 'function') return;
+    const bt = await api('action=batch').catch(() => null), own = (bt && bt.fert) || {}, D = stageDates(cycle || {});
+    const add = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return dayKey(x.getTime()); };
+    const tl = [], put = (p, from, to) => {
+      if (!from || (to && to < from)) return;
+      const pid = p.fert != null ? p.fert : p.id, pr = (PROGRAMS || []).find((x) => x.id === pid), o = own[p.id];
+      tl.push({ id: p.id, name: p.name, from, to: to || null, inj: (o && o.inj) || (pr && pr.inj) || null, targets: (pr && pr.targets) || null });
+    };
+    const nextOf = (id) => { for (let i = STAGE_IDS.indexOf(id) + 1; i < STAGE_IDS.length; i++) if (D[STAGE_IDS[i]]) return add(D[STAGE_IDS[i]], -1); return null; };
+    if (D.root) put(stageById('root'), D.root, nextOf('root'));
+    if (D.grow) put(stageById('grow'), D.grow, nextOf('grow'));
+    if (D.flower) { const end = nextOf('flower'); RECIPE.forEach((p) => { let to = add(D.flower, Math.min(p.to, 200) * 7 - 1); if (end && to > end) to = end; put(p, add(D.flower, (p.from - 1) * 7), to); }); }
+    if (D.dry) put(stageById('dry'), D.dry, null);
+    const gpl = {}; STOCKS.forEach((s) => { const g = {}; PPM_ELEMS.concat(['Cl']).forEach((e) => { const v = gPerL(s, e); if (v) g[e] = +v.toFixed(4); }); gpl[s.id] = g; });
+    const plan = { map: ELDAR.map, unit: ELDAR.unit, ecDiv: EC_DIV, ecWater: EC_WATER, tol: (SET.fert && SET.fert.tol) || { inj: 0.15, ppm: 0.2, ec: 0.3, ph: 0.5 }, gpl, timeline: tl };
+    const h = JSON.stringify(plan), last = store.get('feedplan') || {};
+    if (last.h === h && Date.now() - (last.at || 0) < DAY) return;
+    await apiPost({ action: 'feedplan', plan }); store.set('feedplan', { h, at: Date.now() });
+  } catch (e) { /* next time */ }
 }
 PPM_ELEMS.forEach((e) => { METRICS['ppm_' + e] = { name: e + ' – דישון בפועל (אלדר)', unit: 'ppm', color: PPM_COL[e], d: e === 'N' || e === 'P' || e === 'K' || e === 'Ca' || e === 'Mg' || e === 'S' ? 0 : 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ppm[e]]) }; });
 METRICS.ec_fill = { name: 'EC מילוי – נמדד באלדר', unit: 'mS/cm', color: COL.vpd, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ec]) };
