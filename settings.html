@@ -53,6 +53,10 @@
   .savebar { position: sticky; bottom: 0; z-index: 30; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-top: 8px; box-shadow: 0 -6px 20px rgba(0,0,0,.18); }
   .savebar .dirty { flex: 1; font-size: calc(12.5px * var(--fs, 1)); color: var(--amber); font-weight: 700; }
   .savebar input { font: inherit; width: 110px; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 9px; padding: 8px; letter-spacing: 3px; text-align: center; }
+  .sttab { border-collapse: collapse; width: 100%; font-size: calc(13px * var(--fs, 1)); }
+  .sttab th, .sttab td { padding: 6px 5px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: middle; }
+  .sttab th { color: var(--muted); font-weight: 600; }
+  .sttab input:not([type]) { font: inherit; width: 110px; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
 </style>
 </head>
 <body>
@@ -64,6 +68,8 @@
   <div class="tabs" id="tabs"><button data-t="data" class="on">🌿 נתונים</button><button data-t="look">🎨 עיצוב וסדר</button><button data-t="access">🔐 גישה</button><button data-t="dev">📱 מכשיר</button></div>
 
   <section id="t-data">
+    <div class="sc" id="stations"><h3>📡 תחנות וחדרים</h3><p>לכל תחנה – באיזה חדר היא. דף החדר מציג רובריקה לכל מה שהתחנות שלו מודדות. השם והמקום בחדר מופיעים מתחת לכל רובריקה.</p>
+      <div id="stList" class="muted small">טוען…</div><datalist id="roomsDl"></datalist><div class="muted small" id="stMsg" style="margin-top:6px"></div></div>
     <div class="sc"><h3>📤 ייצוא כל הנתונים לניתוח</h3><p>קובץ ZIP אחד עם כל מה שנאסף בטווח: משקל ואוויר מהתחנות, השקיות, EC וקרינה, אקלים, נקז, מצע וספקטרום מ-Seymour, ויעדי השלבים והכיולים. מעלים את הקובץ ל-Claude בצ'אט ושואלים.</p>
       <div class="seg2" id="xDays"><button data-v="1">יום</button><button data-v="3">3 ימים</button><button data-v="7" class="on">שבוע</button><button data-v="14">14 יום</button><button data-v="30">30 יום</button></div>
       <div class="links" style="margin-top:10px"><button class="btn primary" id="xGo">⬇ ייצוא לניתוח</button></div><div class="muted small" id="xMsg" style="margin-top:6px"></div></div>
@@ -238,6 +244,25 @@ $('save').onclick = async () => {
 window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 renderData(); renderLook(); renderAccess(); showTab(store.get('set.tab') || 'data');
+/* ---------- stations → rooms (saved at once, each row on its own) ---------- */
+let STN = null;
+function stRender() {
+  const L = (STN && STN.stations) || []; if (!L.length) { $('stList').textContent = 'אין עדיין תחנות ששלחו נתונים'; return; }
+  $('roomsDl').innerHTML = [...new Set(L.map((s) => s.room).filter(Boolean))].map((r) => '<option value="' + esc(r) + '">').join('');
+  $('stList').className = ''; $('stList').innerHTML = '<div style="overflow-x:auto"><table class="sttab"><thead><tr><th>תחנה</th><th>שם</th><th>חדר</th><th>מקום בחדר</th><th>הסתר</th><th></th></tr></thead><tbody>' +
+    L.map((s, i) => '<tr data-i="' + i + '"><td class="ltr small">' + esc(s.id) + (s.last ? '<br><span class="muted">' + ago(Date.parse(s.last)) + '</span>' : '') + '</td>' +
+      '<td><input data-f="name" value="' + esc(s.name) + '"></td><td><input data-f="room" list="roomsDl" value="' + esc(s.room) + '" style="width:80px"></td><td><input data-f="spot" value="' + esc(s.spot) + '"></td>' +
+      '<td><input type="checkbox" data-f="hidden"' + (s.hidden ? ' checked' : '') + '></td><td><button class="btn" data-save>שמור</button></td></tr>').join('') + '</tbody></table></div>';
+  $('stList').querySelectorAll('[data-save]').forEach((b) => b.onclick = async () => {
+    const tr = b.closest('tr'), s = L[+tr.dataset.i], g = (f) => tr.querySelector('[data-f="' + f + '"]');
+    b.disabled = true; $('stMsg').textContent = 'שומר…';
+    try { STN = await apiPost({ action: 'savestation', id: s.id, name: g('name').value.trim(), room: g('room').value.trim(), spot: g('spot').value.trim(), hidden: g('hidden').checked });
+      store.set('stations', STN); stRender(); $('stMsg').textContent = 'נשמר ✓ ' + s.id; }
+    catch (e) { $('stMsg').textContent = e.message; b.disabled = false; }
+  });
+}
+cached('stations', 'action=stations', (j) => { STN = j; stRender(); }, (e) => { $('stList').textContent = e.message; });
+if (location.hash === '#stations') setTimeout(() => $('stations').scrollIntoView({ block: 'start' }), 300);
 </script>
 </body>
 </html>
