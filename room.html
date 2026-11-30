@@ -186,19 +186,43 @@ async function loadVals() {
 }
 
 /* ---------- cameras: the last photo of each one, both joined, and a time-lapse of a range ---------- */
+const CAM = { list: [], last: {}, at: 0 };
+async function camLoad() {
+  if (!isGrowRoom() || Date.now() - CAM.at < 3 * 60000) return; CAM.at = Date.now();
+  const today = dayKey(Date.now()), y = dayKey(Date.now() - DAY);
+  try {
+    const pl = await api('action=photolist&from=' + today + '&to=' + today);
+    const c = (R.grow && R.grow.cycle) || {}, st = (R.gp && R.gp.stitch) || null;
+    let devs = (pl.devices || []).filter((d) => /cam/i.test(d) && !/test/i.test(d)).sort();
+    if (st) devs = [st.a, st.b].concat(devs.filter((d) => d !== st.a && d !== st.b)).filter(Boolean);
+    CAM.list = devs.length ? devs : [c.cam].filter(Boolean);
+    await Promise.all(CAM.list.map(async (d) => { const j = await api('action=photolist&device=' + encodeURIComponent(d) + '&from=' + y + '&to=' + today); const L = j.photos || []; CAM.last[d] = L.length ? L[L.length - 1] : null; }));
+  } catch (e) { CAM.at = 0; }
+  cams();
+}
+async function camImg(id, w) { const j = await apiPost({ action: 'tlframes', w: w || 960, items: [{ id }] }); const f = (j.frames || [])[0]; return f && f.b64 ? 'data:image/jpeg;base64,' + f.b64 : null; }
 function cams() {
-  const gp = R.gp, c = (R.grow && R.grow.cycle) || {};
-  if (!isGrowRoom() || !gp) { $('camCard').hidden = true; return; }
-  const list = (gp.cams && gp.cams.length ? gp.cams : [c.cam]).filter(Boolean), L = gp.latest || [];
-  $('camCard').hidden = !list.length;
-  const btn = list.map((cam, i) => '<button class="btn" data-cam="' + i + '"' + (L[i] ? '' : ' disabled') + '>📷 ' + esc(cam) + (L[i] ? ' <small class="muted">' + hm(Date.parse(L[i].at)) + '</small>' : '') + '</button>').join('') +
-    (list.length > 1 && L[0] && L[1] ? '<button class="btn" data-join="1">🔗 שתיהן במסך אחד</button>' : '') + '<button class="btn" id="tlBtn">🎬 טיימלאפס</button>';
-  $('cams').innerHTML = btn;
-  $('cams').querySelectorAll('[data-cam]').forEach((b) => b.onclick = () => { const x = L[+b.dataset.cam]; if (!x) return; track('cam', list[+b.dataset.cam]);
-    lightbox('data:image/jpeg;base64,' + x.b64, list[+b.dataset.cam] + ' · ' + dm(Date.parse(x.at)) + ' ' + hm(Date.parse(x.at)), () => hdSrc(x.id)); });
+  const list = CAM.list;
+  if (!isGrowRoom() || !list.length) { $('camCard').hidden = !isGrowRoom(); if (isGrowRoom()) $('cams').innerHTML = '<span class="muted small">טוען מצלמות…</span>'; return; }
+  $('camCard').hidden = false;
+  const L = list.map((d) => CAM.last[d]), both = list.length > 1 && L[0] && L[1];
+  $('cams').innerHTML = list.map((cam, i) => '<button class="btn" data-cam="' + i + '"' + (L[i] ? '' : ' disabled') + '>📷 ' + esc(cam) + (L[i] ? ' <small class="muted">' + (Date.now() - Date.parse(L[i].at) > 3 * 3600000 ? dm(Date.parse(L[i].at)) + ' ' : '') + hm(Date.parse(L[i].at)) + '</small>' : ' <small class="muted">אין תמונה</small>') + '</button>').join('') +
+    (both ? '<button class="btn" data-join="1">🔗 שתיהן במסך אחד</button>' : '') + '<button class="btn" id="tlBtn">🎬 טיימלאפס</button>';
+  $('cams').querySelectorAll('[data-cam]').forEach((b) => b.onclick = async () => {
+    const i = +b.dataset.cam, x = L[i]; if (!x) return; track('cam', list[i]); b.disabled = true;
+    try { const src = await camImg(x.id, 960); if (src) lightbox(src, list[i] + ' · ' + dm(Date.parse(x.at)) + ' ' + hm(Date.parse(x.at)), () => hdSrc(x.id)); } catch (e) { $('msg').textContent = e.message; }
+    b.disabled = false;
+  });
   const j = $('cams').querySelector('[data-join]');
-  if (j) j.onclick = async () => { track('cam', 'join'); const p = await newestPhoto(Object.assign({}, gp, { stitch: gp.stitch || { a: list[0], b: list[1], dx: 0, dy: 0.75, s: 1, r: 0 } }));
-    if (p) lightbox(p.src, 'שתי המצלמות · ' + dm(Date.parse(p.at)) + ' ' + hm(Date.parse(p.at)), p.id2 ? () => hdSrc(p.id, p.id2, p.stitch) : null); };
+  if (j) j.onclick = async () => {
+    track('cam', 'join'); j.disabled = true;
+    try {
+      const st = (R.gp && R.gp.stitch) || { a: list[0], b: list[1], dx: 0, dy: 0.75, s: 1, r: 0 };
+      const [a, b] = await Promise.all([camImg(L[0].id, 960), camImg(L[1].id, 960)]), [A, B] = await Promise.all([loadImg(a), loadImg(b)]);
+      if (A) lightbox(joinImages(A, B, st, A.width), 'שתי המצלמות · ' + dm(Date.parse(L[0].at)) + ' ' + hm(Date.parse(L[0].at)), () => hdSrc(L[0].id, L[1].id, st));
+    } catch (e) { $('msg').textContent = e.message; }
+    j.disabled = false;
+  };
   $('tlBtn').onclick = () => { $('tlForm').hidden = !$('tlForm').hidden; };
   $('tCam').innerHTML = (list.length > 1 ? '<option value="join">שתי המצלמות מחוברות</option>' : '') + list.map((x) => '<option value="' + esc(x) + '">' + esc(x) + '</option>').join('');
 }
@@ -247,7 +271,7 @@ async function loadAll() {
   ]);
   if (isGrowRoom()) {
     cams(); more(); loadVals();
-    cached('growphotos1', 'action=growphotos&days=1', (j) => { R.gp = j; cams(); }, () => {});
+    api('action=growphotos&days=1').then((j) => { R.gp = j; camLoad(); }).catch(() => camLoad());
   }
   $('refresh').classList.remove('spin');
 }
