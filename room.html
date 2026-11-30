@@ -74,10 +74,10 @@ const ROOM = new URLSearchParams(location.search).get('r') || '';
 const roomName = (r) => /^\d+$/.test(r) ? 'חדר ' + r : r;
 document.title = roomName(ROOM) + ' · BCI'; $('title').textContent = roomName(ROOM);
 store.set('lastRoom', ROOM);
-const R = Object.assign({ st: null, grow: null, gp: null, vals: {}, at: {} }, (() => { const v = store.get('roomVals'); return v && Date.now() - v.t < 6 * 3600000 ? { vals: v.vals || {}, at: v.at || {} } : {}; })());
+const R = Object.assign({ st: null, grow: null, gp: null, vals: {}, at: {}, dli: store.get('roomDli') || {} }, (() => { const v = store.get('roomVals'); return v && Date.now() - v.t < 6 * 3600000 ? { vals: v.vals || {}, at: v.at || {} } : {}; })());
 const OFF_MIN = 20;
 const SENSOR = {
-  1:  [['PPFD', 0, 'µmol', 0, 'קרינה'], ['LUX', 1, '', 0, 'קרינה']],
+  1:  [['PPFD', 0, 'µmol', 0, 'קרינה']],
   12: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
   14: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
 };
@@ -125,6 +125,7 @@ function rubrics() {
         add(g, 'st|' + s.id + '|' + id + '|' + idx + '|' + (useCal ? 1 : 0), lab, fmt(v, d), isEc && !useCal ? 'גולמי' : unit, where + (isEc && !useCal ? ' · לא מכויל' : ''), off ? 'off' : '',
           { n: lab + ' · ' + where, u: isEc && !useCal ? 'גולמי' : unit, d });
       });
+      if (String(id) === '1') { const k = 'dli|' + s.id + '|1', x = R.dli[k]; add('קרינה', k, 'DLI', x != null ? fmt(x, 1) : '…', 'mol/m²', '24 שעות אחרונות · ' + where, '', { n: where, u: 'mol/m²', d: 1 }); }
     });
   });
   if (grow) {
@@ -199,6 +200,15 @@ async function loadVals() {
   store.set('roomVals', { t: Date.now(), vals: R.vals, at: R.at });
 }
 
+/* ---------- DLI of every PPFD sensor of the room: the last 24 hours ---------- */
+let DLI_AT = 0;
+async function loadDli() {
+  if (Date.now() - DLI_AT < 10 * 60000) return; DLI_AT = Date.now();
+  await Promise.all(myStations().filter((s) => s.sensors && s.sensors[1]).map(async (s) => {
+    try { const pts = (await stSensor(s.id, 1, 0, 2)).filter((p) => p[1] != null && isFinite(p[1])); R.dli['dli|' + s.id + '|1'] = pts.length ? dliSum(pts, Date.now() - DAY, Date.now()) : null; } catch (e) {}
+  }));
+  store.set('roomDli', R.dli); if (!SEL.on) render();
+}
 /* ---------- cameras: the last photo of each one, both joined, and a time-lapse of a range ---------- */
 const CAM = { list: [], last: {}, at: 0 };
 async function camLoad() {
@@ -283,6 +293,7 @@ async function loadAll() {
     cached('stations', 'action=stations', (j) => { R.st = j; render(); }, err),
     cached('grow1', 'action=grow&days=1', (j) => { R.grow = j; store.set('cycle', j.cycle); render(); }, err),
   ]);
+  loadDli();
   if (isGrowRoom()) {
     cams(); more(); loadVals();
     const sc = store.get('stitchAt');                       // the cameras' alignment changes rarely – asked once a day (that answer carries photos, it is slow)
