@@ -542,11 +542,21 @@ const METRICS = {
   moistS: { name: 'לחות מצע · דרום (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'soilMoisture', d)).soilMoisture || [] },
   moistN: { name: 'לחות מצע · צפון (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'soilMoisture', d)).soilMoisture || [] },
 };
+/** DLI (mol/m² a day) from a PPFD sensor: PPFD × time, summed. Gaps over 15 min count as 15 min (the sensor did not send). */
+function dliSum(pts, t0, t1) { let s = 0; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (b[0] <= t0 || a[0] >= t1) continue; const dt = Math.min(b[0] - a[0], 15 * 60000) / 1000; s += ((a[1] || 0) + (b[1] || 0)) / 2 * dt; } return s / 1e6; }
+async function dliDays(dev, id, days) {
+  const pts = (await stSensor(dev, id, 0, days + 1)).filter((p) => p[1] != null && isFinite(p[1])), out = [];
+  if (!pts.length) return out;
+  const d0 = new Date(pts[0][0]); d0.setHours(0, 0, 0, 0);
+  for (let t = d0.getTime(); t < Date.now(); t += DAY) { const v = dliSum(pts, t, t + DAY); if (v > 0) out.push([t + DAY / 2, v]); }
+  return out;
+}
 /** keys made on the spot: st|device|sensorId|value#|cal(1/0)  – a station sensor;  pw|device|w/t/h  – a station's weight / air */
 function metricOf(key, meta) {
   if (METRICS[key]) return METRICS[key];
   const p = String(key).split('|'), m = meta || {};
   if (p[0] === 'st') return { name: m.n || ('חיישן ' + p[2]) + ' · ' + p[1], unit: m.u || '', color: m.c || COL.vpd, d: m.d != null ? +m.d : 2, load: (d) => stSensor(p[1], p[2], +p[3] || 0, d, p[4] === '1') };
+  if (p[0] === 'dli') return { name: 'DLI · ' + (m.n || p[1]), unit: 'mol/m²', color: '#f5c400', d: 1, dots: true, load: (d) => dliDays(p[1], p[2], d) };
   if (p[0] === 'pw') { const n = { w: ['משקל', 'g', 0, COL.w], t: ['טמפרטורה', '°C', 1, COL.temp], h: ['לחות', '%', 0, COL.rh] }[p[2]] || ['?', '', 1, COL.w]; return { name: n[0] + ' · ' + p[1], unit: n[1], color: n[3], d: n[2], load: (d) => plantW(p[1], d, p[2]) }; }
   return null;
 }
