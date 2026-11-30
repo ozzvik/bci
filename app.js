@@ -581,6 +581,56 @@ function openMetric(key, ph, meta) {
   };
   seg(); load();
 }
+/** several metrics on one chart and one time axis. Every line is drawn on its own scale (its min..max over the range),
+    the hover shows all the real values at that moment. items: [{key, meta}] */
+const MULTI_COL = ['#3ddc97', '#f5b942', '#22c3e6', '#e879f9', '#ff7a00', '#9d8cff', '#e0202a', '#3b8cff', '#c6b200', '#94a3b8'];
+function openMulti(items, ph) {
+  const L = items.map((it, i) => { const M = metricOf(it.key, it.meta); return M ? { key: it.key, M, color: MULTI_COL[i % MULTI_COL.length], pts: [] } : null; }).filter(Boolean);
+  if (!L.length) return; if (L.length === 1) return openMetric(L[0].key, ph, items[0].meta);
+  track('multichart', L.map((x) => x.key).join('+'));
+  const ov = document.createElement('div'); ov.className = 'mx';
+  ov.innerHTML = '<div class="mxb"><div class="mxh"><b>' + L.length + ' גרפים משותפים</b><span class="fl"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div>' +
+    '<div class="seg rng" id="muR"></div><div class="mxd" id="muD" hidden><label>מ<input type="date" id="muF"></label><label>עד<input type="date" id="muT"></label><button class="btn" id="muGo">הצג</button></div>' +
+    '<div class="mul" id="muL"></div><div class="chart" id="muC"></div><div class="muted small" id="muW" style="margin-top:6px">כל קו בסקאלה שלו – הגובה מראה מגמה, הערכים האמיתיים בכרטיסים למעלה</div></div>';
+  document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+  const close = () => { ov.remove(); document.body.style.overflow = ''; };
+  ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); };
+  let H = 24, from = null, to = null, loadedDays = 0;
+  const opts = [[2, '2 שע׳'], [6, '6 שע׳'], [12, '12 שע׳'], [24, '24 שע׳'], [48, 'יומיים'], [168, 'שבוע'], [720, '30 יום'], [0, '📅 תאריכים']];
+  const range = () => from != null ? [from, to] : [Date.now() - H * 3600000, Date.now()];
+  const seg = () => { $('muR').innerHTML = opts.map((o) => '<button class="' + ((o[0] === 0 ? from != null : from == null && o[0] === H) ? 'on' : '') + '" data-h="' + o[0] + '">' + o[1] + '</button>').join('');
+    $('muR').querySelectorAll('button').forEach((b) => b.onclick = () => { const h = +b.dataset.h; if (!h) { $('muD').hidden = false; return; } H = h; from = to = null; $('muD').hidden = true; seg(); load(); }); };
+  const today = dayKey(Date.now()); $('muT').value = today; $('muF').value = dayKey(Date.now() - 7 * DAY); $('muF').max = $('muT').max = today;
+  $('muGo').onclick = () => { const f = Date.parse($('muF').value + 'T00:00'), t = Date.parse($('muT').value + 'T23:59:59'); if (!isFinite(f) || !isFinite(t) || t <= f) return; from = f; to = Math.min(t, Date.now()); seg(); load(); };
+  const near = (P, t, max) => { let b = null, bd = max; P.forEach((p) => { const d = Math.abs(p[0] - t); if (d < bd) { bd = d; b = p; } }); return b; };
+  const cards = (vals, t) => { $('muL').innerHTML = L.map((x, i) => '<div class="mui"><span class="dot" style="background:' + x.color + '"></span><small>' + esc(x.M.name) + '</small><b class="num">' + (vals[i] ? fmt(vals[i][1], x.M.d) : '—') + '</b> <small>' + esc(x.M.unit) + '</small></div>').join('') +
+    (t ? '<div class="mui muted small" style="align-self:center">' + dm(t) + ' ' + hm(t) + '</div>' : ''); };
+  const draw = () => {
+    const [t0, t1] = range(), series = [], inR = L.map((x) => x.pts.filter((p) => p[0] >= t0 && p[0] <= t1 && p[1] != null && isFinite(p[1])));
+    inR.forEach((P, i) => {
+      if (!P.length) return; const v = P.map((p) => p[1]), mn = arrMin(v), mx = arrMax(v), sp = mx - mn || Math.abs(mx) || 1;
+      series.push({ pts: P.map((p) => [p[0], (p[1] - mn) / sp * 0.9 + 0.05]), color: L[i].color, width: 2, gap: L[i].M.dots ? 4 * DAY : 40 * 60000 });
+    });
+    cards(inR.map((P) => P[P.length - 1]), null);
+    if (!series.length) { $('muC').innerHTML = '<div class="msg">אין נתונים בטווח הזה</div>'; return; }
+    chart($('muC'), { t0, t1, height: Math.min(380, Math.max(230, window.innerHeight * 0.42)), tip: false, yl: { min: 0, max: 1, fmt: () => '' }, series, photos: true,
+      onHover: (t) => { const vals = inR.map((P, i) => near(P, t, L[i].M.dots ? 2 * DAY : 45 * 60000)); cards(vals, t); return { t, v: 0.5 }; } });
+  };
+  const load = async () => {
+    const [t0] = range(), days = Math.max(1, Math.ceil((Date.now() - t0) / DAY) + 1);
+    if (days <= loadedDays) { draw(); return; }
+    $('muC').innerHTML = '<div class="msg">טוען…</div>';
+    let G = null;
+    await Promise.all(L.map(async (x) => {
+      try {
+        if (x.M.load) x.pts = (await x.M.load(days)).filter((p) => p && isFinite(p[0])).sort((a, b) => a[0] - b[0]);
+        else { G = G || api('action=grow&days=' + Math.min(120, days)); const j = await G; x.pts = x.M.of(plantNow(j.points || [], j.cycle || {})); }
+      } catch (e) { x.pts = []; }
+    }));
+    loadedDays = days; draw();
+  };
+  seg(); load();
+}
 /** makes the metric tiles of a box open the big view: tiles carry data-m="vpd|temp|rh|db|w" */
 function metricTiles(box, ph) { window.PH_NOW = ph; box.querySelectorAll('[data-m]').forEach((el) => { el.style.cursor = 'pointer'; el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openMetric(el.dataset.m, ph); }; }); }
 /* every other tile in the app: its name tells which chart it opens (a tile can also say it itself with data-chart="key").
