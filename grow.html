@@ -68,6 +68,16 @@
     <div class="muted small" style="margin-top:4px">קו מלא: VPD אוויר (חיישן התחנה) · קו מקווקו: VPD עלה (Seymour, לפי טמפרטורת העלה)</div>
   </section>
 
+  <section class="card" id="feedCard" data-sec="feed">
+    <h2>דישון בפועל <span class="muted small">(מילויי מיכל באלדר · PPM מחושב מהמינונים ומהרכב המיכלים במחשבון)</span></h2>
+    <div class="tiles" id="feedTiles"><div class="msg">טוען…</div></div>
+    <div class="legend" id="feedLg" style="margin-top:10px"></div>
+    <div class="chart" id="feedChart"></div>
+    <h2 style="margin-top:14px">EC המילוי: נמדד מול מחושב <span class="muted small">(פער גדול = המיכלים או היחידה לא תואמים למה שמוגדר)</span></h2>
+    <div class="legend"><span><i style="background:var(--green)"></i>נמדד באלדר</span><span><i style="background:var(--amber)"></i>מחושב מהמינונים</span></div>
+    <div class="chart" id="feedEc"></div>
+  </section>
+
   <section class="card" id="soilCard" data-sec="soil">
     <h2>מצע ונקז <span class="muted small">(Seymour · אינדור 1 · לחיצה על אריח = גרף)</span></h2>
     <div class="tiles" id="soilTiles"><div class="msg">טוען…</div></div>
@@ -91,6 +101,7 @@
 </main>
 
 <script src="app.js"></script>
+<script src="fert.js"></script>
 <script>
 $('back').innerHTML = ICON.back; $('refresh').innerHTML = ICON.refresh;
 let G = { cycle: store.get('cycle') || {}, range: +(store.get('range') || 3), grow: null, photos: null, plant: null, pairs: [], frames: {} };
@@ -147,6 +158,35 @@ const SPEC_DEV = '84901ec0-122a-11f1-b902-5ff1ea8c4cf9';
 const SPEC = [['incomingPurple415nm', 415, '#7b2ff7'], ['incomingBlue445nm', 445, '#2f5bff'], ['incomingCyan480nm', 480, '#00b4e6'], ['incomingGreen515nm', 515, '#00c060'],
   ['incomingLime555nm', 555, '#9ccf00'], ['incomingYellow590nm', 590, '#f5c400'], ['incomingOrange630nm', 630, '#ff7a00'], ['incomingRed680nm', 680, '#e0202a']];
 const SP = { at: 0, days: 0, p: null, d: null };
+/* real dosing: the last tank fill as tiles + PPM of the main elements over the range (one point per fill) */
+const FEED = { at: 0, days: 0, b: null, p: null };
+function feedLoad(t0, t1) {
+  const days = Math.max(2, Math.ceil((Date.now() - t0) / DAY) + 1);
+  if (FEED.b && days <= FEED.days && Date.now() - FEED.at < 5 * 60000) return feedDraw(t0, t1);
+  if (FEED.p) return;
+  FEED.p = eldarLoad(days).then((b) => { FEED.b = b; FEED.at = Date.now(); FEED.days = days; feedDraw(t0, t1); })
+    .catch((e) => { $('feedTiles').innerHTML = '<div class="msg">' + esc(e.message) + '</div>'; }).finally(() => { FEED.p = null; });
+}
+function feedDraw(t0, t1) {
+  const B = FEED.b || [];
+  if (!B.length) { $('feedTiles').innerHTML = '<div class="msg">אין עדיין נתוני דישון מאלדר – הסקריפט במחשב המשרד שולח אותם כל שעה</div>'; $('feedChart').innerHTML = $('feedEc').innerHTML = ''; return; }
+  const L = B[B.length - 1], main = ['N', 'P', 'K', 'Ca', 'Mg', 'S'];
+  const tl = (lab, v, u, sub, key) => tile(lab, v, u, sub).replace('<div class="tile', '<div data-chart="' + key + '" class="tile');
+  $('feedTiles').innerHTML = main.map((e) => tl(e, fmt(L.ppm[e]), 'ppm', ELEM_HE ? ELEM_HE[e] : '', 'ppm_' + e)).join('') +
+    tl('EC מילוי', L.ec != null ? fmt(L.ec, 2) : '—', 'mS/cm', 'מחושב ' + (L.ecCalc != null ? fmt(L.ecCalc, 2) : '—'), 'ec_fill') +
+    tl('pH מילוי', L.ph != null ? fmt(L.ph, 2) : '—', '', L.reqph ? 'יעד ' + fmt(L.reqph, 1) : '', 'ph_fill') +
+    '<div class="muted small" style="grid-column:1/-1">מילוי אחרון ' + dm(L.t) + ' ' + hm(L.t) + ' · ' + fmt(L.water, 2) + ' מ״ק · ' + Object.keys(L.inj).map((k) => k + ' ' + fmt(L.inj[k], 2)).join(' · ') + ' ל/קוב</div>';
+  const P = B.filter((b) => b.t >= t0);
+  $('feedLg').innerHTML = main.map((e) => '<span><i style="background:' + PPM_COL[e] + '"></i>' + e + '</span>').join('');
+  const vals = P.flatMap((b) => main.map((e) => b.ppm[e])).filter((v) => v != null && isFinite(v));
+  if (!P.length) { $('feedChart').innerHTML = '<div class="msg">אין מילויים בטווח הזה</div>'; $('feedEc').innerHTML = ''; return; }
+  chart($('feedChart'), { t0, t1, height: 200, yl: { min: 0, max: Math.max(50, ...vals) * 1.1 }, markers: P.map((b) => ({ t: b.t, color: 'var(--muted)' })),
+    series: main.map((e) => ({ pts: P.map((b) => [b.t, b.ppm[e]]), color: PPM_COL[e], width: 2, gap: 3 * DAY })),
+    onHover: (t) => { let b = P[0]; for (const x of P) if (Math.abs(x.t - t) < Math.abs(b.t - t)) b = x; return { t: b.t, v: b.ppm.N, html: '<b>' + dm(b.t) + ' ' + hm(b.t) + '</b><br>' + main.map((e) => e + ' <span class="num">' + fmt(b.ppm[e]) + '</span>').join(' · ') }; } });
+  const ev = P.flatMap((b) => [b.ec, b.ecCalc]).filter((v) => v != null && isFinite(v));
+  chart($('feedEc'), { t0, t1, height: 120, yl: { min: 0, max: Math.max(1, ...ev) * 1.15, fmt: (v) => fmt(v, 1) },
+    series: [{ pts: P.map((b) => [b.t, b.ec]), color: 'var(--green)', width: 2, gap: 3 * DAY }, { pts: P.map((b) => [b.t, b.ecCalc]), color: 'var(--amber)', width: 2, dash: '5 3', gap: 3 * DAY }] });
+}
 /* runoff EC (per irrigation) and substrate moisture from the two Seymour runoff sensors of Indoor 1 */
 let SOIL_AT = 0;
 async function soilLoad() {
@@ -218,7 +258,7 @@ function charts() {
   } else { $('wChart').innerHTML = '<div class="msg">אין קריאות בטווח הזה</div>'; $('sChart').innerHTML = ''; }
   noiseChart(t0, t1);
   const shown = (id) => { const e = $(id); return e && !e.classList.contains('lay-hide'); };
-  if (shown('specCard')) specLoad(); if (shown('soilCard')) soilLoad();
+  if (shown('specCard')) specLoad(); if (shown('soilCard')) soilLoad(); if (shown('feedCard')) feedLoad(t0, t1);
   const air = P.air.filter((p) => p.t >= t0);
   $('airCard').style.display = air.length ? '' : 'none';
   if (air.length) {
