@@ -13,10 +13,11 @@
 <link rel="stylesheet" href="style.css">
 <style>
   .ftab { border-collapse: collapse; width: 100%; font-size: 12.5px; white-space: nowrap; }
-  .ftab th, .ftab td { padding: 6px 5px; border-bottom: 1px solid var(--line); text-align: start; }
+  .ftab th, .ftab td { padding: 6px 7px; border-bottom: 1px solid var(--line); text-align: center; }
+  .ftab th:first-child, .ftab td:first-child { text-align: start; }
   .ftab th { color: var(--muted); font-weight: 600; }
   .ftab tr[data-i] { cursor: pointer; } .ftab tr.warn td:first-child { color: var(--amber); } .ftab tr.bad td:first-child { color: var(--red); }
-  .ftab tr.fdet td { white-space: normal; background: var(--bg2); }
+  .ftab tr.fdet td { white-space: normal; background: var(--bg2); text-align: start; }
 </style>
 </head>
 <body>
@@ -202,7 +203,7 @@ function feedDraw(t0, t1) {
 const alOf = (b) => ELDAR_AL.find((a) => Math.abs(a.t - b.t) < 60000);
 /* the alerts of the last 48 hours above the tiles */
 function feedAlerts() {
-  const A = ELDAR_AL.filter((a) => Date.now() - a.t < 48 * 3600000).reverse();
+  const pr = ELDAR.progs || [0, 999], A = ELDAR_AL.filter((a) => Date.now() - a.t < 48 * 3600000 && a.prog >= pr[0] && a.prog <= pr[1]).reverse();
   $('feedAl').innerHTML = (A.length ? '<div class="alerts" style="margin-bottom:10px">' + A.slice(0, 3).map((a) => {
     const bad = a.items.some((x) => x.lvl === 'bad');
     return '<div class="alert' + (bad ? ' bad' : '') + '" style="display:block"><b>חריגה במילוי ' + dm(a.t) + ' ' + hm(a.t) + '</b> <span class="muted small">תוכנית ' + esc(a.prog) + (a.phase ? ' · ' + esc(a.phase) : '') + '</span><div class="small" style="font-weight:500;margin-top:4px">' + a.items.map((x) => (x.lvl === 'bad' ? '🔴 ' : '🟠 ') + esc(x.msg)).join('<br>') + '</div></div>';
@@ -212,10 +213,10 @@ function feedAlerts() {
 /* every fill, newest first: its exact ppm; tap = the L/m3 of every tank, the micro elements and the alerts */
 function feedList(P) {
   const main = ['N', 'P', 'K', 'Ca', 'Mg', 'S'], micro = ['Fe', 'Mn', 'Zn', 'B', 'Cu', 'Mo'], L = P.slice().reverse().slice(0, 60);
-  $('feedList').innerHTML = '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>מ״ק</th>' + main.map((e) => '<th>' + e + '</th>').join('') + '<th>EC</th><th>מחושב</th><th>pH</th></tr></thead><tbody>' +
+  $('feedList').innerHTML = '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>קוב</th>' + main.map((e) => '<th>' + e + '</th>').join('') + '<th>EC אלדר</th><th>EC מחושב</th><th>pH</th></tr></thead><tbody>' +
     L.map((b, i) => {
       const a = alOf(b), bad = a && a.items.some((x) => x.lvl === 'bad');
-      return '<tr data-i="' + i + '" class="' + (a ? bad ? 'bad' : 'warn' : '') + '"><td>' + (a ? (bad ? '🔴' : '🟠') : '') + dm(b.t) + ' ' + hm(b.t) + '</td><td>' + esc(b.prog) + '</td><td class="num">' + fmt(b.water, 2) + '</td>' + main.map((e) => '<td class="num">' + fmt(b.ppm[e]) + '</td>').join('') +
+      return '<tr data-i="' + i + '" class="' + (a ? bad ? 'bad' : 'warn' : '') + '"><td>' + (a ? (bad ? '🔴' : '🟠') : '') + dm(b.t) + ' ' + hm(b.t) + '</td><td class="num">' + esc(b.prog) + '</td><td class="num">' + fmt(b.water, 2) + '</td>' + main.map((e) => '<td class="num">' + fmt(b.ppm[e]) + '</td>').join('') +
         '<td class="num">' + (b.ec != null ? fmt(b.ec, 2) : '—') + '</td><td class="num">' + (b.ecCalc != null ? fmt(b.ecCalc, 2) : '—') + '</td><td class="num">' + (b.ph != null ? fmt(b.ph, 2) : '—') + '</td></tr>' +
         '<tr class="fdet" data-d="' + i + '" hidden><td colspan="12"><div class="small">ליטר לקוב: ' + Object.keys(b.inj).map((k) => (k === 'ACID' ? 'חומצה' : k) + ' <b class="num">' + fmt(b.inj[k], 2) + '</b>').join(' · ') +
         '<br>מיקרו: ' + micro.map((e) => e + ' <span class="num">' + fmt(b.ppm[e], 2) + '</span>').join(' · ') + ' ppm' + (b.reqph ? '<br>יעד pH ' + fmt(b.reqph, 1) : '') +
