@@ -288,3 +288,8 @@ body.np-open { padding-bottom: 330px; }
 .mxd label { display: flex; flex-direction: column; gap: 3px; font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
 .mxd input { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line, #ccc); background: var(--card2); color: var(--ink); }
 .mxb .seg.rng { display: flex; flex-wrap: wrap; width: auto; max-width: 100%; overflow: visible; }
+/* several charts together (openMulti) and the room page */
+.mul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.mui { display: flex; align-items: center; gap: 5px; background: var(--card2); border-radius: 10px; padding: 6px 9px; }
+.mui .dot, .mxh .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.mui small { color: var(--muted); }
