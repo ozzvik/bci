@@ -108,6 +108,7 @@ function renderProp(j) {
     ktile('נשקלו היום', COL.irr, r ? r.weighed : '—', r ? '/ ' + r.active : '', '', null, '', r && r.active ? (r.weighed >= r.active ? 'הסבב הושלם' : 'נשארו ' + (r.active - r.weighed)) : ''),
     ktile('צריכים השקיה', COL.w, W, '', '', null, W ? 'warn' : '', 'מגשים מעל הסף'),
   ].join('');
+  [...$('pTiles').children].forEach((el, i) => { if (i < 2) return; el.dataset.nochart = '1'; el.style.cursor = 'pointer'; el.title = 'רשימת המגשים'; el.onclick = () => openTrayList(i === 3 ? 'db' : 'place'); });
   setSub('prop', trays + ' מגשים' + (W ? ' · ' + W + ' להשקות' : ''));
   links(); alerts();
 }
