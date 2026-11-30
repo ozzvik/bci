@@ -130,8 +130,8 @@ function rubrics() {
     sy('moistS', 'מצע ונקז', 'לחות מצע דרום', '%', 1, 'Seymour');
     sy('moistN', 'מצע ונקז', 'לחות מצע צפון', '%', 1, 'Seymour');
     ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי'));
-    sy('ec_fill', 'דישון', 'EC מילוי', 'mS/cm', 2, 'חיישן אלדר');
-    sy('ph_fill', 'דישון', 'pH מילוי', '', 2, 'חיישן אלדר');
+    sy('ec_fill', 'דישון', 'EC מילוי', 'mS/cm', 2, 'אלדר · אחרי ערבוב');
+    sy('ph_fill', 'דישון', 'pH מילוי', '', 2, 'אלדר · אחרי ערבוב');
   }
   return out;
 }
@@ -221,10 +221,10 @@ async function feedTable() {
   try {
     const B = await eldarLoad(7), main = ['N', 'P', 'K', 'Ca', 'Mg', 'S'], pr = ELDAR.progs || [0, 999], L = B.slice().reverse().slice(0, 60);
     const alOf = (b) => ELDAR_AL.find((a) => Math.abs(a.t - b.t) < 60000 && a.prog >= pr[0] && a.prog <= pr[1]);
-    $('feedList').className = ''; $('feedList').innerHTML = L.length ? '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>קוב</th>' + main.map((e) => '<th>' + e + '</th>').join('') + '<th>EC אלדר</th><th>EC מחושב</th><th>pH</th></tr></thead><tbody>' +
+    $('feedList').className = ''; $('feedList').innerHTML = L.length ? '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>קוב</th>' + main.map((e) => '<th>' + e + '</th>').join('') + '<th>EC ערבוב</th><th>EC מחושב</th><th>pH ערבוב</th><th>pH מילוי</th></tr></thead><tbody>' +
       L.map((b) => { const a = alOf(b), bad = a && a.items.some((x) => x.lvl === 'bad');
         return '<tr title="' + esc(a ? a.items.map((x) => x.msg).join(' · ') : '') + '"><td>' + (a ? (bad ? '🔴' : '🟠') : '') + dm(b.t) + ' ' + hm(b.t) + '</td><td class="num">' + esc(b.prog) + '</td><td class="num">' + fmt(b.water, 2) + '</td>' + main.map((e) => '<td class="num">' + fmt(b.ppm[e]) + '</td>').join('') +
-          '<td class="num">' + (b.ec != null ? fmt(b.ec, 2) : '—') + '</td><td class="num">' + (b.ecCalc != null ? fmt(b.ecCalc, 2) : '—') + '</td><td class="num">' + (b.ph != null ? fmt(b.ph, 2) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+          '<td class="num">' + (b.ec != null ? fmt(b.ec, 2) : '—') + '</td><td class="num">' + (b.ecCalc != null ? fmt(b.ecCalc, 2) : '—') + '</td><td class="num">' + (b.ph != null ? fmt(b.ph, 2) : '—') + '</td><td class="num muted">' + (b.ph0 != null ? fmt(b.ph0, 2) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>'
       : '<p class="muted">אין מילויים ב-7 הימים האחרונים</p>';
   } catch (e) { $('feedList').textContent = e.message; }
 }
