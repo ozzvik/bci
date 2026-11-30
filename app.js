@@ -57,8 +57,12 @@ function analyseWeight(points, cycle) {
   }
   ev.forEach((e) => { const af = pts.filter((p) => p.t >= e.peakT + 30 * 60000 && p.t <= e.peakT + 60 * 60000).map((p) => p.w).sort((a, b) => a - b); e.full = af.length ? af[Math.floor(af.length / 2)] : e.peak; e.added = e.peak - e.before; });
   const manual = cycle && +cycle.fullW > 0 ? +cycle.fullW : null;
-  let k = 0, f = null, runMax = -Infinity;
-  pts.forEach((p) => { runMax = Math.max(runMax, p.w); while (k < ev.length && ev[k].peakT + 30 * 60000 <= p.t) { f = ev[k].full; k++; } p.full = f != null ? f : (manual || runMax); p.db = p.full ? (p.full - p.w) / p.full * 100 : null; });
+  // "full" = the weight after the last irrigation, or the highest weight since then if the pot kept taking water (several pulses, water
+  // spreading in the substrate) – so the dryback never goes below 0. The number typed in the settings only until the first irrigation is seen.
+  let k = 0, f = null, since = -Infinity, runMax = -Infinity;
+  pts.forEach((p) => { runMax = Math.max(runMax, p.w); while (k < ev.length && ev[k].peakT + 30 * 60000 <= p.t) { f = ev[k].full; since = -Infinity; k++; }
+    if (f != null) since = Math.max(since, p.w);
+    p.full = f != null ? Math.max(f, since) : (manual || runMax); p.db = p.full ? (p.full - p.w) / p.full * 100 : null; });
   return { pts, ev, dropped: all.length - pts.length };
 }
 function slopeGH(pts) { if (pts.length < 3) return null; const n = pts.length, mt = pts.reduce((a, p) => a + p.t, 0) / n, mw = pts.reduce((a, p) => a + p.w, 0) / n; let nu = 0, de = 0; pts.forEach((p) => { nu += (p.t - mt) * (p.w - mw); de += (p.t - mt) ** 2; }); return de ? nu / de * 3600000 : null; }
