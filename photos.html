@@ -588,6 +588,15 @@ async function init() {
     S.cams = S.st ? [S.st.a, S.st.b].concat(devs.filter((d) => d !== S.st.a && d !== S.st.b)) : (devs.length ? devs : gp.cams || []);
     const opts = (S.st && S.cams[1] ? '<option value="join">שתי המצלמות מחוברות</option>' : '') + S.cams.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
     document.querySelectorAll('select.cam').forEach((s) => { s.innerHTML = opts; });
+    // opened from a room page: photos.html?tl=1&cam=&from=&to=&h0=&h1= → straight to the time-lapse of that range
+    const q = new URLSearchParams(location.search);
+    if (q.get('tl')) {
+      $('tabs').querySelector('[data-t="tl"]').click();
+      if (q.get('from')) $('tFrom').value = q.get('from'); if (q.get('to')) $('tTo').value = q.get('to');
+      if (q.get('cam') && [...$('tCam').options].some((o) => o.value === q.get('cam'))) $('tCam').value = q.get('cam');
+      $('tMode').value = 'all'; if (q.get('h0')) $('tH0').value = q.get('h0'); if (q.get('h1')) $('tH1').value = q.get('h1'); $('tMode').onchange();
+      loadTl(); return;
+    }
     showAt();
   } catch (e) { err(e); }
 }
