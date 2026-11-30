@@ -297,3 +297,8 @@ body.np-open { padding-bottom: 330px; }
 .ftab th, .ftab td { padding: 6px 7px; border-bottom: 1px solid var(--line); text-align: center; }
 .ftab th:first-child, .ftab td:first-child { text-align: start; }
 .ftab th { color: var(--muted); font-weight: 600; }
+
+.stc { display: inline-flex; align-items: center; gap: 4px; background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: calc(12.5px * var(--fs, 1)); margin: 3px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; direction: ltr; }
+.stc.off { opacity: .55; }
+.rp { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.rp input { font: inherit; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; width: 150px; }
