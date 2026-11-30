@@ -58,7 +58,7 @@ function analyseWeight(points, cycle) {
   ev.forEach((e) => { const af = pts.filter((p) => p.t >= e.peakT + 30 * 60000 && p.t <= e.peakT + 60 * 60000).map((p) => p.w).sort((a, b) => a - b); e.full = af.length ? af[Math.floor(af.length / 2)] : e.peak; e.added = e.peak - e.before; });
   const manual = cycle && +cycle.fullW > 0 ? +cycle.fullW : null;
   let k = 0, f = null, runMax = -Infinity;
-  pts.forEach((p) => { runMax = Math.max(runMax, p.w); while (k < ev.length && ev[k].peakT + 30 * 60000 <= p.t) { f = ev[k].full; k++; } p.full = manual || (f != null ? f : runMax); p.db = p.full ? (p.full - p.w) / p.full * 100 : null; });
+  pts.forEach((p) => { runMax = Math.max(runMax, p.w); while (k < ev.length && ev[k].peakT + 30 * 60000 <= p.t) { f = ev[k].full; k++; } p.full = f != null ? f : (manual || runMax); p.db = p.full ? (p.full - p.w) / p.full * 100 : null; });
   return { pts, ev, dropped: all.length - pts.length };
 }
 function slopeGH(pts) { if (pts.length < 3) return null; const n = pts.length, mt = pts.reduce((a, p) => a + p.t, 0) / n, mw = pts.reduce((a, p) => a + p.w, 0) / n; let nu = 0, de = 0; pts.forEach((p) => { nu += (p.t - mt) * (p.w - mw); de += (p.t - mt) ** 2; }); return de ? nu / de * 3600000 : null; }
