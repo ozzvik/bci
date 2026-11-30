@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a101c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>חדר · BCI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .grp { margin: 16px 2px 8px; font-size: calc(13px * var(--fs, 1)); font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .grp::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  #rub .tile { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .12s, box-shadow .12s; }
+  #rub .tile .s.src { opacity: .75; }
+  body.sel #rub .tile { cursor: pointer; }
+  body.sel #rub .tile:not(.picked) { opacity: .55; }
+  #rub .tile.picked { box-shadow: 0 0 0 2.5px var(--accent) inset; opacity: 1; transform: scale(.98); }
+  #rub .tile.picked::after { content: '✓'; position: absolute; top: 8px; inset-inline-start: 10px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+  .cams { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cams .btn { flex: 1 1 140px; }
+  .selbar { position: fixed; inset-inline: 0; bottom: 0; z-index: 60; display: none; gap: 8px; align-items: center; justify-content: center; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px rgba(0,0,0,.25); }
+  body.sel .selbar { display: flex; }
+  body.sel main { padding-bottom: 90px; }
+  .tlf { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 10px; }
+  .tlf label { display: flex; flex-direction: column; gap: 3px; font-size: calc(12.5px * var(--fs, 1)); color: var(--muted); }
+  .tlf input, .tlf select { font: inherit; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 9px; padding: 7px 8px; }
+  details.dt { margin-top: 12px; } details.dt > summary { cursor: pointer; font-weight: 700; padding: 10px 2px; list-style: none; } details.dt > summary::before { content: '▸ '; color: var(--muted); } details.dt[open] > summary::before { content: '▾ '; }
+  .ftab { border-collapse: collapse; width: 100%; font-size: 12.5px; white-space: nowrap; }
+  .ftab th, .ftab td { padding: 6px 7px; border-bottom: 1px solid var(--line); text-align: center; }
+  .ftab th:first-child, .ftab td:first-child { text-align: start; }
+  .ftab th { color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="icon-btn" href="start.html" aria-label="חזרה" id="back"></a>
+  <div class="t"><h1 id="title">חדר</h1><div class="sub" id="sub">טוען…</div></div>
+  <button class="icon-btn" id="refresh" aria-label="רענון"></button>
+</header>
+<main class="wrap">
+  <section class="card" id="camCard" hidden>
+    <h2>מצלמות</h2>
+    <div class="cams" id="cams"></div>
+    <div id="tlForm" hidden>
+      <div class="tlf">
+        <label>מתאריך<input type="date" id="tFrom"></label>
+        <label>עד<input type="date" id="tTo"></label>
+        <label>משעה<input type="time" id="tH0" value="06:00" step="900"></label>
+        <label>עד שעה<input type="time" id="tH1" value="22:00" step="900"></label>
+        <label>מצלמה<select id="tCam"></select></label>
+        <button class="btn primary" id="tGo">🎬 צור טיימלאפס</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="muted small" style="margin:12px 4px 0">לחיצה על רובריקה = הגרף שלה · לחיצה ארוכה = בחירת כמה רובריקות לגרף משותף</div>
+  <div id="rub"><div class="msg">טוען…</div></div>
+
+  <div id="more"></div>
+  <div class="msg" id="msg"></div>
+</main>
+<div class="selbar"><span id="selN" class="muted"></span><button class="btn primary" id="selGo">📈 הצג גרף משותף</button><button class="btn" id="selX">ביטול</button></div>
+<script src="app.js"></script>
+<script src="fert.js"></script>
+<script>
+$('refresh').innerHTML = ICON.refresh; $('back').innerHTML = ICON.back;
+const ROOM = new URLSearchParams(location.search).get('r') || '';
+const roomName = (r) => /^\d+$/.test(r) ? 'חדר ' + r : r;
+document.title = roomName(ROOM) + ' · BCI'; $('title').textContent = roomName(ROOM);
+store.set('lastRoom', ROOM);
+const R = { st: null, grow: null, gp: null, vals: {} };
+const OFF_MIN = 20;
+const SENSOR = {
+  1:  [['PPFD', 0, 'µmol', 0, 'קרינה'], ['LUX', 1, '', 0, 'קרינה']],
+  12: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
+  14: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
+};
+const GROUPS = ['אוויר', 'צמח ומשקל', 'מצע ונקז', 'קרינה', 'דישון', 'אחר'];
+
+/** the stations of this room, and whether it is the room with the batch (its scale is the batch's scale) */
+const myStations = () => ((R.st && R.st.stations) || []).filter((s) => !s.hidden && String(s.room || '') === ROOM);
+const isGrowRoom = () => { const c = (R.grow && R.grow.cycle) || store.get('cycle') || {}; return myStations().some((s) => s.id === c.scale); };
+
+/** every rubric: {g: group, key, label, value, unit, sub, cls, meta} */
+function rubrics() {
+  const out = [], grow = isGrowRoom(), c = (R.grow && R.grow.cycle) || {}, P = R.grow ? plantNow(R.grow.points || [], c) : null, ph = (phaseOf(c) || {}).ph;
+  window.PH_NOW = ph || null;
+  const add = (g, key, label, value, unit, sub, cls, meta) => out.push({ g, key, label, value, unit, sub, cls, meta });
+  if (grow && P) {
+    const a = P.airNow, fresh = a && Date.now() - a.t < 30 * 60000;
+    add('אוויר', 'vpd', 'VPD', fresh ? fmt(a.vpd, 2) : '—', 'kPa', ph ? 'יעד ' + ph.vpd[0] + '–' + ph.vpd[1] : '', fresh && ph ? band(a.vpd, ph.vpd, .15) : fresh ? '' : 'off');
+    add('אוויר', 'temp', 'טמפרטורה', fresh ? fmt(a.temp, 1) : '—', '°C', ph ? 'יעד ' + ph.temp[0] + '–' + ph.temp[1] : '', fresh && ph ? band(a.temp, ph.temp, 1.5) : '');
+    add('אוויר', 'rh', 'לחות', fresh ? fmt(a.rh) : '—', '%', ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '', fresh && ph ? band(a.rh, ph.rh, 5) : '');
+    add('צמח ומשקל', 'db', 'ייבוש', P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P.db != null && P.db >= P.lim ? 'bad' : '');
+    add('צמח ומשקל', 'w', 'משקל', P.w != null ? fmt(P.w) : '—', 'g', P.t ? ago(P.t) : '');
+  }
+  myStations().forEach((s) => {
+    const nm = s.name && s.name !== s.id ? s.name : s.id, where = s.spot || nm, off = !s.last || Date.now() - Date.parse(s.last) > OFF_MIN * 60000;
+    const scale = grow && s.id === c.scale;
+    if (!scale && s.w != null) add('צמח ומשקל', 'pw|' + s.id + '|w', 'משקל', fmt(s.w), 'g', where, off ? 'off' : '');
+    if (!scale && s.t != null) {
+      add('אוויר', 'pw|' + s.id + '|t', 'טמפרטורה', fmt(s.t, 1), '°C', where, off ? 'off' : '');
+      add('אוויר', 'pw|' + s.id + '|h', 'לחות', fmt(s.h), '%', where, off ? 'off' : '');
+    }
+    Object.keys(s.sensors || {}).sort((a, b) => a - b).forEach((id) => {
+      const x = s.sensors[id], def = SENSOR[id], cal = (s.cal || {})[id];
+      (def || [['מכשיר ' + id, 0, '', 2, 'אחר']]).forEach(([lab, idx, unit, d, g, isEc]) => {
+        let v = Number(x.v[idx]); const useCal = isEc && cal;
+        if (useCal) v = Math.max(0, cal.a * v + (cal.b || 0));
+        add(g, 'st|' + s.id + '|' + id + '|' + idx + '|' + (useCal ? 1 : 0), lab, fmt(v, d), isEc && !useCal ? 'גולמי' : unit, where + (isEc && !useCal ? ' · לא מכויל' : ''), off ? 'off' : '',
+          { n: lab + ' · ' + where, u: isEc && !useCal ? 'גולמי' : unit, d });
+      });
+    });
+  });
+  if (grow) {
+    const sy = (k, g, label, unit, d, sub) => add(g, k, label, R.vals[k] != null ? fmt(R.vals[k], d) : k in R.vals ? '—' : '…', unit, sub);
+    sy('leaf', 'אוויר', 'VPD עלה', 'kPa', 2, 'Seymour');
+    sy('leaft', 'אוויר', 'טמפ׳ עלה', '°C', 1, 'Seymour');
+    sy('co2', 'אוויר', 'CO₂', 'ppm', 0, 'Seymour');
+    sy('ppfd', 'קרינה', 'PPFD', 'µmol', 0, 'Seymour');
+    sy('br', 'קרינה', 'כחול : אדום', '', 2, 'Seymour');
+    sy('drainS', 'מצע ונקז', 'EC נקז דרום', 'mS/cm', 2, 'Seymour');
+    sy('drainN', 'מצע ונקז', 'EC נקז צפון', 'mS/cm', 2, 'Seymour');
+    sy('moistS', 'מצע ונקז', 'לחות מצע דרום', '%', 1, 'Seymour');
+    sy('moistN', 'מצע ונקז', 'לחות מצע צפון', '%', 1, 'Seymour');
+    ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי אחרון · אלדר'));
+    sy('ec_fill', 'דישון', 'EC מילוי', 'mS/cm', 2, 'אלדר');
+    sy('ph_fill', 'דישון', 'pH מילוי', '', 2, 'אלדר');
+  }
+  return out;
+}
+function render() {
+  const L = rubrics(), on = myStations().filter((s) => s.last && Date.now() - Date.parse(s.last) <= OFF_MIN * 60000).length, c = (R.grow && R.grow.cycle) || {};
+  const po = isGrowRoom() ? phaseOf(c) : null;
+  $('sub').innerHTML = [isGrowRoom() && c.name ? '<a href="batch.html">🌿 ' + esc(c.name) + '</a>' : '', po ? esc(phaseLabel(po)) : '', myStations().length + ' תחנות · ' + on + ' פעילות'].filter(Boolean).join(' · ');
+  if (!L.length) { $('rub').innerHTML = '<p class="muted" style="margin:14px 4px">אין עדיין תחנות בחדר הזה. משייכים תחנה לחדר בהגדרות ← נתונים ← תחנות וחדרים.</p>'; return; }
+  const picked = new Set(SEL.keys);
+  $('rub').innerHTML = GROUPS.filter((g) => L.some((x) => x.g === g)).map((g) => '<div class="grp">' + g + '</div><div class="tiles">' +
+    L.filter((x) => x.g === g).map((x) => tile(x.label, x.value, x.unit, x.sub, x.cls)
+      .replace('<div class="tile', '<div data-chart="' + esc(x.key) + '"' + (x.meta ? ' data-chart-n="' + esc(x.meta.n) + '" data-chart-u="' + esc(x.meta.u) + '" data-chart-d="' + x.meta.d + '"' : '') + ' class="tile' + (picked.has(x.key) ? ' picked' : ''))).join('') + '</div>').join('');
+}
+
+/* ---------- long press = choose several rubrics, then one chart for all of them ---------- */
+const SEL = { on: false, keys: [], meta: {}, timer: null, fired: false };
+function selUpdate() {
+  document.body.classList.toggle('sel', SEL.on);
+  $('selN').textContent = SEL.keys.length + ' נבחרו'; $('selGo').disabled = SEL.keys.length < 1;
+  $('rub').querySelectorAll('[data-chart]').forEach((el) => el.classList.toggle('picked', SEL.keys.includes(el.dataset.chart)));
+}
+function selToggle(el) {
+  const k = el.dataset.chart, i = SEL.keys.indexOf(k);
+  if (i >= 0) SEL.keys.splice(i, 1); else { SEL.keys.push(k); SEL.meta[k] = el.dataset.chartN ? { n: el.dataset.chartN, u: el.dataset.chartU, d: el.dataset.chartD } : null; }
+  if (!SEL.keys.length) SEL.on = false; selUpdate();
+}
+$('rub').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('[data-chart]'); if (!el) return;
+  SEL.fired = false; clearTimeout(SEL.timer);
+  SEL.timer = setTimeout(() => { SEL.fired = true; if (navigator.vibrate) navigator.vibrate(25); if (!SEL.on) { SEL.on = true; SEL.keys = []; } if (!SEL.keys.includes(el.dataset.chart)) selToggle(el); else selUpdate(); }, 480);
+});
+['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach((ev) => $('rub').addEventListener(ev, (e) => { if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 6) return; clearTimeout(SEL.timer); }));
+$('rub').addEventListener('contextmenu', (e) => { if (e.target.closest('[data-chart]')) e.preventDefault(); });
+$('rub').addEventListener('click', (e) => {                // runs before the app-wide "tile → its chart" click
+  const el = e.target.closest('[data-chart]'); if (!el) return;
+  if (SEL.fired) { SEL.fired = false; e.stopPropagation(); e.preventDefault(); return; }
+  if (SEL.on) { e.stopPropagation(); e.preventDefault(); selToggle(el); }
+});
+$('selX').onclick = () => { SEL.on = false; SEL.keys = []; selUpdate(); };
+$('selGo').onclick = () => { openMulti(SEL.keys.map((k) => ({ key: k, meta: SEL.meta[k] })), window.PH_NOW || null); track('multi', SEL.keys.length); };
+
+/* ---------- the latest values of the Seymour / Eldar rubrics (each from its own chart loader) ---------- */
+let VALS_AT = 0;
+async function loadVals() {
+  if (!isGrowRoom() || Date.now() - VALS_AT < 4 * 60000) return; VALS_AT = Date.now();
+  const keys = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'moistS', 'moistN', 'ppm_N', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
+  await Promise.all(keys.map(async (k) => {
+    try { const M = METRICS[k], days = /^(ppm_|ec_|ph_)/.test(k) ? 4 : /^drain/.test(k) ? 3 : 1, pts = (await M.load(days)).filter((p) => p[1] != null && isFinite(p[1]));
+      R.vals[k] = pts.length ? pts[pts.length - 1][1] : null; } catch (e) { R.vals[k] = null; }
+    if (!SEL.on) render();
+  }));
+}
+
+/* ---------- cameras: the last photo of each one, both joined, and a time-lapse of a range ---------- */
+function cams() {
+  const gp = R.gp, c = (R.grow && R.grow.cycle) || {};
+  if (!isGrowRoom() || !gp) { $('camCard').hidden = true; return; }
+  const list = (gp.cams && gp.cams.length ? gp.cams : [c.cam]).filter(Boolean), L = gp.latest || [];
+  $('camCard').hidden = !list.length;
+  const btn = list.map((cam, i) => '<button class="btn" data-cam="' + i + '"' + (L[i] ? '' : ' disabled') + '>📷 ' + esc(cam) + (L[i] ? ' <small class="muted">' + hm(Date.parse(L[i].at)) + '</small>' : '') + '</button>').join('') +
+    (list.length > 1 && L[0] && L[1] ? '<button class="btn" data-join="1">🔗 שתיהן במסך אחד</button>' : '') + '<button class="btn" id="tlBtn">🎬 טיימלאפס</button>';
+  $('cams').innerHTML = btn;
+  $('cams').querySelectorAll('[data-cam]').forEach((b) => b.onclick = () => { const x = L[+b.dataset.cam]; if (!x) return; track('cam', list[+b.dataset.cam]);
+    lightbox('data:image/jpeg;base64,' + x.b64, list[+b.dataset.cam] + ' · ' + dm(Date.parse(x.at)) + ' ' + hm(Date.parse(x.at)), () => hdSrc(x.id)); });
+  const j = $('cams').querySelector('[data-join]');
+  if (j) j.onclick = async () => { track('cam', 'join'); const p = await newestPhoto(Object.assign({}, gp, { stitch: gp.stitch || { a: list[0], b: list[1], dx: 0, dy: 0.75, s: 1, r: 0 } }));
+    if (p) lightbox(p.src, 'שתי המצלמות · ' + dm(Date.parse(p.at)) + ' ' + hm(Date.parse(p.at)), p.id2 ? () => hdSrc(p.id, p.id2, p.stitch) : null); };
+  $('tlBtn').onclick = () => { $('tlForm').hidden = !$('tlForm').hidden; };
+  $('tCam').innerHTML = (list.length > 1 ? '<option value="join">שתי המצלמות מחוברות</option>' : '') + list.map((x) => '<option value="' + esc(x) + '">' + esc(x) + '</option>').join('');
+}
+{ const today = dayKey(Date.now()), f = store.get('roomTl') || {}; $('tTo').value = today; $('tFrom').value = dayKey(Date.now() - 7 * DAY); $('tFrom').max = $('tTo').max = today; if (f.h0) $('tH0').value = f.h0; if (f.h1) $('tH1').value = f.h1; }
+$('tGo').onclick = () => {
+  const f = $('tFrom').value, t = $('tTo').value; if (!f || !t || f > t) { $('msg').textContent = 'בדוק את התאריכים'; return; }
+  store.set('roomTl', { h0: $('tH0').value, h1: $('tH1').value });
+  location.href = 'photos.html?tl=1&cam=' + encodeURIComponent($('tCam').value) + '&from=' + f + '&to=' + t + '&h0=' + encodeURIComponent($('tH0').value) + '&h1=' + encodeURIComponent($('tH1').value);
+};
+
+/* ---------- details under the rubrics: every tank fill, and the days ---------- */
+function more() {
+  if (!isGrowRoom() || !R.grow) { $('more').innerHTML = ''; return; }
+  if (!$('more').innerHTML) $('more').innerHTML = '<details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
+    '<details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
+  $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
+  days();
+}
+async function feedTable() {
+  try {
+    const B = await eldarLoad(7), main = ['N', 'P', 'K', 'Ca', 'Mg', 'S'], pr = ELDAR.progs || [0, 999], L = B.slice().reverse().slice(0, 60);
+    const alOf = (b) => ELDAR_AL.find((a) => Math.abs(a.t - b.t) < 60000 && a.prog >= pr[0] && a.prog <= pr[1]);
+    $('feedList').className = ''; $('feedList').innerHTML = L.length ? '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>קוב</th>' + main.map((e) => '<th>' + e + '</th>').join('') + '<th>EC אלדר</th><th>EC מחושב</th><th>pH</th></tr></thead><tbody>' +
+      L.map((b) => { const a = alOf(b), bad = a && a.items.some((x) => x.lvl === 'bad');
+        return '<tr title="' + esc(a ? a.items.map((x) => x.msg).join(' · ') : '') + '"><td>' + (a ? (bad ? '🔴' : '🟠') : '') + dm(b.t) + ' ' + hm(b.t) + '</td><td class="num">' + esc(b.prog) + '</td><td class="num">' + fmt(b.water, 2) + '</td>' + main.map((e) => '<td class="num">' + fmt(b.ppm[e]) + '</td>').join('') +
+          '<td class="num">' + (b.ec != null ? fmt(b.ec, 2) : '—') + '</td><td class="num">' + (b.ecCalc != null ? fmt(b.ecCalc, 2) : '—') + '</td><td class="num">' + (b.ph != null ? fmt(b.ph, 2) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<p class="muted">אין מילויים ב-7 הימים האחרונים</p>';
+  } catch (e) { $('feedList').textContent = e.message; }
+}
+function days() {
+  const c = R.grow.cycle || {}, P = plantNow(R.grow.points || [], c), A = P.A, D = {};
+  A.pts.forEach((p, i) => { const k = dayKey(p.t), d = D[k] || (D[k] = { t: p.t, lost: 0, db: 0, n: 0, inn: 0, v: [] }); if (p.db != null) d.db = Math.max(d.db, p.db); if (i && p.w < A.pts[i - 1].w && p.t - A.pts[i - 1].t < 40 * 60000) d.lost += A.pts[i - 1].w - p.w; });
+  A.ev.forEach((e) => { const d = D[dayKey(e.t)]; if (d) { d.n++; d.inn += e.added; } });
+  P.air.forEach((p) => { const d = D[dayKey(p.t)]; if (d) d.v.push(p.vpd); });
+  $('days').innerHTML = Object.keys(D).sort().reverse().map((k) => { const d = D[k], cd = cycleDay(c, d.t), v = d.v.length ? d.v.reduce((a, b) => a + b, 0) / d.v.length : null;
+    return '<tr><td>' + dm(d.t) + '</td><td class="num">' + (cd || '—') + '</td><td class="num">' + d.n + '</td><td class="num">' + fmt(d.inn) + ' g</td><td class="num">' + fmt(d.lost) + ' g</td><td class="num">' + fmt(d.db, 1) + '%</td><td class="num">' + fmt(v, 2) + '</td></tr>'; }).join('');
+}
+
+async function loadAll() {
+  if (SEL.on) return;
+  $('refresh').classList.add('spin'); $('msg').textContent = '';
+  const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
+  await Promise.all([
+    cached('stations', 'action=stations', (j) => { R.st = j; render(); }, err),
+    cached('grow3', 'action=grow&days=3', (j) => { R.grow = j; store.set('cycle', j.cycle); render(); }, err),
+  ]);
+  if (isGrowRoom()) {
+    cams(); more(); loadVals();
+    cached('growphotos1', 'action=growphotos&days=1', (j) => { R.gp = j; cams(); }, () => {});
+  }
+  $('refresh').classList.remove('spin');
+}
+$('refresh').onclick = () => { VALS_AT = 0; loadAll(); };
+loadAll();
+liveRefresh(() => !document.hidden && !SEL.on, loadAll);
+</script>
+</body>
+</html>
