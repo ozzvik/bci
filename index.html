@@ -133,7 +133,7 @@ function alerts() {
     if (w) A.push(['', '🌱 ' + w + ' מגשים בריבוי צריכים השקיה', 'prop.html']);
     if (!cl || old(Date.parse(cl.at), 90)) A.push(['', '🌡️ אין נתוני אקלים עדכניים מהריבוי', 'prop.html']);
   }
-  (S.feed || []).filter((a) => Date.now() - a.t < 24 * 3600000).slice(-1).forEach((a) => A.push([a.items.some((x) => x.lvl === 'bad') ? 'bad' : '', '🧪 חריגה בדישון ' + hm(a.t) + ': ' + a.items[0].msg + (a.items.length > 1 ? ' (+' + (a.items.length - 1) + ')' : ''), 'grow.html#feedCard']));
+  (S.feed || []).filter((a) => Date.now() - a.t < 24 * 3600000 && a.prog >= (ELDAR.progs || [0])[0] && a.prog <= (ELDAR.progs || [0, 999])[1]).slice(-1).forEach((a) => A.push([a.items.some((x) => x.lvl === 'bad') ? 'bad' : '', '🧪 חריגה בדישון ' + hm(a.t) + ': ' + a.items[0].msg + (a.items.length > 1 ? ' (+' + (a.items.length - 1) + ')' : ''), 'grow.html#feedCard']));
   A.sort((x, y) => (y[0] === 'bad') - (x[0] === 'bad'));
   $('alerts').innerHTML = A.map((x) => '<a class="al ' + x[0] + '" href="' + esc(x[2]) + '">' + esc(x[1]) + '<span class="go">‹</span></a>').join('');
 }
