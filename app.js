@@ -766,3 +766,108 @@ document.addEventListener('click', (e) => {
   const name = (el.getAttribute('aria-label') || (el.querySelector && el.querySelector('.l') ? el.querySelector('.l').textContent : el.textContent) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (name) track(el.tagName === 'A' ? 'link' : 'press', name);
 }, true);
+
+/* ---------- export of everything collected, for analysis: one ZIP = bci_data.csv (long table) + context.json + README.txt ----------
+   Long table = one row per reading: time, source, device, metric, value, unit – easy to filter / pivot in any tool. */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+/** a ZIP (stored, no compression) of [{name, text}] */
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
+  files.forEach((f) => {
+    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), name); off += 30 + name.length + data.length;
+  });
+  const cs = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+const SENSOR_NAMES = { 1: ['ppfd', 'lux', 'full', 'ir'], 12: ['ec_raw', 'ec_temp', 'v2', 'v3'], 14: ['ec_raw', 'ec_temp', 'v2', 'v3'] };
+const SENSOR_UNITS = { ppfd: 'µmol/m²/s', lux: 'lux', ec_raw: 'raw', ec_temp: '°C', ec_cal: 'mS/cm' };
+async function exportAll(days, say) {
+  days = Math.max(1, Math.min(30, days)); say = say || (() => {});
+  const t0 = Date.now() - days * DAY, rows = [], warn = [];
+  const pad2 = (n) => String(n).padStart(2, '0'), loc = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  const add = (t, src, dev, m, v, u) => { if (t < t0 || v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return; rows.push([loc(t), new Date(t).toISOString(), src, dev, m, typeof v === 'number' ? +v.toFixed(4) : v, u || '']); };
+  const safe = async (name, f) => { try { return await f(); } catch (e) { warn.push(name + ': ' + e.message); return null; } };
+  // 1. station scales + air (every device)
+  say('משקל ואוויר מהתחנות…');
+  const pw = await safe('plantweight', () => api('action=plantweight&days=' + days));
+  ((pw && pw.points) || []).forEach((p) => { const t = Date.parse(p.at), dv = p.device;
+    add(t, 'station', dv, 'weight', p.w, 'g'); add(t, 'station', dv, 'weight_sd_5min', p.sd, 'g'); add(t, 'station', dv, 'weight_jitter', p.j, 'g'); add(t, 'station', dv, 'weight_spikes', p.sp, 'count');
+    add(t, 'station', dv, 'air_temp', p.t, '°C'); add(t, 'station', dv, 'air_rh', p.h, '%'); if (p.t != null && p.h != null) add(t, 'station', dv, 'air_vpd', vpdOf(p.t, p.h), 'kPa'); });
+  // irrigations found by the app from the weight (the grow scale)
+  const gr = await safe('grow', () => api('action=grow&days=' + days));
+  let P = null; if (gr) { try { P = plantNow(gr.points || [], gr.cycle || {}); (P.A.ev || []).forEach((e) => add(e.t, 'app', (gr.cycle || {}).scale || 'M5-grow', 'irrigation_detected', e.peak != null && e.before != null ? e.peak - e.before : 1, e.peak != null ? 'g' : 'event')); } catch (e) { warn.push('irrigations: ' + e.message); } }
+  // 2. station RS485 / WiFi sensors (EC, light)
+  say('חיישני תחנות (EC, קרינה)…');
+  const st = await safe('stations', () => api('action=stations')), stations = (st && st.stations) || [];
+  for (const s of stations) {
+    if (!Object.keys(s.sensors || {}).length) continue;
+    const j = await safe('sensors ' + s.id, () => api('action=sensors&days=' + Math.min(60, days) + '&device=' + encodeURIComponent(s.id)));
+    ((j && j.points) || []).forEach((r) => { const t = Date.parse(r.at), nm = SENSOR_NAMES[r.id] || ['v0', 'v1', 'v2', 'v3'];
+      r.v.forEach((v, i) => { if (nm[i] === 'v2' || nm[i] === 'v3') return; add(t, 'sensor', s.id + '#' + r.id, nm[i], Number(v), SENSOR_UNITS[nm[i]] || ''); });
+      const c = (s.cal || {})[r.id]; if (c && /^ec/.test(nm[0])) add(t, 'sensor', s.id + '#' + r.id, 'ec_cal', c.a * Number(r.v[0]) + (c.b || 0), 'mS/cm'); });
+  }
+  // 3. events logged by the devices
+  const ev = await safe('events', () => api('action=events&days=' + Math.min(60, days)));
+  ((ev && ev.events) || []).forEach((e) => add(Date.parse(e.at), 'event', e.device, 'event', String(e.event).replace(/[\r\n,]+/g, ' '), ''));
+  // 4. Seymour: the configured climate sensors (averaged by the server)
+  say('Seymour – אקלים…');
+  const sy = await safe('seymour', () => api('action=seymour&days=' + days));
+  ((sy && sy.sensors) || []).forEach((s) => (s.points || []).forEach((p) => { const t = Date.parse(p.at), dv = s.label;
+    add(t, 'seymour', dv, 'air_temp', p.t, '°C'); add(t, 'seymour', dv, 'air_rh', p.h, '%'); add(t, 'seymour', dv, 'air_vpd', p.vpd, 'kPa'); add(t, 'seymour', dv, 'ppfd', p.ppfd, 'µmol/m²/s');
+    add(t, 'seymour', dv, 'leaf_temp', p.leaf, '°C'); add(t, 'seymour', dv, 'leaf_vpd', p.vpdLeaf, 'kPa'); add(t, 'seymour', dv, 'co2', p.co2, 'ppm'); }));
+  // 5. Seymour runoff + substrate (north / south) and the light spectrum – every reading up to 7 days, 10-minute averages beyond
+  const iv = days > 7 ? 10 : 0, raw = (id, keys, ivv) => api('action=seyraw&id=' + id + '&keys=' + keys + '&days=' + days + '&iv=' + ivv);
+  const putRaw = (D, dev, units) => Object.keys(D || {}).forEach((k) => (D[k] || []).forEach(([t, v]) => add(t, 'seymour', dev, k, v, units[k] || '')));
+  const U = { irrigationCycleEC: 'mS/cm', irrigationCyclePH: 'pH', irrigationVolume: 'L', irrigationCycleMinutes: 'min', soilMoisture: '%', soilPoreWaterEC: 'mS/cm', soilBulkEC: 'mS/cm', soilTemperature: '°C', PAR: 'µmol/m²/s', DLI: 'mol/m²/d' };
+  for (const [side, id] of Object.entries(SEY_DRAIN)) {
+    say('Seymour – נקז ומצע ' + (side === 'N' ? 'צפון' : 'דרום') + '…');
+    const a = await safe('drain ' + side, () => raw(id, 'irrigationCycleEC,irrigationCyclePH,irrigationVolume,irrigationCycleMinutes', 0)); if (a && a.ok) putRaw(a.data, 'אינדור 1 - נגר ' + (side === 'N' ? 'צפון' : 'דרום'), U);
+    const b = await safe('soil ' + side, () => raw(id, 'soilMoisture,soilPoreWaterEC,soilBulkEC,soilTemperature', iv)); if (b && b.ok) putRaw(b.data, 'אינדור 1 - נגר ' + (side === 'N' ? 'צפון' : 'דרום'), U);
+  }
+  say('Seymour – ספקטרום…');
+  const sp = await safe('spectrum', () => raw(SEY_CLIM, 'incomingPurple415nm,incomingBlue445nm,incomingCyan480nm,incomingGreen515nm,incomingLime555nm,incomingYellow590nm,incomingOrange630nm,incomingRed680nm', Math.max(iv, 10)));
+  if (sp && sp.ok) putRaw(sp.data, 'אינדור 1 - אקלים', {});
+  const sp2 = await safe('spectrum2', () => raw(SEY_CLIM, 'incomingNIR,incomingClear,PAR,DLI', Math.max(iv, 10)));
+  if (sp2 && sp2.ok) putRaw(sp2.data, 'אינדור 1 - אקלים', U);
+  // 6. context: the cycle, batches, targets, calibrations, usage
+  say('הקשר: מחזור, יעדים, כיולים…');
+  const [bt, ap, us] = await Promise.all([safe('batches', () => api('action=batches')), safe('appsettings', () => api('action=appsettings')), safe('usage', () => api('action=usagereport&days=' + Math.min(90, days)))]);
+  rows.sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+  const q = (v) => { const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = '﻿' + 'time_local,time_utc,source,device,metric,value,unit\n' + rows.map((r) => r.map(q).join(',')).join('\n');
+  const metrics = {}; rows.forEach((r) => { const k = r[2] + ' | ' + r[3] + ' | ' + r[4]; const m = metrics[k] || (metrics[k] = { unit: r[6], n: 0, first: r[0], last: r[0] }); m.n++; m.last = r[0]; });
+  const context = {
+    exported: new Date().toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, days, rows: rows.length, warnings: warn,
+    cycle: gr ? gr.cycle : null, batches: bt ? bt.list : null, recipe: ap ? ap.recipe : null,
+    stations: stations.map((s) => ({ id: s.id, name: s.name, room: s.room, spot: s.spot, calibration: s.cal, sensors: Object.keys(s.sensors || {}) })),
+    seymour_devices: { 'אינדור 1 - אקלים': SEY_CLIM, 'אינדור 1 - נגר צפון': SEY_DRAIN.N, 'אינדור 1 - נגר דרום': SEY_DRAIN.S },
+    metrics,
+    notes: [
+      'station M5-grow: the scale of the grow room (5-min averages). weight_sd_5min includes real change; weight_jitter = reading-to-reading noise (electrical); weight_spikes = broken readings.',
+      'M5-grow air_temp/air_rh come from a sensor on the station that the lamp heats: ~5-7 °C too high in light hours. Seymour air is the reliable room climate.',
+      'The weight of GROW1 rises when the light comes on (radiant heat on the load cell), not only from water.',
+      'sensor M5-scale2#14 = Culception EC probe in the substrate: a BULK EC reading that follows substrate moisture; ec_cal = calibration in liquid (Bluelab), not valid for substrate.',
+      'sensor PAR-B0A9#1 = TSL2591 light board, ppfd = lux x factor (not calibrated against Seymour yet unless a factor was set).',
+      'Seymour irrigationCycleEC/PH/Volume = one value per irrigation cycle with runoff (runoff EC). soil* = substrate sensors next to the runoff stations.',
+      'Spectrum channels are relative counts of the Seymour sensor, not absolute energy.',
+      'irrigation_detected = irrigations found by the app from jumps in the weight (value = grams added: peak minus the weight before).',
+    ],
+    usage: us || null,
+  };
+  const readme = 'BCI export · ' + loc(Date.now()) + ' · ' + days + ' days\n\n' +
+    'bci_data.csv – one row per reading: time_local, time_utc, source (station / sensor / seymour / app / event), device, metric, value, unit.\n' +
+    'context.json – the grow cycle and stage dates, batches, stage targets, calibrations, the list of metrics (count, first, last), notes on what each sensor really measures, app usage.\n\n' +
+    'To analyse with Claude: upload this ZIP to the chat and say what you want to know.\n' + (warn.length ? '\nNot exported (errors): ' + warn.join(' | ') + '\n' : '');
+  say('בונה קובץ…');
+  return { blob: makeZip([{ name: 'bci_data.csv', text: csv }, { name: 'context.json', text: JSON.stringify(context, null, 1) }, { name: 'README.txt', text: readme }]), rows: rows.length, warn, name: 'bci_export_' + dayKey(t0) + '_' + dayKey(Date.now()) + '.zip' };
+}
