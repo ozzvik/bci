@@ -691,6 +691,7 @@ async function openTrayList(sortBy) {
 }
 /* ---------- stations: long press on a station chip = choose its room ---------- */
 function stationChips(box, list, all, onSaved) {
+  if (!isManager()) { box.innerHTML = ''; return; }
   box.innerHTML = list.map((s) => { const off = !s.last || Date.now() - Date.parse(s.last) > 20 * 60000;
     return '<span class="stc' + (off ? ' off' : '') + '" data-st="' + esc(s.id) + '" title="לחיצה ארוכה = שיוך לחדר">📡 ' + esc(s.spot ? s.spot + ' · ' : '') + esc(s.id) + '</span>'; }).join('');
   box.querySelectorAll('[data-st]').forEach((el) => {
@@ -755,7 +756,7 @@ const AREAS = [
   { id: 'home',  icon: '🏠', name: 'בית',    href: 'start.html', pages: ['start.html', 'index.html', ''], sub: '' },
   { id: 'mgmt',  icon: '🗂️', name: 'ניהול',  href: 'mgmt.html', pages: ['mgmt.html'], sub: 'משימות · CannaFlow', c: '#f5b942' },
   { id: 'prop',  icon: '🌱', name: 'ריבוי',  href: 'prop.html', pages: ['prop.html'], sub: 'אמהות ומגשים', c: '#3b8cff' },
-  { id: 'batch', icon: '🌿', name: 'גידול',  href: 'batch.html', pages: ['batch.html', 'grow.html', 'photos.html'], sub: 'האצווה בחדר', c: '#3ddc97' },
+  { id: 'batch', icon: '🌿', name: 'גידול',  href: 'batch.html', pages: ['batch.html', 'grow.html', 'photos.html', 'room.html'], sub: 'האצווה בחדר', c: '#3ddc97' },
   { id: 'stations', icon: '📡', name: 'תחנות', href: 'stations.html', pages: ['stations.html'], sub: 'חיישנים לפי חדר ומקום', c: '#22c3e6' },
   { id: 'inv',   icon: '📦', name: 'מלאי',   href: 'mgmt.html#inv', pages: [], sub: 'מסונכרן עם CannaFlow', c: '#9d8cff' },
   { id: 'fert',  icon: '💧', name: 'דישון',  href: 'fert.html', pages: ['fert.html'], sub: 'מחשבון ותוכניות', c: '#22c3e6' },
