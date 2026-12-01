@@ -539,6 +539,8 @@ const METRICS = {
   } },
   drainN: { name: 'EC נקז · צפון (Seymour)', unit: 'mS/cm', color: COL.rh, d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'irrigationCycleEC', d)).irrigationCycleEC || [] },
   drainS: { name: 'EC נקז · דרום (Seymour)', unit: 'mS/cm', color: COL.rh, d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'irrigationCycleEC', d)).irrigationCycleEC || [] },
+  drainPhN: { name: 'pH נקז · צפון (Seymour)', unit: 'pH', color: '#e879f9', d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'irrigationCyclePH', d)).irrigationCyclePH || [] },
+  drainPhS: { name: 'pH נקז · דרום (Seymour)', unit: 'pH', color: '#e879f9', d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'irrigationCyclePH', d)).irrigationCyclePH || [] },
   moistS: { name: 'לחות מצע · דרום (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'soilMoisture', d)).soilMoisture || [] },
   moistN: { name: 'לחות מצע · צפון (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'soilMoisture', d)).soilMoisture || [] },
 };
