@@ -750,7 +750,7 @@ document.addEventListener('click', (e) => {
 
 /* ---------- areas of the app (side rail on wide screens, carousel on the home page), the order / hidden ones from the settings ---------- */
 const AREAS = [
-  { id: 'home',  icon: '🏠', name: 'בית',    href: 'index.html', pages: ['index.html', ''], sub: '' },
+  { id: 'home',  icon: '🏠', name: 'בית',    href: 'start.html', pages: ['start.html', 'index.html', ''], sub: '' },
   { id: 'mgmt',  icon: '🗂️', name: 'ניהול',  href: 'mgmt.html', pages: ['mgmt.html'], sub: 'משימות · CannaFlow', c: '#f5b942' },
   { id: 'prop',  icon: '🌱', name: 'ריבוי',  href: 'prop.html', pages: ['prop.html'], sub: 'אמהות ומגשים', c: '#3b8cff' },
   { id: 'batch', icon: '🌿', name: 'גידול',  href: 'batch.html', pages: ['batch.html', 'grow.html', 'photos.html'], sub: 'האצווה בחדר', c: '#3ddc97' },
@@ -823,7 +823,7 @@ function signInBox() {
   if (USER && !SET.users.some((u) => u.id === USER.id)) { USER = null; store.set('user', null); }
   if (!USER) { signInBox(); return; }
   const here = AREAS.find((a) => a.pages.indexOf(PAGE) >= 0);
-  if (here && !canOpen(here.id)) { const first = areasList(true)[0]; location.replace(first ? first.href : 'index.html'); }
+  if (here && !canOpen(here.id)) { const first = areasList(true)[0]; location.replace(first ? first.href : 'start.html'); }
 })();
 function signOut() { USER = null; store.set('user', null); location.reload(); }
 /* fresh settings from the server (they apply at once: look; recipe/layout/access on the next page load) */
