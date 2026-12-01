@@ -211,6 +211,7 @@ let BATCH_ID = null;
 const SUG_TANKS = ['A', 'B', 'C', 'D', 'E'];
 const injNear = (a, b) => SUG_TANKS.every((k) => { const x = +a[k] || 0, y = +b[k] || 0; return Math.abs(x - y) <= Math.max(0.15, 0.12 * Math.max(x, y)); });
 async function feedSuggest() {
+  if (!isManager()) return;
   try {
     const c = (R.grow && R.grow.cycle) || {}, po = phaseOf(c); if (!po || !po.ph || typeof PROGRAMS === 'undefined') return;
     await fertReady();
@@ -351,6 +352,7 @@ async function loadAll() {
   $('refresh').classList.remove('spin');
 }
 /* ---------- the room's name = the "room" of its stations: renaming moves all of them ---------- */
+if (!isManager()) $('ren').hidden = true;                // workers: no renaming, no station moves, no formula switch
 $('ren').onclick = () => { $('renF').hidden = false; $('renF').style.display = 'flex'; $('renI').value = ROOM; $('renI').focus(); };
 $('renX').onclick = () => { $('renF').hidden = true; $('renF').style.display = 'none'; };
 $('renOk').onclick = async () => {
