@@ -73,7 +73,7 @@ function render() {
   stationChips($('stChips'), (ST.stations || []).slice().sort((a, b) => String(a.room).localeCompare(String(b.room), 'he', { numeric: true })), ST.stations || [], (j) => { ST = j; render(); });
 }
 /* what needs attention, the most urgent first: dosing alerts, stations that stopped, trays to water, the grow-room scale */
-let HUB = null, FEED = [];
+let HUB = null, FEED = [], EHB;
 function alerts() {
   const A = [], all = ((ST && ST.stations) || []).filter((s) => !s.hidden && s.room);
   FEED.filter((a) => Date.now() - a.t < 24 * 3600000 && a.prog >= (ELDAR.progs || [0])[0] && a.prog <= (ELDAR.progs || [0, 999])[1]).slice(-1)
@@ -82,6 +82,14 @@ function alerts() {
   if (GR) { const P = plantNow(GR.points || [], GR.cycle || {}), r = (all.find((s) => s.id === (GR.cycle || {}).scale) || {}).room;
     if (P.db != null && P.db >= P.lim) A.unshift(['bad', '💧 ' + roomName(r || '') + ': ייבוש ' + fmt(P.db, 1) + '% – להשקות', 'room.html?r=' + encodeURIComponent(r || '')]); }
   const w = HUB && HUB.prop ? (HUB.prop.water || []).length : 0; if (w) A.push(['', '🌱 ' + w + ' מגשים בריבוי צריכים השקיה', '#trays']);
+  // the link to the Eldar controller: the office PC reports every 15 min; MyField writes the controller's files
+  if (EHB !== undefined && isManager()) {
+    const h = EHB, age = h ? Date.now() - Date.parse(h.at) : null, fAge = h && h.newest ? Date.now() - Date.parse(h.newest) : null, hrs = (ms) => ms < 2 * 3600000 ? Math.round(ms / 60000) + ' דק׳' : Math.round(ms / 3600000) + ' שעות';
+    if (!h) A.push(['', '🔌 החיבור לאלדר לא הופעל – במחשב המשרד: BCI ← install_eldar_task.bat', '#']);
+    else if (age > 45 * 60000) A.push([age > 3 * 3600000 ? 'bad' : '', '🔌 מחשב המשרד לא שלח נתוני אלדר כבר ' + hrs(age), '#']);
+    else if (fAge != null && fAge > 8 * 3600000) A.push(['bad', '🔌 MyField לא הוריד נתונים מהבקר כבר ' + hrs(fAge), '#']);
+    else if (h.err) A.push(['', '⚠️ אלדר: ' + h.err, '#']);
+  }
   A.sort((x, y) => (y[0] === 'bad') - (x[0] === 'bad'));
   $('alerts').innerHTML = A.map((x) => '<a class="alert ' + x[0] + '" href="' + esc(x[2]) + '"' + (x[2] === '#trays' ? ' data-trays="1"' : '') + '>' + esc(x[1]) + '<span class="go">‹</span></a>').join('');
   $('alerts').querySelectorAll('[data-trays]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openTrayList('db'); });
@@ -98,7 +106,7 @@ async function loadAll() {
   $('refresh').classList.add('spin');
   const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
   await Promise.all([cached('stations', 'action=stations', (j) => { ST = j; render(); alerts(); }, err), cached('grow1', 'action=grow&days=1', (j) => { GR = j; store.set('cycle', j.cycle); render(); alerts(); }, () => {}),
-    cached('hub', 'action=hub', (j) => { HUB = j; alerts(); }, () => {}), cached('feedalerts', 'action=feedalerts', (j) => { FEED = j.alerts || []; alerts(); }, () => {})]);
+    cached('hub', 'action=hub', (j) => { HUB = j; alerts(); }, () => {}), cached('feedalerts', 'action=feedalerts', (j) => { FEED = j.alerts || []; EHB = j.eldar || null; alerts(); }, () => {})]);
   $('refresh').classList.remove('spin');
 }
 $('refresh').onclick = loadAll;
