@@ -44,6 +44,7 @@
 </header>
 <main class="wrap">
   <div id="stChips" style="margin:2px 0 8px"></div>
+  <div id="sugg"></div>
   <section class="card" id="camCard" hidden>
     <h2>מצלמות</h2>
     <div class="cams" id="cams"></div>
@@ -94,6 +95,8 @@ function formulaOf(po) {
   const ph = po.ph, pid = ph.fert != null ? ph.fert : ph.id, own = BATCH_FERT && BATCH_FERT[ph.id];
   const pr = pid ? PROGRAMS.find((x) => x.id === pid) || PROGRAMS.find((x) => String(x.name || '').trim().toLowerCase() === String(pid).toLowerCase()) : null;
   if (!pr && !own) return '';
+  const nm = own && /^תוכנית: (.+)/.exec(own.note || '');
+  if (nm) { const p2 = PROGRAMS.find((x) => x.name === nm[1]); return '<a href="fert.html' + (p2 ? '#' + esc(p2.id) : '') + '">💧 ' + esc(nm[1]) + '</a>'; }
   return '<a href="fert.html' + (pr ? '#' + esc(pr.id) : '') + '">💧 ' + esc(pr ? pr.name : 'דישון') + (own ? ' (מותאם לאצווה)' : '') + '</a>';
 }
 /** every rubric: {g: group, key, label, value, unit, sub, cls, meta} */
@@ -138,6 +141,8 @@ function rubrics() {
     sy('br', 'קרינה', 'כחול : אדום', '', 2, 'Seymour');
     sy('drainS', 'מצע ונקז', 'EC נקז דרום', 'mS/cm', 2, 'Seymour');
     sy('drainN', 'מצע ונקז', 'EC נקז צפון', 'mS/cm', 2, 'Seymour');
+    sy('drainPhS', 'מצע ונקז', 'pH נקז דרום', '', 2, 'Seymour');
+    sy('drainPhN', 'מצע ונקז', 'pH נקז צפון', '', 2, 'Seymour');
     sy('moistS', 'מצע ונקז', 'לחות מצע דרום', '%', 1, 'Seymour');
     sy('moistN', 'מצע ונקז', 'לחות מצע צפון', '%', 1, 'Seymour');
     ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי'));
@@ -189,9 +194,9 @@ $('selGo').onclick = () => { openMulti(SEL.keys.map((k) => ({ key: k, meta: SEL.
 let VALS_AT = 0;
 async function loadVals() {
   if (!isGrowRoom() || Date.now() - VALS_AT < 4 * 60000) return; VALS_AT = Date.now();
-  const keys = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'moistS', 'moistN', 'ppm_N', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
+  const keys = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'drainPhS', 'drainPhN', 'moistS', 'moistN', 'ppm_N', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
   fertReady().then(() => render());
-  api('action=batch').then((b) => { BATCH_FERT = (b && b.fert) || null; store.set('batchFert', BATCH_FERT); render(); }).catch(() => {});
+  api('action=batch').then((b) => { BATCH_FERT = (b && b.fert) || null; BATCH_ID = b && b.id; store.set('batchFert', BATCH_FERT); render(); feedSuggest(); }).catch(() => {});
   await Promise.all(keys.map(async (k) => {
     try { const M = METRICS[k], days = /^(ppm_|ec_|ph_)/.test(k) ? 4 : /^drain/.test(k) ? 3 : 1, pts = (await M.load(days)).filter((p) => p[1] != null && isFinite(p[1]));
       R.vals[k] = pts.length ? pts[pts.length - 1][1] : null; R.at[k] = pts.length ? pts[pts.length - 1][0] : null; } catch (e) { R.vals[k] = null; }
@@ -200,6 +205,49 @@ async function loadVals() {
   store.set('roomVals', { t: Date.now(), vals: R.vals, at: R.at });
 }
 
+/* ---------- Eldar doses differently from the plan for 2 fills in a row → offer to switch the phase's formula:
+   the closest program in the calculator, or (when none is close) a new program made of what Eldar really doses ---------- */
+let BATCH_ID = null;
+const SUG_TANKS = ['A', 'B', 'C', 'D', 'E'];
+const injNear = (a, b) => SUG_TANKS.every((k) => { const x = +a[k] || 0, y = +b[k] || 0; return Math.abs(x - y) <= Math.max(0.15, 0.12 * Math.max(x, y)); });
+async function feedSuggest() {
+  try {
+    const c = (R.grow && R.grow.cycle) || {}, po = phaseOf(c); if (!po || !po.ph || typeof PROGRAMS === 'undefined') return;
+    await fertReady();
+    const B = await eldarLoad(3); if (B.length < 2) return $('sugg').innerHTML = '';
+    const [b1, b2] = B.slice(-2); if (!injNear(b1.inj, b2.inj)) return $('sugg').innerHTML = '';      // the last two fills differ from each other – wait
+    const act = {}; SUG_TANKS.forEach((k) => { act[k] = +(((b1.inj[k] || 0) + (b2.inj[k] || 0)) / 2).toFixed(2); });
+    const ph = po.ph, pid = ph.fert != null ? ph.fert : ph.id, own = BATCH_FERT && BATCH_FERT[ph.id];
+    const pr = pid ? PROGRAMS.find((x) => x.id === pid) || PROGRAMS.find((x) => String(x.name || '').trim().toLowerCase() === String(pid).toLowerCase()) : null;
+    const plan = (own && own.inj) || (pr && pr.inj) || null;
+    if (plan && injNear(plan, act)) return $('sugg').innerHTML = '';                                    // Eldar doses as planned
+    const key = ph.id + '|' + SUG_TANKS.map((k) => act[k]).join(','); if ((store.get('suggNo') || []).includes(key)) return $('sugg').innerHTML = '';
+    let best = null, bd = Infinity; PROGRAMS.forEach((p) => { if (!p.inj) return; const d = SUG_TANKS.reduce((s, k) => s + Math.abs((+p.inj[k] || 0) - act[k]), 0); if (d < bd) { bd = d; best = p; } });
+    const match = best && injNear(best.inj, act) ? best : null;
+    const fmtInj = (o) => SUG_TANKS.map((k) => k + ' ' + fmt(+o[k] || 0, 2)).join(' · ');
+    const r = forward(STOCKS, Object.assign({}, act, { ACID: b2.inj.ACID || 0 })), pp = ['N', 'P', 'K', 'Ca', 'Mg'].map((e) => e + ' ' + fmt(r.ppm[e])).join(' · ');
+    $('sugg').innerHTML = '<div class="card" style="border-inline-start:4px solid var(--amber)"><b>💧 אלדר מזין אחרת מהתוכנית של ' + esc(ph.name) + '</b>' +
+      '<div class="small" style="margin-top:6px">2 המילויים האחרונים: <span class="num">' + fmtInj(act) + '</span> ל/קוב' + (plan ? '<br>בתוכנית: <span class="num">' + fmtInj(plan) + '</span>' : '') + '<br><span class="muted">' + pp + ' ppm · EC מחושב ' + fmt(r.ec, 2) + '</span></div>' +
+      '<div class="links" style="margin-top:10px">' + (match ? '<button class="btn primary" id="sgUse">לעבור ל-' + esc(match.name) + '</button>' : '') +
+      '<button class="btn' + (match ? '' : ' primary') + '" id="sgNew">' + (match ? 'או ' : '') + 'לשמור כתוכנית חדשה</button><button class="btn" id="sgNo">לא עכשיו</button></div><div class="msg" id="sgMsg"></div></div>';
+    const setPhase = async (name, inj) => {
+      const o = {}; o[ph.id] = { inj: Object.assign({}, inj, { ACID: (inj.ACID != null ? inj.ACID : 0) }), note: 'תוכנית: ' + name };
+      await apiPost(Object.assign({ action: 'savebatch', fert: o }, BATCH_ID ? { id: BATCH_ID } : {}));
+      BATCH_FERT = Object.assign({}, BATCH_FERT || {}, o); store.set('batchFert', BATCH_FERT); store.set('feedplan', null); feedPlanPush(c);
+      track('feedswitch', name); $('sugg').innerHTML = '<div class="msg">✓ ' + esc(ph.name) + ' עובר לתוכנית ' + esc(name) + '</div>'; render();
+    };
+    if (match) $('sgUse').onclick = async () => { $('sgMsg').textContent = 'שומר…'; try { await setPhase(match.name, match.inj); } catch (e) { $('sgMsg').textContent = 'לא נשמר – ' + e.message; } };
+    $('sgNew').onclick = async () => {
+      const name = prompt('שם לתוכנית החדשה', 'אלדר ' + dm(Date.now())); if (!name) return;
+      $('sgMsg').textContent = 'שומר…';
+      try {
+        const np = { id: 'p' + Date.now(), name: name.trim(), phase: ph.name, mode: 'ec', targetEC: +r.ec.toFixed(2), inj: Object.assign({}, act, { ACID: +(b2.inj.ACID || 0).toFixed(2) }), targets: (pr && pr.targets) || (best && best.targets) || {} };
+        PROGRAMS.push(np); await pushFert({ programs: PROGRAMS }); await setPhase(np.name, np.inj);
+      } catch (e) { $('sgMsg').textContent = 'לא נשמר – ' + e.message; }
+    };
+    $('sgNo').onclick = () => { store.set('suggNo', (store.get('suggNo') || []).concat(key).slice(-30)); $('sugg').innerHTML = ''; track('feedswitch', 'no'); };
+  } catch (e) { /* next refresh */ }
+}
 /* ---------- DLI of every PPFD sensor of the room: the last 24 hours ---------- */
 let DLI_AT = 0;
 async function loadDli() {
