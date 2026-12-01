@@ -72,7 +72,7 @@
       <div id="stList" class="muted small">טוען…</div><datalist id="roomsDl"></datalist><div class="muted small" id="stMsg" style="margin-top:6px"></div></div>
     <div class="sc"><h3>📤 ייצוא כל הנתונים לניתוח</h3><p>קובץ ZIP אחד עם כל מה שנאסף בטווח: משקל ואוויר מהתחנות, השקיות, EC וקרינה, אקלים, נקז, מצע וספקטרום מ-Seymour, ויעדי השלבים והכיולים. מעלים את הקובץ ל-Claude בצ'אט ושואלים.</p>
       <div class="seg2" id="xDays"><button data-v="1">יום</button><button data-v="3">3 ימים</button><button data-v="7" class="on">שבוע</button><button data-v="14">14 יום</button><button data-v="30">30 יום</button></div>
-      <div class="links" style="margin-top:10px"><button class="btn primary" id="xGo">⬇ ייצוא לניתוח</button></div><div class="muted small" id="xMsg" style="margin-top:6px"></div></div>
+      <div class="links" style="margin-top:10px"><button class="btn primary" id="xGo">⬇ ייצוא לניתוח (ZIP מלא)</button><button class="btn" id="xAi">✨ ייצוא לג'מיני / ChatGPT</button></div><p class="muted small" style="margin-top:6px">לג'מיני / ChatGPT: שני קבצים קטנים – טבלה עם שורה כל 15 דקות ועמודה לכל מדד, וקובץ טקסט עם ההקשר. מעלים את שניהם יחד.</p><div class="muted small" id="xMsg" style="margin-top:6px"></div></div>
     <div class="sc"><h3>שלבי האצווה</h3><p>היעדים של כל שלב (טווח מינימום–מקסימום) ותוכנית הדישון שלו. בכל שלב ספירת הימים מתחילה מ-1 לפי תאריך ההתחלה שלו בדף האצווה.</p><div id="stages"></div></div>
     <div class="sc"><h3>תתי-השלבים של ההפרחה</h3><p>לפי שבוע הפריחה. השבוע האחרון ממשיך עד הייבוש.</p><div id="subs"></div><div class="links" style="margin-top:8px"><button class="btn" id="addSub">➕ תת-שלב</button></div></div>
     <div class="sc"><h3>חישוב EC במחשבון הדישון</h3><p>EC = סך כל היסודות (ppm) ÷ מחלק + EC של המים.</p>
@@ -189,6 +189,17 @@ $('t-look').addEventListener('click', (e) => {
 /* ---------- export for analysis ---------- */
 let X_DAYS = 7;
 $('xDays').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; X_DAYS = +b.dataset.v; $('xDays').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
+$('xAi').onclick = async () => {
+  $('xAi').disabled = true; const say = (m) => { $('xMsg').textContent = m; };
+  try {
+    const r = await exportAll(X_DAYS, say, true), files = r.files.map((f) => new File([f.blob], f.name, { type: f.blob.type }));
+    if (navigator.canShare && navigator.canShare({ files }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files, title: 'BCI' }); } catch (e) {} }
+    else r.files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }, i * 800));
+    say('✓ ' + r.files.map((f) => f.name + ' (' + (f.blob.size / 1024).toFixed(0) + ' KB)').join(' + ') + ' · ' + r.rows + ' שורות × ' + r.cols + ' מדדים' + (r.warn.length ? ' · לא יוצא: ' + r.warn.join(' | ') : ''));
+    track('export', 'ai ' + X_DAYS + 'd', r.rows);
+  } catch (e) { say('הייצוא נכשל – ' + e.message); }
+  $('xAi').disabled = false;
+};
 $('xGo').onclick = async () => {
   $('xGo').disabled = true; const say = (m) => { $('xMsg').textContent = m; };
   try {
