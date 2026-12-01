@@ -60,6 +60,7 @@ function render() {
   all.forEach((s) => { const r = String(s.room || ''); if (r) (R[r] = R[r] || []).push(s); });
   const names = Object.keys(R).sort((a, b) => a.localeCompare(b, 'he', { numeric: true })), last = store.get('lastRoom');
   const none = all.filter((s) => !s.room).length;
+  if (!ROOMS_OK) { $('rooms').innerHTML = '<p class="muted">אין לך גישה לחדרים</p>'; return; }
   $('rooms').innerHTML = names.map((r) => {
     const L = R[r], on = L.filter((s) => s.last && Date.now() - Date.parse(s.last) < 20 * 60000).length, grow = L.some((s) => s.id === c.scale);
     const air = L.find((s) => s.t != null && s.last && Date.now() - Date.parse(s.last) < 30 * 60000), po = grow ? phaseOf(c) : null;
@@ -89,6 +90,10 @@ function alerts() {
     $('traySub').textContent = r ? 'נשקלו ' + r.weighed + '/' + r.active + (w ? ' · ' + w + ' להשקות' : '') : 'ייבוש · ימים · השרשה'; }
 }
 $('trayLink').onclick = (e) => { e.preventDefault(); openTrayList('place'); };
+/* workers see only the areas the manager allowed (settings → access) */
+{ const area = { 'prop.html': 'prop', '#': 'prop', 'batch.html': 'batch', 'fert.html': 'fert', 'photos.html': 'batch', 'mgmt.html': 'mgmt', 'settings.html': 'set' };
+  document.querySelectorAll('.more a').forEach((a) => { const k = area[a.getAttribute('href')]; if (k && !canOpen(k)) a.hidden = true; }); }
+const ROOMS_OK = canOpen('batch');
 async function loadAll() {
   $('refresh').classList.add('spin');
   const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
