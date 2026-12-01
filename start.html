@@ -23,6 +23,7 @@
   .more { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
   .more a { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-weight: 700; }
   .more a span { font-size: 22px; } .more a small { display: block; color: var(--muted); font-weight: 500; font-size: calc(11.5px * var(--fs, 1)); }
+  a.alert { color: inherit; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -31,13 +32,15 @@
   <button class="icon-btn" id="refresh" aria-label="רענון"></button>
 </header>
 <main class="wrap">
-  <h2 style="margin:6px 4px 0">חדרים</h2>
+  <div class="alerts" id="alerts" style="margin-top:4px"></div>
+  <h2 style="margin:12px 4px 0">חדרים</h2>
   <div class="rooms" id="rooms"><div class="msg">טוען…</div></div>
   <h2 style="margin:22px 4px 4px">תחנות <span class="muted small" style="font-weight:500">לחיצה ארוכה = שיוך לחדר</span></h2>
   <div id="stChips"></div>
   <h2 style="margin:22px 4px 0">עוד</h2>
   <div class="more">
-    <a href="prop.html"><span>🌱</span><div>ריבוי<small>אמהות ומגשים</small></div></a>
+    <a href="prop.html" id="propLink"><span>🌱</span><div>ריבוי<small id="propSub">אמהות ומגשים</small></div></a>
+    <a href="#" id="trayLink"><span>🧺</span><div>מגשים<small id="traySub">ייבוש · ימים · השרשה</small></div></a>
     <a href="batch.html"><span>🌿</span><div>אצוות<small>שלבים, משימות, דישון</small></div></a>
     <a href="fert.html"><span>💧</span><div>דישון<small>מחשבון ותוכניות</small></div></a>
     <a href="photos.html"><span>📷</span><div>תמונות<small>לפי זמן, טיימלאפס, צמיחה</small></div></a>
@@ -68,10 +71,29 @@ function render() {
     || '<p class="muted">אין עדיין תחנות משויכות לחדרים. לחיצה ארוכה על תחנה למטה = שיוך לחדר.</p>';
   stationChips($('stChips'), (ST.stations || []).slice().sort((a, b) => String(a.room).localeCompare(String(b.room), 'he', { numeric: true })), ST.stations || [], (j) => { ST = j; render(); });
 }
+/* what needs attention, the most urgent first: dosing alerts, stations that stopped, trays to water, the grow-room scale */
+let HUB = null, FEED = [];
+function alerts() {
+  const A = [], all = ((ST && ST.stations) || []).filter((s) => !s.hidden && s.room);
+  FEED.filter((a) => Date.now() - a.t < 24 * 3600000 && a.prog >= (ELDAR.progs || [0])[0] && a.prog <= (ELDAR.progs || [0, 999])[1]).slice(-1)
+    .forEach((a) => A.push([a.items.some((x) => x.lvl === 'bad') ? 'bad' : '', '🧪 חריגה בדישון ' + hm(a.t) + ': ' + a.items[0].msg + (a.items.length > 1 ? ' (+' + (a.items.length - 1) + ')' : ''), 'room.html?r=' + encodeURIComponent((all.find((s) => s.id === ((GR && GR.cycle) || {}).scale) || {}).room || '') + '#more']));
+  all.filter((s) => !s.last || Date.now() - Date.parse(s.last) > 30 * 60000).forEach((s) => A.push(['', '📡 ' + (s.spot || s.id) + ' (' + roomName(s.room) + ') לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : ''), 'room.html?r=' + encodeURIComponent(s.room)]));
+  if (GR) { const P = plantNow(GR.points || [], GR.cycle || {}), r = (all.find((s) => s.id === (GR.cycle || {}).scale) || {}).room;
+    if (P.db != null && P.db >= P.lim) A.unshift(['bad', '💧 ' + roomName(r || '') + ': ייבוש ' + fmt(P.db, 1) + '% – להשקות', 'room.html?r=' + encodeURIComponent(r || '')]); }
+  const w = HUB && HUB.prop ? (HUB.prop.water || []).length : 0; if (w) A.push(['', '🌱 ' + w + ' מגשים בריבוי צריכים השקיה', '#trays']);
+  A.sort((x, y) => (y[0] === 'bad') - (x[0] === 'bad'));
+  $('alerts').innerHTML = A.map((x) => '<a class="alert ' + x[0] + '" href="' + esc(x[2]) + '"' + (x[2] === '#trays' ? ' data-trays="1"' : '') + '>' + esc(x[1]) + '<span class="go">‹</span></a>').join('');
+  $('alerts').querySelectorAll('[data-trays]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openTrayList('db'); });
+  if (HUB && HUB.prop) { const p = HUB.prop, r = p.round, trays = (p.batches || []).reduce((s, b) => s + (b.trays || 0), 0);
+    $('propSub').textContent = (p.batches || []).length + ' אצוות · ' + trays + ' מגשים';
+    $('traySub').textContent = r ? 'נשקלו ' + r.weighed + '/' + r.active + (w ? ' · ' + w + ' להשקות' : '') : 'ייבוש · ימים · השרשה'; }
+}
+$('trayLink').onclick = (e) => { e.preventDefault(); openTrayList('place'); };
 async function loadAll() {
   $('refresh').classList.add('spin');
   const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
-  await Promise.all([cached('stations', 'action=stations', (j) => { ST = j; render(); }, err), cached('grow1', 'action=grow&days=1', (j) => { GR = j; store.set('cycle', j.cycle); render(); }, () => {})]);
+  await Promise.all([cached('stations', 'action=stations', (j) => { ST = j; render(); alerts(); }, err), cached('grow1', 'action=grow&days=1', (j) => { GR = j; store.set('cycle', j.cycle); render(); alerts(); }, () => {}),
+    cached('hub', 'action=hub', (j) => { HUB = j; alerts(); }, () => {}), cached('feedalerts', 'action=feedalerts', (j) => { FEED = j.alerts || []; alerts(); }, () => {})]);
   $('refresh').classList.remove('spin');
 }
 $('refresh').onclick = loadAll;
