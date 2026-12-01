@@ -935,7 +935,7 @@ async function makeZip(files) {
 }
 const SENSOR_NAMES = { 1: ['ppfd', 'lux', 'full', 'ir'], 12: ['ec_raw', 'ec_temp', 'v2', 'v3'], 14: ['ec_raw', 'ec_temp', 'v2', 'v3'] };
 const SENSOR_UNITS = { ppfd: 'µmol/m²/s', lux: 'lux', ec_raw: 'raw', ec_temp: '°C', ec_cal: 'mS/cm' };
-async function exportAll(days, say) {
+async function exportAll(days, say, ai) {
   days = Math.max(1, Math.min(30, days)); say = say || (() => {});
   const t0 = Date.now() - days * DAY, rows = [], warn = [];
   const pad2 = (n) => String(n).padStart(2, '0'), loc = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
@@ -1013,6 +1013,18 @@ async function exportAll(days, say) {
     'context.json – the grow cycle and stage dates, batches, stage targets, calibrations, the list of metrics (count, first, last), notes on what each sensor really measures, app usage.\n\n' +
     'To analyse with Claude: upload this ZIP to the chat and say what you want to know.\n' + (warn.length ? '\nNot exported (errors): ' + warn.join(' | ') + '\n' : '');
   say('בונה קובץ…');
+  if (ai) {
+    // for Gemini / ChatGPT: one small table – a row every 15 minutes (the average of each measurement), a column per measurement – and the context as plain text
+    const B = {}, cols = {}, bucket = (iso) => { const t = Date.parse(iso); return Math.floor(t / 900000) * 900000; };
+    rows.forEach((r) => { if (typeof r[5] !== 'number') return; const c = r[3] + ' · ' + r[4] + (r[6] ? ' (' + r[6] + ')' : ''); cols[c] = 1; const b = bucket(r[1]), x = (B[b] = B[b] || {}), y = x[c] || (x[c] = [0, 0]); y[0] += r[5]; y[1]++; });
+    const C = Object.keys(cols).sort(), T = Object.keys(B).map(Number).sort((a, b) => a - b);
+    const csv2 = '\ufeff' + ['time'].concat(C).map(q).join(',') + '\n' + T.map((t) => [loc(t)].concat(C.map((c) => { const y = B[t][c]; return y ? +(y[0] / y[1]).toFixed(3) : ''; })).map(q).join(',')).join('\n');
+    const txt = readme.replace(/bci_data\.csv[^\n]*\n/, 'bci_15min.csv – a row every 15 minutes (local time), a column per measurement (device · metric (unit)), the average of the readings in those 15 minutes. Empty = no reading.\n')
+      .replace(/context\.json[^\n]*\n/, '').replace('To analyse with Claude: upload this ZIP to the chat and say what you want to know.', 'Upload this file and bci_15min.csv together and ask your question.') +
+      '\n--- context ---\n' + JSON.stringify(Object.assign({}, context, { metrics: undefined, usage: undefined }), null, 1);
+    return { files: [{ name: 'bci_15min_' + dayKey(t0) + '_' + dayKey(Date.now()) + '.csv', blob: new Blob([csv2], { type: 'text/csv;charset=utf-8' }) }, { name: 'bci_context_' + dayKey(Date.now()) + '.txt', blob: new Blob([txt], { type: 'text/plain;charset=utf-8' }) }],
+      rows: T.length, cols: C.length, warn };
+  }
   return { blob: await makeZip([{ name: 'bci_data.csv', text: csv }, { name: 'context.json', text: JSON.stringify(context, null, 1) }, { name: 'README.txt', text: readme }]), rows: rows.length, warn, name: 'bci_export_' + dayKey(t0) + '_' + dayKey(Date.now()) + '.zip' };
 }
 
