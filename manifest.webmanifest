@@ -4,7 +4,7 @@
   "description": "דשבורד לחדר הגידול ולמשרשה",
   "lang": "he",
   "dir": "rtl",
-  "start_url": "./index.html",
+  "start_url": "./start.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0d1210",
