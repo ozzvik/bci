@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a101c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>מדריך · BCI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .hc h2 { display: flex; align-items: center; gap: 8px; }
+  .hc h3 { margin: 14px 0 6px; font-size: calc(15px * var(--fs, 1)); }
+  .hc p, .hc li { line-height: 1.6; font-size: calc(14px * var(--fs, 1)); }
+  .hc ol, .hc ul { padding-inline-start: 20px; margin: 6px 0; }
+  .hc li { margin: 4px 0; }
+  .tag { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--amber) 18%, transparent); color: var(--amber); }
+  .kbd { display: inline-block; padding: 1px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--card2); font-weight: 600; }
+  .os { display: flex; gap: 8px; margin: 8px 0; } .os button { flex: 1; }
+  .toc { display: flex; flex-wrap: wrap; gap: 6px; } .toc a { padding: 6px 10px; border: 1px solid var(--line); border-radius: 99px; text-decoration: none; color: var(--ink); font-size: 13px; background: var(--card2); }
+  .gc { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="icon-btn" href="start.html" aria-label="חזרה" id="back"></a>
+  <div class="t"><h1>מדריך</h1><div class="sub" id="sub">התקנה ושימוש</div></div>
+</header>
+<main class="wrap hc">
+  <div class="card"><div class="toc" id="toc"></div><p class="muted small" id="who" style="margin:8px 0 0"></p></div>
+
+  <section class="card" id="install">
+    <h2>📲 התקנה בטלפון</h2>
+    <p>האפליקציה נפתחת מהדפדפן ומותקנת כאייקון במסך הבית. אין צורך בחנות אפליקציות.</p>
+    <div class="os"><button class="btn" data-os="and">אנדרואיד</button><button class="btn" data-os="ios">אייפון</button></div>
+    <div data-osb="and">
+      <h3>אנדרואיד (Chrome)</h3>
+      <ol>
+        <li>פתחו ב-<b>Chrome</b> את הקישור: <span class="kbd" dir="ltr">ozzvik.github.io/bci</span></li>
+        <li>לחצו על <b>⋮</b> (שלוש הנקודות למעלה מימין).</li>
+        <li>בחרו <b>"התקנת אפליקציה"</b> או <b>"הוספה למסך הבית"</b> ואשרו.</li>
+        <li>האייקון <b>BCI</b> מופיע במסך הבית. מעכשיו פותחים רק ממנו.</li>
+      </ol>
+    </div>
+    <div data-osb="ios" hidden>
+      <h3>אייפון (Safari בלבד)</h3>
+      <ol>
+        <li>פתחו ב-<b>Safari</b> את הקישור: <span class="kbd" dir="ltr">ozzvik.github.io/bci</span> (בכרום / וואטסאפ זה לא עובד – אם הקישור נפתח בתוך וואטסאפ, לחצו "פתח ב-Safari").</li>
+        <li>לחצו על כפתור <b>השיתוף</b> (ריבוע עם חץ למעלה, בתחתית המסך).</li>
+        <li>גללו ובחרו <b>"הוספה למסך הבית"</b>, ואז <b>"הוסף"</b>.</li>
+        <li>האייקון <b>BCI</b> מופיע במסך הבית. מעכשיו פותחים רק ממנו.</li>
+      </ol>
+    </div>
+    <h3>כניסה בפעם הראשונה</h3>
+    <ol><li>בוחרים את השם שלכם ברשימה.</li><li>מקלידים את הקוד שקיבלתם מהמנהל ולוחצים <b>כניסה</b>.</li><li>הטלפון זוכר אתכם. החלפת משתמש: אצל מנהל, בהגדרות ← גישה.</li></ol>
+    <p class="muted small">האפליקציה מתעדכנת לבד. אם משהו נראה ישן – סגרו ופתחו אותה שוב.</p>
+  </section>
+
+  <section class="card" id="start">
+    <h2>🏠 מסך הפתיחה</h2>
+    <ul>
+      <li><b>חדרים:</b> כרטיס לכל חדר עם המדדים העיקריים. לחיצה = דף החדר.</li>
+      <li><b>התראות</b> בראש המסך: תחנה שלא מדווחת, חריגה בדישון, תקלה בקבלת נתונים מאלדר.</li>
+      <li><b>עוד:</b> שאר האזורים שמותר לכם לפתוח (ריבוי, ניהול, אצווה ועוד).</li>
+    </ul>
+  </section>
+
+  <section class="card" id="room">
+    <h2>🌿 דף החדר</h2>
+    <h3>רובריקות</h3>
+    <p>כל מדד הוא רובריקה. הרובריקות מקובצות לקטגוריות, ולכל קטגוריה צבע:</p>
+    <p id="gcols"></p>
+    <ul>
+      <li><b>צבע המספר:</b> ירוק/רגיל = בטווח, <span style="color:var(--amber);font-weight:700">כתום</span> = לשים לב, <span style="color:var(--red);font-weight:700">אדום</span> = מחוץ לטווח. רובריקה אפורה = התחנה לא שלחה נתונים לאחרונה.</li>
+      <li><b>לחיצה</b> על רובריקה = הגרף שלה (אפשר לבחור טווח: יום, שבוע, חודש).</li>
+      <li><b>לחיצה ארוכה</b> = מצב בחירה. בוחרים עוד רובריקות ולוחצים <b>"הצג גרף משותף"</b> – כל המדדים על אותו ציר זמן.</li>
+      <li><b>🧩 סידור:</b> כל אחד מסדר לעצמו – ▲▼ להזיז קטגוריה או רובריקה, 👁 להסתיר. נשמר למשתמש שלכם בלבד.</li>
+    </ul>
+    <h3>מה המדדים אומרים</h3>
+    <ul>
+      <li><b>ייבוש:</b> כמה אחוז מהמשקל המלא (אחרי ההשקיה) הצמח איבד. מיד אחרי השקיה הוא קרוב ל-0 – זה תקין. המספר החשוב הוא בבוקר, לפני ההשקיה הראשונה.</li>
+      <li><b>נשאר במצע / נקז משוער:</b> כמה מהמים שאלדר נתן נשארו בעציץ שעל המשקל. מצע יבש מחזיק הרבה, מצע רטוב מעביר את רוב המים לנקז. השקיה שבה כמעט כלום לא נשאר = לבדוק את הטפטפות של העציץ שעל המשקל.</li>
+      <li><b>השקיות היום:</b> כמה השקיות אלדר ביצע היום (תוכניות 15–17) וכמה ליטר קיבל כל עציץ.</li>
+      <li><b>רעש חשמלי:</b> כמה קריאת המשקל "קופצת". רגיל: עד כ-5 גרם. אדום = לבדוק חיבורים וכבלים של המשקל.</li>
+      <li><b>EC / pH מילוי, N P K…:</b> מה שאלדר באמת מינן בכל מילוי מיכל.</li>
+    </ul>
+    <h3>מצלמות ופירוט</h3>
+    <ul>
+      <li><b>📷</b> התמונה האחרונה של כל מצלמה · <b>🔗</b> שתיהן במסך אחד · <b>🎬 טיימלאפס</b> בוחרים תאריכים ושעות.</li>
+      <li>למטה: <b>השקיות – אלדר מול המשקל</b>, <b>כל המילויים</b>, ו<b>לפי יום</b>. לוחצים על הכותרת כדי לפתוח.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="work">
+    <h2>🌱 העבודה היומית</h2>
+    <ul>
+      <li><b>ריבוי:</b> אצוות ההשרשה, מגשים שצריכים השקיה ומשימות. "נשקלו היום" – רשימת המגשים עם ייבוש, ימים מנעיצה ואחוז השרשה.</li>
+      <li><b>ניהול:</b> המשימות שלכם ומשימות האצווה.</li>
+      <li><b>אצווה:</b> השלב הנוכחי, הערות ומשימות לשלב.</li>
+      <li>מקבלים התראה? בודקים בדף החדר, ואם צריך – מדווחים למנהל.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="mgr" data-mgr>
+    <h2>🔐 למנהל <span class="tag">מנהל בלבד</span></h2>
+    <h3>משתמשים והרשאות</h3>
+    <ul>
+      <li><b>הגדרות ← גישה:</b> מוסיפים משתמש (שם, תפקיד, קוד). מהרגע שיש משתמש, כל טלפון נכנס עם שם וקוד.</li>
+      <li><b>"מה עובד רואה":</b> מסמנים אילו אזורים עובד יכול לפתוח. הגדרות – תמיד מנהל בלבד.</li>
+      <li>עובד לא יכול לשנות שם חדר, להזיז תחנות או להחליף נוסחת דישון.</li>
+    </ul>
+    <h3>חדרים ותחנות</h3>
+    <ul>
+      <li>שיוך תחנה לחדר: לחיצה ארוכה על שבב התחנה בראש דף החדר, או בהגדרות ← נתונים ← תחנות וחדרים.</li>
+      <li>שינוי שם חדר: ✏️ ליד שם החדר.</li>
+    </ul>
+    <h3>דישון והשקיה</h3>
+    <ul>
+      <li><b>מחשבון הדישון (💧):</b> הסטוקים והתוכניות. כל שלב באצווה מחובר לתוכנית (הגדרות ← שלבי האצווה).</li>
+      <li><b>התראות דישון:</b> כל מילוי של אלדר נבדק מול התוכנית – מינון, PPM, EC ו-pH. מופיע כבאנר ונשלח בטלגרם.</li>
+      <li><b>הצעה להחליף נוסחה:</b> כשאלדר מזין אחרת מהתוכנית 2 מילויים ברצף, דף החדר מציע לעבור לתוכנית קרובה או לשמור תוכנית חדשה.</li>
+      <li><b>השקיות – אלדר מול המשקל:</b> בפירוט שבתחתית דף החדר – מספר העציצים בקו ותוכניות ההשקיה. שתי השקיות ברצף שכמעט לא הגיעו לעציץ = התראה בטלגרם.</li>
+    </ul>
+    <h3>מחשב המשרד (אלדר)</h3>
+    <ul>
+      <li>מחשב המשרד שולח את נתוני אלדר כל רבע שעה ושומר גיבוי. אם הוא מפסיק – מופיעה התראה במסך הפתיחה ובטלגרם.</li>
+      <li>שליחה ידנית לבדיקה: <span class="kbd">run_eldar.bat</span> בתיקייה BCI בשולחן העבודה.</li>
+    </ul>
+    <h3>ניתוח</h3>
+    <ul><li><b>הגדרות ← נתונים ← ייצוא:</b> ZIP מלא, או שני קבצים קטנים להעלאה לג'מיני / ChatGPT.</li></ul>
+  </section>
+</main>
+<script src="app.js"></script>
+<script>
+$('back').innerHTML = ICON.back;
+const MGR = isManager();
+document.querySelectorAll('[data-mgr]').forEach((el) => { el.hidden = !MGR; });
+$('who').textContent = (typeof USER !== 'undefined' && USER ? USER.name + ' · ' : '') + (MGR ? 'מוצג המדריך המלא (מנהל)' : 'מוצג המדריך לעובד');
+$('toc').innerHTML = [...document.querySelectorAll('main > section.card')].filter((s) => !s.hidden).map((s) => '<a href="#' + s.id + '">' + esc(s.querySelector('h2').firstChild.textContent.trim()) + '</a>').join('');
+const GC = { 'אוויר': '#3b8cff', 'צמח ומשקל': '#3ddc97', 'השקיה': '#22c3e6', 'מצע ונקז': '#c08457', 'קרינה': '#f5b942', 'דישון': '#9d8cff', 'תקינות': '#94a3b8' };
+$('gcols').innerHTML = Object.keys(GC).map((g) => '<span style="white-space:nowrap;margin-inline-end:10px"><span class="gc" style="background:' + GC[g] + '"></span>' + g + '</span>').join(' ');
+const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+function os(o) { document.querySelectorAll('[data-osb]').forEach((b) => b.hidden = b.dataset.osb !== o); document.querySelectorAll('[data-os]').forEach((b) => b.classList.toggle('primary', b.dataset.os === o)); }
+document.querySelectorAll('[data-os]').forEach((b) => b.onclick = () => os(b.dataset.os));
+os(ios ? 'ios' : 'and');
+if (typeof track === 'function') track('help', location.hash || '');
+</script>
+</body>
+</html>
