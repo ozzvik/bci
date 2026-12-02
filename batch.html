@@ -372,7 +372,7 @@ function drawChart() {
   const hit = svg.lastChild, cx = svg.querySelector('.cx'), toT = (ev) => { const r = svg.getBoundingClientRect(); return t0 + ((ev.clientX - r.left) * Wd / r.width - L) / (Wd - L - R) * (t1 - t0); };
   hit.addEventListener('pointermove', (ev) => { if (ev.pointerType !== 'mouse') return; const t = toT(ev), x = X(t); cx.setAttribute('x1', x); cx.setAttribute('x2', x); cx.style.display = ''; chips(t); });
   hit.addEventListener('pointerleave', () => { cx.style.display = 'none'; chips(PICK); });
-  hit.addEventListener('click', (ev) => { const t = Math.min(Date.now(), toT(ev)); PICK = t; track('bpick', ''); drawChart(); photos(BC.P); });
+  hit.addEventListener('click', (ev) => { const t = Math.min(Date.now(), toT(ev)); if (LIVE.on) { LIVE.on = false; clearTimeout(LIVE.tm); LIVE.at = {}; } PICK = t; track('bpick', ''); drawChart(); photos(BC.P); });
 }
 
 /* ---------- the two cameras, side by side: the newest photos, or the photos of the moment tapped on the chart ---------- */
@@ -380,7 +380,7 @@ const PF = {};
 async function frame(id, w) { const k = w + id; if (!PF[k]) { const j = await apiPost({ action: 'tlframes', w, items: [{ id }] }); const f = (j.frames || [])[0]; PF[k] = f && f.b64 ? 'data:image/jpeg;base64,' + f.b64 : null; } return PF[k]; }
 let PH_REQ = 0;
 async function photos(P) {
-  if (!GP) return; const req = ++PH_REQ, cams = (GP.cams || []).slice(0, 2);
+  if (!GP || LIVE.on) return; const req = ++PH_REQ, cams = (GP.cams || []).slice(0, 2);
   const show = (i, src, at, id, cam) => { const el = $('ph' + i); if (!src) { el.innerHTML = '<div class="empty">' + (cam ? esc(cam) + ' · ' : '') + 'אין תמונה' + (PICK ? ' סמוך לזמן הזה' : '') + '</div>'; return; }
     el.innerHTML = '<img src="' + src + '" alt=""><div class="cap"><span>📷 ' + esc(cam || '') + '</span><span class="r">' + dm(at) + ' ' + hm(at) + '</span></div>';
     el.querySelector('img').onclick = () => lightbox(src, (cam || '') + ' · ' + dm(at) + ' ' + hm(at), id ? () => hdSrc(id) : null); };
@@ -403,9 +403,44 @@ async function photos(P) {
   const t = tp || PICK || Date.now(), near = (L, f) => { let b = null, bd = 20 * 60000; L.forEach((p) => { const d = Math.abs(p.t - t); if (d <= bd && f(p)) { bd = d; b = p; } }); return b; };
   const a = P ? near(P.air, () => true) : null, w = P ? near(P.A.pts, (p) => p.w != null) : null, ch = (k, v) => '<span class="chip"><span>' + k + '</span>' + v + '</span>';
   $('phc').innerHTML = (PICK ? '<span class="past">📍 ' + dm(t) + ' ' + hm(t) + '</span>' : '<span class="muted">🕒 ' + (tp ? hm(tp) + ' · ' + ago(tp) : '') + '</span>') + (a ? ch('T', fmt(a.temp, 1) + '°') + ch('RH', fmt(a.rh) + '%') + ch('VPD', fmt(a.vpd, 2)) : '') + (w ? ch('⚖', fmt(w.w) + ' g') : '') +
-    (PICK ? '<span class="fl"></span><button class="btn" id="phNow">↺ עכשיו</button>' : '');
+    '<span class="fl"></span>' + (PICK ? '<button class="btn" id="phNow">↺ עכשיו</button>' : '') + liveBtns();
   const nb = $('phNow'); if (nb) nb.onclick = () => { PICK = null; drawChart(); photos(BC.P); };
+  liveWire();
 }
+
+/* ---------- live: through the server (from anywhere – a small photo every few seconds, kept one minute, never saved),
+   or straight from the cameras on the farm's WiFi (a page of the camera itself) ---------- */
+const LIVE = { on: false, until: 0, tm: null, at: {}, start: 0 };
+const liveCams = () => ((GP && GP.cams) || ['growcam1', 'growcam2']).slice(0, 2);
+const liveBtns = () => '<button class="btn" id="lvGo">' + (LIVE.on ? '⏹ עצור לייב' : '🔴 לייב') + '</button><button class="btn" id="lvLan" title="רק כשהטלפון מחובר ל-WiFi של החווה">📶 לייב ב-WiFi</button>';
+function liveWire() {
+  $('lvGo').onclick = () => LIVE.on ? liveStop() : liveStart();
+  $('lvLan').onclick = async () => {
+    const w = window.open('', '_blank');
+    try { const j = await api('action=live&peek=1&cams=' + liveCams().join(',')), ip = liveCams().map((c) => (j.cams[c] || {}).ip).find(Boolean);
+      if (!ip) { if (w) w.close(); return say('המצלמות עוד לא דיווחו את הכתובת שלהן ברשת – זה יתחיל אחרי עדכון הקוד שלהן', true); }
+      if (w) w.location = 'http://' + ip + '/live'; else location.href = 'http://' + ip + '/live';
+    } catch (e) { if (w) w.close(); say(e.message, true); }
+  };
+}
+function liveStart() { LIVE.on = true; LIVE.until = Date.now() + 5 * 60000; LIVE.start = Date.now(); PICK = null; drawChart(); track('live', 'start'); liveTick(); }
+function liveStop() { LIVE.on = false; clearTimeout(LIVE.tm); LIVE.at = {}; photos(BC.P); }
+async function liveTick() {
+  if (!LIVE.on) return;
+  if (Date.now() > LIVE.until || document.hidden) return liveStop();
+  const cams = liveCams();
+  try {
+    const j = await api('action=live&cams=' + cams.join(',')); if (!LIVE.on) return;
+    let got = 0;
+    cams.forEach((cam, i) => { const x = (j.cams || {})[cam] || {}, el = $('ph' + i);
+      if (x.b64 && x.at && x.at > LIVE.start - 30000) { got++; if (x.at !== LIVE.at[cam]) { LIVE.at[cam] = x.at; const src = 'data:image/jpeg;base64,' + x.b64; el.innerHTML = '<img src="' + src + '" alt=""><div class="cap"><span>🔴 ' + esc(cam) + '</span><span class="r">' + new Date(x.at).toLocaleTimeString('en-GB') + '</span></div>'; el.querySelector('img').onclick = () => lightbox(src, cam + ' · לייב'); } }
+      else if (!LIVE.at[cam]) el.innerHTML = '<div class="empty">🔴 ' + esc(cam) + ' · מחכה למצלמה…</div>'; });
+    $('phc').innerHTML = '<span class="past">🔴 לייב</span><span class="muted small">' + (got ? 'תמונה חדשה כל כמה שניות · לא נשמר · נעצר לבד אחרי 5 דקות' : 'מפעיל את המצלמות – עד 20 שניות' + (Date.now() - LIVE.start > 45000 ? ' · עדיין אין תמונה: אולי המצלמות עוד בלי הקוד החדש' : '')) + '</span><span class="fl"></span>' + liveBtns();
+    liveWire();
+  } catch (e) { say(e.message, true); }
+  LIVE.tm = setTimeout(liveTick, 2500);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && LIVE.on) liveStop(); });
 
 /* ---------- moving the stages: e.g. a few more days of veg = flowering and drying start that much later ---------- */
 let SHIFT = null;                                            // { st: the stage that gets longer / shorter, n: days, D: the dates now }
@@ -575,7 +610,7 @@ $('refresh').onclick = loadAll;
 loadAll();
 let rz, lastW = window.innerWidth;                 // only a change of width redraws (the keyboard opening changes the height only)
 window.addEventListener('resize', () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(rz); rz = setTimeout(render, 200); });
-liveRefresh(() => !document.hidden && !EDIT && !SHIFT && !PICK && document.activeElement !== $('nText'), loadAll);   // every minute, and at once when the app comes back to the screen
+liveRefresh(() => !document.hidden && !EDIT && !SHIFT && !PICK && !LIVE.on && document.activeElement !== $('nText'), loadAll);   // every minute, and at once when the app comes back to the screen
 </script>
 </body>
 </html>
