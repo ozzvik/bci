@@ -412,9 +412,9 @@ async function photos(P) {
    or straight from the cameras on the farm's WiFi (a page of the camera itself) ---------- */
 const LIVE = { on: false, until: 0, tm: null, at: {}, start: 0 };
 const liveCams = () => ((GP && GP.cams) || ['growcam1', 'growcam2']).slice(0, 2);
-const liveBtns = () => '<button class="btn" id="lvGo">' + (LIVE.on ? '⏹ עצור לייב' : '🔴 לייב') + '</button><button class="btn" id="lvLan" title="רק כשהטלפון מחובר ל-WiFi של החווה">📶 לייב ב-WiFi</button>';
+// the live through the server is off in the cameras (it took the memory the photo uploads need) – only the video on the farm's WiFi
+const liveBtns = () => '<button class="btn" id="lvLan" title="רק כשהטלפון מחובר ל-WiFi של החווה">📶 וידאו חי (WiFi החווה)</button>';
 function liveWire() {
-  $('lvGo').onclick = () => LIVE.on ? liveStop() : liveStart();
   $('lvLan').onclick = async () => {
     const w = window.open('', '_blank');
     try { const j = await api('action=live&peek=1&cams=' + liveCams().join(',')), ip = liveCams().map((c) => (j.cams[c] || {}).ip).find(Boolean);
