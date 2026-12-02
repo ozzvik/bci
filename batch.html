@@ -52,6 +52,26 @@
   .dayc .sp { font-size: calc(13px * var(--fs, 1)); font-weight: 700; padding: 3px 10px; border-radius: 20px; background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); }
   .nosens { color: var(--muted); font-size: calc(13.5px * var(--fs, 1)); }
   .ck { display: flex !important; flex-direction: row !important; gap: 8px; align-items: center; } .ck input { width: auto !important; }
+  /* the two cameras side by side, the time they show, and the general chart with its parameter chips */
+  .ph2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ph2 .photo { min-height: 120px; aspect-ratio: 4 / 3; } .ph2 .photo img { height: 100%; object-fit: cover; max-height: none; }
+  .ph2 .photo .cap { padding: 16px 8px 6px; font-size: calc(11.5px * var(--fs, 1)); }
+  .phc { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 0; font-size: calc(12.5px * var(--fs, 1)); }
+  .phc .past { color: var(--amber); font-weight: 700; } .phc .btn { padding: 4px 10px; }
+  .top2 { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin-bottom: 12px; }
+  @media (min-width: 900px) { .top2 { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } .top2 .kp { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1250px) { .top2 .kp { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .pchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+  .pchips button { font: inherit; display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--line); background: var(--card2); color: var(--muted); border-radius: 99px; padding: 4px 10px; font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; cursor: pointer; }
+  .pchips button i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--c); opacity: .35; }
+  .pchips button.on { color: var(--ink); border-color: color-mix(in srgb, var(--c) 60%, var(--line)); background: color-mix(in srgb, var(--c) 12%, var(--card2)); } .pchips button.on i { opacity: 1; }
+  .pchips button b { font-variant-numeric: tabular-nums; direction: ltr; }
+  .bwhen { font-size: calc(12px * var(--fs, 1)); color: var(--muted); } .bwhen.past { color: var(--amber); font-weight: 700; }
+  #big svg text { fill: var(--muted); font-size: 10px; }
+  .hlx { font: inherit; border: 1px solid var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 99px; padding: 3px 10px; font-size: calc(12px * var(--fs, 1)); font-weight: 700; cursor: pointer; }
+  .cards3 { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); } @media (min-width: 900px) { .cards3 { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }
+  .cards3 .room { margin: 0; }
+  .progc { font-size: calc(13px * var(--fs, 1)); font-weight: 700; padding: 3px 10px; border-radius: 20px; background: color-mix(in srgb, var(--cyan) 14%, transparent); color: var(--cyan); text-decoration: none; }
   #tNew, #tWho, #tDate { font: inherit; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; min-width: 0; }
 </style>
 </head>
@@ -88,47 +108,38 @@
     <div class="dayc" id="dayc"></div>
     <div class="shift" id="shift" hidden></div>
     <div class="phasebar scroll" id="phases"></div>
-    <div class="kp" id="live" style="--n:6;margin-bottom:12px"></div>
     <div class="room nosens" id="nosens" hidden>📡 האצווה הזו לא בחדר עם החיישנים – אין מדידות חיות. <a href="#" id="toSens" style="color:var(--accent)">לאצווה שבחדר החיישנים ‹</a></div>
-    <div class="g2">
-      <div class="room" style="margin:0" id="chartCard">
-        <div class="rt"><b>חי מול יעד השלב</b><span id="when"></span><span class="fl"></span><span class="seg rng" id="rng"></span></div>
-        <div id="lg"></div>
-        <div class="chart" id="big"></div>
-        <div class="muted small" style="margin-top:4px">הפס הירוק = טווח היעד ל-VPD בשלב · נקודות כחולות = השקיות · גע בגרף לערכים באותו רגע</div>
+    <div class="top2" id="top2">
+      <div id="phBox">
+        <div class="ph2"><div class="photo" id="ph0"><div class="empty">טוען…</div></div><div class="photo" id="ph1"><div class="empty">טוען…</div></div></div>
+        <div class="phc" id="phc"></div>
       </div>
-      <div data-lay="batch">
-        <div class="muted small" id="viewing" style="margin:0 4px 8px" hidden></div>
-        <!-- fertigation of the phase: the program of the calculator, or the values set for this batch -->
-        <div class="room fertc" data-sec="fert">
-          <div class="rt"><b>💧 דישון לשלב</b><span class="tag" id="fTag" hidden>מותאם לאצווה</span><span class="fl"></span><span id="fEC"></span></div>
-          <div class="chips" id="fChips"></div>
-          <div class="small muted" id="fNoteView" style="margin-top:8px;white-space:pre-wrap"></div>
-          <div id="fEdit" hidden>
-            <div class="injed" id="fInj"></div>
-            <textarea class="note" id="fNote" placeholder="הערה לדישון של השלב הזה באצווה (למשל: להוריד B בשבוע האחרון)"></textarea>
-            <div class="links" style="margin-top:8px"><button class="btn primary" id="fSave">שמור לאצווה</button><button class="btn" id="fReset">חזור לתוכנית</button><button class="btn" id="fCancel">ביטול</button></div>
-          </div>
-          <div class="links" id="fBtns" style="margin-top:9px"><button class="btn" id="fAdj">✏️ התאם לאצווה</button><a class="btn" id="fCalc" href="fert.html">פתח במחשבון ‹</a></div>
-        </div>
-        <div class="room" data-sec="notes">
-          <div class="rt"><b>📝 הערות לשלב</b><span class="fl"></span><span id="nState"></span></div>
-          <textarea class="note" id="nText" placeholder="מה חשוב לזכור בשלב הזה באצווה הזאת"></textarea>
-        </div>
-        <div class="room" data-sec="tasks">
-          <div class="rt"><b>📋 משימות השלב</b><span class="fl"></span><span id="tCount"></span></div>
-          <div id="tasks"></div>
-          <div class="form" style="margin-top:8px"><input id="tNew" placeholder="משימה חדשה לשלב הזה" style="flex:1 1 100%"><input id="tDate" type="date" aria-label="תאריך ביצוע" style="flex:1 1 130px"><input id="tWho" placeholder="מי" style="width:70px"><button class="btn" id="tAdd">הוסף</button></div>
-        </div>
-        <div class="room" id="cfCard" data-sec="cf">
-          <div class="rt"><b>🔗 CannaFlow · גאנט</b><span class="fl"></span><span id="cfState" class="muted small"></span></div>
-          <div id="cfBody"><p class="muted small" style="margin:0">טוען…</p></div>
-        </div>
-        <div class="photo" id="photo" data-sec="photo"><div class="empty">אין תמונה</div></div>
-        <div class="links" data-sec="links"><a class="btn" href="grow.html">📈 גרפים מפורטים</a><a class="btn" href="photos.html">🎬 תמונות</a><button class="btn" id="edit">✏️ שם ותאריכי השלבים</button></div>
-        <p class="muted small" id="note" style="margin-top:10px"></p>
-      </div>
+      <div class="kp" id="live" style="--n:3"></div>
     </div>
+    <div class="room" id="chartCard">
+      <div class="rt"><b>גרף כללי</b><span class="bwhen" id="when"></span><span class="fl"></span><span id="hlTag"></span><span class="seg rng" id="rng"></span></div>
+      <div class="pchips" id="pchips"></div>
+      <div class="chart" id="big"></div>
+      <div class="muted small" style="margin-top:4px">לחיצה על הגרף = התמונות של אותו רגע · לחיצה על פרמטר = להציג / להסתיר · לחיצה על שלב בפס למעלה = התאריכים שלו בגרף</div>
+    </div>
+    <div class="muted small" id="viewing" style="margin:0 4px 8px" hidden></div>
+    <div class="cards3">
+      <div class="room" data-sec="notes">
+        <div class="rt"><b>📝 הערות לשלב</b><span class="fl"></span><span id="nState"></span></div>
+        <textarea class="note" id="nText" placeholder="מה חשוב לזכור בשלב הזה באצווה הזאת"></textarea>
+      </div>
+      <div class="room" data-sec="tasks">
+        <div class="rt"><b>📋 משימות השלב</b><span class="fl"></span><span id="tCount"></span></div>
+        <div id="tasks"></div>
+        <div class="form" style="margin-top:8px"><input id="tNew" placeholder="משימה חדשה לשלב הזה" style="flex:1 1 100%"><input id="tDate" type="date" aria-label="תאריך ביצוע" style="flex:1 1 130px"><input id="tWho" placeholder="מי" style="width:70px"><button class="btn" id="tAdd">הוסף</button></div>
+      </div>
+      <details class="room" id="cfCard" data-sec="cf">
+        <summary class="rt" style="cursor:pointer;list-style:none"><b>🔗 CannaFlow · גאנט</b><span class="fl"></span><span id="cfState" class="muted small"></span></summary>
+        <div id="cfBody" style="margin-top:8px"><p class="muted small" style="margin:0">טוען…</p></div>
+      </details>
+    </div>
+    <div class="links" style="margin-top:12px"><a class="btn" href="grow.html">📈 גרפים מפורטים</a><a class="btn" href="photos.html">🎬 תמונות</a><button class="btn" id="edit">✏️ שם ותאריכי השלבים</button></div>
+    <p class="muted small" id="note" style="margin-top:10px"></p>
   </div>
   <div class="msg" id="msg"></div>
 </main>
@@ -141,7 +152,8 @@ let G = null, F = null, GP = null, T = null;      // grow data (sensors), fertig
 let LIST = null, BID = new URLSearchParams(location.search).get('b') || store.get('batch.cur') || '', ARCH = false;   // all the batches; the one shown; archive view
 let PH = null, VIEW = null;                        // the phase the batch is in now, and the phase whose notes/tasks/fertigation are shown
 let EDIT = false, FEDIT = false;                   // the name/date form and the fertigation form are open – a refresh must not touch them
-const getRange = rangeSeg($('rng'), [[24, '24 שע׳'], [48, 'יומיים'], [168, '7 ימים'], [720, '30 יום']], () => loadAll());
+const getRange = rangeSeg($('rng'), [[24, '24 שע׳'], [48, 'יומיים'], [168, '7 ימים'], [720, '30 יום']], () => { HL = null; PICK = null; loadAll(); });
+let HL = null, PICK = null;                        // the stage marked on the chart (its dates = the chart's range), and the moment chosen on the chart (the photos show it)
 const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').className = 'msg' + (bad ? ' err' : ''); };
 const progOf = (v) => v.fert != null ? v.fert : v.id;            // the fertigation program of a stage / sub-phase (settings page)
 const stockName = (k) => k === 'ACID' ? 'חומצה' : k;
@@ -185,34 +197,41 @@ function render() {
   $('main').hidden = false;
   const ph = po.ph, week = po.week;
   $('sub').textContent = (T && T.room ? T.room + ' · ' : '') + po.stage.name + ' מ-' + po.dates[po.stage.id].slice(8) + '.' + po.dates[po.stage.id].slice(5, 7);
-  $('dayc').innerHTML = '<span class="sn">' + po.stage.name + '</span><span class="dn">יום ' + po.day + '</span><span class="wn">שבוע ' + week + '</span>' + (po.stage.id === 'flower' ? '<span class="sp">' + esc(ph.name) + '</span>' : '') + '<button class="shb" onclick="openShift()">📅 שינוי תאריכי שלבים</button>';
+  $('dayc').innerHTML = '<span class="sn">' + po.stage.name + '</span><span class="dn">יום ' + po.day + '</span><span class="wn">שבוע ' + week + '</span>' + (po.stage.id === 'flower' ? '<span class="sp">' + esc(ph.name) + '</span>' : '') + progChip(ph) + '<button class="shb" onclick="openShift()">📅 שינוי תאריכי שלבים</button>';
   PH = ph; if (!VIEW) VIEW = ph;
   $('pill').textContent = po.stage.id === 'flower' ? ph.en : po.stage.en; $('pill').hidden = false;
   // the bar: rooting · veg · the sub-phases of flowering · drying
   const bar = [STAGES[0], STAGES[1]].concat(RECIPE, [STAGES[3]]), curI = bar.indexOf(ph);
   $('phases').innerHTML = bar.map((p, i) => '<div data-p="' + p.id + '" style="flex:' + (p.from ? Math.min(p.to, 9) - p.from + 1 : 2) + '" class="' + (p === ph ? 'on' : i < curI ? 'done' : '') + (p === VIEW && p !== ph ? ' sel' : '') + (p.from ? ' fl' : '') + '">' + p.name + '</div>').join('');
-  $('phases').querySelectorAll('div').forEach((d) => d.onclick = () => { if (FEDIT) return; VIEW = stageById(d.dataset.p); render(); });
+  $('phases').querySelectorAll('div').forEach((d) => d.onclick = () => {
+    const p = stageById(d.dataset.p); VIEW = p;
+    const sp = spanOf(p, c); if (!sp) { say('ל' + p.name + ' עוד אין תאריכים'); render(); return; }
+    if (sp[0] > Date.now()) { say(p.name + ' עוד לא התחיל/ה – מתחיל/ה ב-' + dm(sp[0])); HL = null; render(); return; }
+    say(''); HL = HL && HL.id === p.id ? null : { id: p.id, name: p.name, t0: sp[0], t1: sp[1] }; PICK = null; loadAll();
+  });
+  $('phases').querySelectorAll('div').forEach((d) => d.classList.toggle('sel', !!HL && d.dataset.p === HL.id));
   const onEl = $('phases').querySelector('.on'); if (onEl && $('phases').scrollWidth > $('phases').clientWidth) $('phases').scrollLeft = onEl.offsetLeft - ($('phases').clientWidth - onEl.offsetWidth) / 2;
 
-  ['live', 'chartCard', 'photo'].forEach((id) => $(id).classList.toggle('lay-off', !sens)); $('nosens').hidden = sens;
+  ['top2', 'chartCard'].forEach((id) => $(id).classList.toggle('lay-off', !sens)); $('nosens').hidden = sens;
   if (!sens || !G) { $('note').textContent = 'יעדי השלבים נקבעים בדף ההגדרות.'; side(); return; }
   const P = plantNow(G.points || [], G.cycle || {}), a = P.airNow, fresh = a && Date.now() - a.t < 30 * 60000;
-  const h = getRange(), t1 = Date.now(), t0 = t1 - h * 3600000, air = P.air.filter((p) => p.t >= t0), wp = P.A.pts.filter((p) => p.t >= t0);
-  $('when').textContent = a ? 'עודכן ' + ago(a.t) : '';
+  const W = win(), t0 = W[0], t1 = W[1], air = P.air.filter((p) => p.t >= t0), wp = P.A.pts.filter((p) => p.t >= t0);
   const eta = P.db == null ? '' : P.db > ph.db[1] ? 'מעל היעד – להשקות' : P.db >= ph.db[0] ? 'בטווח – אפשר להשקות' : P.eta != null && P.eta > 0 && P.eta < 48 ? 'השקיה ~' + hm(P.t + P.eta * 3600000) : '';
   $('live').innerHTML = [
     ktile('VPD', COL.vpd, fresh ? fmt(a.vpd, 2) : '—', 'kPa', ph.vpd[0] + '–' + ph.vpd[1], air.map((p) => p.vpd), fresh ? band(a.vpd, ph.vpd, .15) : 'off', fresh ? '' : 'החיישן לא מדווח', 'vpd'),
     ktile('טמפ׳', COL.temp, fresh ? fmt(a.temp, 1) : '—', '°C', ph.temp[0] + '–' + ph.temp[1], air.map((p) => p.temp), fresh ? band(a.temp, ph.temp, 1.5) : 'off', '', 'temp'),
     ktile('לחות', COL.rh, fresh ? fmt(a.rh) : '—', '%', ph.rh[0] + '–' + ph.rh[1], air.map((p) => p.rh), fresh ? band(a.rh, ph.rh, 5) : 'off', '', 'rh'),
     ktile('ייבוש', COL.w, P.db != null ? fmt(P.db, 1) : '—', '%', ph.db[0] + '–' + ph.db[1], wp.map((p) => p.db), P.db == null ? 'off' : P.db > ph.db[1] ? 'bad' : '', eta, 'db'),
-    leafTile(ph, t0),
+    ktile('DLI', COL_DLI, DLI.today != null ? fmt(DLI.today, 1) : '…', 'mol/m²', '24 שע׳ אחרונות', (DLI.days || []).map((x) => x[1]), DLI.today != null ? '' : 'off', DLI.dev ? '' : 'אין חיישן PAR', DLI.dev ? 'dli|' + DLI.dev + '|1' : ''),
     ktile('משקל', COL.w, P.w != null ? fmt(P.w) : '—', 'g', P.full ? 'מלא ' + fmt(P.full) : '', wp.map((p) => p.w), P.w != null ? '' : 'off', P.speed != null ? fmt(P.speed) + ' g/h' : '', 'w'),
   ].join(''); metricTiles($('live'), ph);
-  const lgHtml = legend(fresh ? a : null, P.w); $('lg').innerHTML = lgHtml;
-  multiChart($('big'), { lg: $('lg'), lgHtml, t0, t1, air: P.air, wpts: P.A.pts, ev: P.A.ev, band: ph.vpd, height: window.innerWidth >= 900 ? 300 : 200 });
-  $('note').textContent = 'יעדי האקלים והייבוש של כל שלב נקבעים בדף ההגדרות. הדישון בא מהתוכנית שבמחשבון, אלא אם התאמת אותו לאצווה.';
-  side(); photo(P);
-  leafLoad(h / 24 + 1, render);
+  $('hlTag').innerHTML = HL ? '<button class="hlx" id="hlX">' + esc(HL.name) + ' · ' + dm(HL.t0) + '–' + dm(Math.min(HL.t1, Date.now())) + ' ✕</button>' : '';
+  if (HL) $('hlX').onclick = () => { HL = null; PICK = null; loadAll(); };
+  $('rng').style.opacity = HL ? .45 : 1;
+  BC.P = P; BC.ph = ph; BC.c = c; drawChart();
+  $('note').textContent = 'יעדי האקלים והייבוש של כל שלב נקבעים בדף ההגדרות. תוכנית הדישון של השלב – במחשבון הדישון.';
+  side(); photos(P);
+  loadDli(); leafLoad(Math.ceil((t1 - t0) / DAY) + 1, () => {});
 }
 
 /* the cards of the chosen phase: fertigation, notes, tasks */
@@ -221,40 +240,11 @@ function side() {
   const v = VIEW;
   $('viewing').hidden = v === PH; $('viewing').innerHTML = v === PH ? '' : 'מוצג השלב <b>' + v.name + '</b>' + (v.from ? ' (שבוע ' + v.from + (v.to > v.from && v.to < 99 ? '–' + v.to : v.to >= 99 ? '+' : '') + ' בפריחה)' : '') + ' · <a href="#" id="backNow" style="color:var(--accent)">חזרה לשלב הנוכחי</a>';
   const bn = $('backNow'); if (bn) bn.onclick = (e) => { e.preventDefault(); VIEW = PH; render(); };
-  // fertigation: the values of this batch if set, else the program with the same id in the calculator
-  const pr = F && (F.programs || []).find((p) => p.id === progOf(v)), own = T && T.fert && T.fert[v.id];
-  const inj = own ? own.inj : pr ? pr.inj : null;
-  $('fCalc').href = 'fert.html#' + progOf(v); $('fTag').hidden = !own;
-  $('fEC').innerHTML = pr ? '<bdi>' + esc(pr.name) + '</bdi>' + (pr.targetEC && !own ? ' · EC ' + fmt(pr.targetEC, 1) : '') : '';
-  if (!FEDIT) {
-    $('fChips').innerHTML = inj ? Object.keys(inj).filter((k) => inj[k] > 0).map((k) => '<span class="chip"><span>' + esc(stockName(k)) + '</span>' + fmt(inj[k], 2) + '</span>').join('') + '<span class="muted small" style="align-self:center">ל׳ לקוב</span>'
-      : '<span class="muted small">' + (v.id === 'flush' || v.id === 'dry' ? 'אין דישון בשלב הזה' : F ? 'אין תוכנית דישון לשלב הזה – אפשר ליצור במחשבון או להתאים לאצווה' : 'טוען…') + '</span>';
-    $('fNoteView').textContent = own && own.note ? '📝 ' + own.note : '';
-  }
   // notes: do not overwrite what is being typed
   if (document.activeElement !== $('nText')) $('nText').value = (T && T.notes && T.notes[v.id]) || '';
   $('nText').disabled = !T; $('nText').placeholder = 'מה חשוב לזכור בשלב ' + v.name + ' באצווה הזאת';
   tasks();
 }
-
-/* fertigation set for this batch in this phase */
-function stocksList() { const S = (F && F.stocks) || []; return S.length ? S.map((s) => s.id) : ['A', 'B', 'C', 'D', 'E', 'ACID']; }
-$('fAdj').onclick = () => {
-  if (!T) return say('הנתונים עוד נטענים – נסה שוב בעוד רגע', true);
-  const v = VIEW, pr = F && (F.programs || []).find((p) => p.id === progOf(v)), own = T.fert && T.fert[v.id], inj = (own && own.inj) || (pr && pr.inj) || {};
-  $('fInj').innerHTML = stocksList().map((k) => '<label>' + esc(stockName(k)) + ' · ל׳/קוב<input type="number" inputmode="decimal" step="0.01" min="0" data-k="' + esc(k) + '" value="' + (inj[k] != null ? inj[k] : 0) + '"></label>').join('');
-  $('fNote').value = (own && own.note) || '';
-  FEDIT = true; $('fEdit').hidden = false; $('fBtns').hidden = true; $('fChips').innerHTML = ''; $('fNoteView').textContent = ''; $('fReset').hidden = !own;
-};
-const closeFert = () => { FEDIT = false; $('fEdit').hidden = true; $('fBtns').hidden = false; side(); };
-$('fCancel').onclick = closeFert;
-async function pushFertOwn(val, okMsg) {
-  const k = VIEW.id; T.fert = T.fert || {}; if (val) T.fert[k] = val; else delete T.fert[k];
-  keepLocal(); closeFert();
-  try { const o = {}; o[k] = val; await apiPost({ action: 'savebatch', id: T.id, fert: o }); say(okMsg); } catch (e) { say('לא נשמר בשרת – ' + e.message, true); }
-}
-$('fSave').onclick = () => { const inj = {}; $('fInj').querySelectorAll('input').forEach((i) => inj[i.dataset.k] = Math.max(0, Number(i.value) || 0)); pushFertOwn({ inj, note: $('fNote').value.trim() }, 'הדישון לשלב ' + VIEW.name + ' נשמר לאצווה'); };
-$('fReset').onclick = () => pushFertOwn(null, 'חזר לתוכנית שבמחשבון');
 
 /* notes of the phase – saved a moment after the typing stops */
 let nTimer;
@@ -288,13 +278,130 @@ $('tAdd').onclick = () => { const x = $('tNew').value.trim(); if (!x || !VIEW) r
 $('tDate').value = dayKey(Date.now());
 $('tNew').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('tAdd').click(); });
 
-async function photo(P) {
-  if (!GP) return; const n = await newestPhoto(GP); if (!n) return;
-  // the climate and weight AT THE TIME OF THE PHOTO (±20 min) – nothing older; when there is none, say so
-  const tp = Date.parse(n.at), near = (L, f) => { let b = null, bd = 20 * 60000; L.forEach((p) => { const d = Math.abs(p.t - tp); if (d <= bd && f(p)) { bd = d; b = p; } }); return b; };
-  const a = near(P.air, () => true), w = near(P.A.pts, (p) => p.w != null), ch = (k, v, c) => '<span class="chip' + (c ? ' ' + c : '') + '"><span>' + k + '</span>' + v + '</span>';
-  $('photo').innerHTML = '<img src="' + n.src + '" alt=""><div class="ov">' + ch('🕒', hm(tp) + ' · ' + ago(tp)) + (a ? ch('T', fmt(a.temp, 1) + '°') + ch('RH', fmt(a.rh) + '%') + ch('VPD', fmt(a.vpd, 2)) : ch('⚠', 'חסרים נתוני סביבה', 'miss')) + (w ? ch('⚖', fmt(w.w) + ' g') : '') + '</div>';
-  $('photo').querySelector('img').onclick = () => lightbox(n.src, dm(Date.parse(n.at)) + ' ' + hm(Date.parse(n.at)), n.id ? () => hdSrc(n.id, n.id2, n.stitch) : null);
+/* ---------- the program of the phase (from the calculator, or the batch's own) – one chip at the top ---------- */
+function progChip(v) {
+  const pid = progOf(v), pr = F && (F.programs || []).find((p) => p.id === pid || String(p.name || '').trim().toLowerCase() === String(pid).toLowerCase()), own = T && T.fert && T.fert[v.id];
+  const nm = own && /^תוכנית: (.+)/.exec(own.note || ''), name = nm ? nm[1] : pr ? pr.name + (own ? ' (מותאם)' : '') : own ? 'מותאם לאצווה' : '';
+  if (!name) return v.id === 'flush' || v.id === 'dry' ? '' : '<a class="progc" href="fert.html">💧 אין תוכנית</a>';
+  const p2 = nm ? (F && (F.programs || []).find((x) => x.name === nm[1])) : pr;
+  return '<a class="progc" href="fert.html' + (p2 ? '#' + esc(p2.id) : '') + '" title="תוכנית הדישון של השלב">💧 ' + esc(name) + '</a>';
+}
+
+/* ---------- the dates of a stage / flowering sub-phase: [start, end] (end = the next stage, or now for the last one) ---------- */
+function spanOf(p, c) {
+  const D = stageDates(c || CY()), t = (d) => d ? new Date(d + 'T00:00:00').getTime() : null;
+  if (p.from) { const f = t(D.flower); if (f == null) return null; const end = Math.min(f + Math.min(p.to, 30) * 7 * DAY, t(D.dry) || Infinity); return [f + (p.from - 1) * 7 * DAY, end]; }
+  const i = STAGE_IDS.indexOf(p.id), a = t(D[p.id]); if (a == null) return null;
+  const nx = STAGE_IDS.slice(i + 1).map((k) => t(D[k])).find((x) => x != null);
+  return [a, nx != null ? nx : Math.max(a + DAY, Date.now())];
+}
+/** the time the chart shows: the stage marked, or the range chosen */
+function win() { if (HL) return [HL.t0 - 6 * 3600000, Math.min(HL.t1, Date.now()) + 6 * 3600000 > Date.now() ? Date.now() : Math.min(HL.t1, Date.now()) + 6 * 3600000]; const t1 = Date.now(); return [t1 - getRange() * 3600000, t1]; }
+const needDays = () => Math.min(60, Math.ceil((Date.now() - win()[0]) / DAY) + 1);
+
+/* ---------- DLI: the PAR sensor of the batch's room, a value a day ---------- */
+const COL_DLI = '#f5c400', COL_PPFD = '#ffb020';
+const DLI = { dev: null, days: [], ppfd: [], today: null, at: 0, n: 0 };
+async function loadDli() {
+  const n = needDays(); if (Date.now() - DLI.at < 10 * 60000 && DLI.n >= n) return; DLI.at = Date.now(); DLI.n = n;
+  try {
+    const st = await mxGet('stations', () => api('action=stations')), L = (st.stations || []).filter((x) => !x.hidden && x.sensors && x.sensors[1]);
+    const s = L.find((x) => T && T.room && String(x.room || '') === T.room) || L[0]; if (!s) return;
+    DLI.dev = s.id;
+    const pts = (await stSensor(s.id, 1, 0, n + 1)).filter((p) => p[1] != null && isFinite(p[1]));
+    DLI.ppfd = pts; DLI.today = pts.length ? dliSum(pts, Date.now() - DAY, Date.now()) : null;
+    DLI.days = []; if (pts.length) { const d0 = new Date(pts[0][0]); d0.setHours(0, 0, 0, 0); for (let t = d0.getTime(); t < Date.now(); t += DAY) { const v = dliSum(pts, t, t + DAY); if (v > 0) DLI.days.push([t, v]); } }
+    render();
+  } catch (e) { DLI.at = 0; }
+}
+
+/* ---------- the general chart: the parameters chosen, the stage marked, a tap = that moment in the photos ---------- */
+const BC = { P: null, ph: null, c: null, hover: null };
+const SER = [
+  { id: 'vpd', n: 'VPD', c: COL.vpd, u: 'kPa', d: 2, w: 2.1 }, { id: 'temp', n: 'טמפ׳', c: COL.temp, u: '°', d: 1 }, { id: 'rh', n: 'לחות', c: COL.rh, u: '%', d: 0 },
+  { id: 'w', n: 'משקל', c: COL.w, u: 'g', d: 0, w: 1.8 }, { id: 'db', n: 'ייבוש', c: '#e879f9', u: '%', d: 1 }, { id: 'dli', n: 'DLI', c: COL_DLI, u: '', d: 1, bars: true }, { id: 'ppfd', n: 'PPFD', c: COL_PPFD, u: '', d: 0 },
+];
+let SEL = (() => { const v = store.get('bSer'); return Array.isArray(v) && v.length ? v : ['vpd', 'temp', 'rh', 'w', 'dli']; })();
+function serPts(id) {
+  const P = BC.P; if (!P) return [];
+  if (id === 'vpd' || id === 'temp' || id === 'rh') return P.air.map((p) => [p.t, p[id]]);
+  if (id === 'w') return P.A.pts.map((p) => [p.t, p.w]);
+  if (id === 'db') return P.A.pts.map((p) => [p.t, p.db]);
+  if (id === 'dli') return DLI.days.map((x) => [x[0] + DAY / 2, x[1]]);
+  if (id === 'ppfd') return DLI.ppfd;
+  return [];
+}
+function valAt(id, t) {
+  const a = serPts(id); if (!a.length) return null;
+  if (id === 'dli') { const d = new Date(t); d.setHours(12, 0, 0, 0); const x = a.find((p) => Math.abs(p[0] - d.getTime()) < 3600000); return x ? x[1] : null; }
+  let b = null, bd = 60 * 60000; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i][0] - t); if (d < bd && a[i][1] != null) { bd = d; b = a[i]; } } return b ? b[1] : null;
+}
+function chips(t) {
+  $('pchips').innerHTML = SER.map((x) => { const v = valAt(x.id, t != null ? t : Date.now()); return '<button data-s="' + x.id + '" class="' + (SEL.includes(x.id) ? 'on' : '') + '" style="--c:' + x.c + '"><i></i>' + x.n + (v != null ? ' <b>' + fmt(v, x.d) + x.u + '</b>' : '') + '</button>'; }).join('');
+  $('pchips').querySelectorAll('button').forEach((b) => b.onclick = () => { const k = b.dataset.s; SEL = SEL.includes(k) ? SEL.filter((x) => x !== k) : SEL.concat(k); store.set('bSer', SEL); drawChart(); });
+  const tt = t != null ? t : null; $('when').textContent = tt ? dm(tt) + ' ' + hm(tt) : 'עכשיו'; $('when').className = 'bwhen' + (PICK ? ' past' : '');
+}
+function drawChart() {
+  const el = $('big'), P = BC.P; if (!P) return;
+  const [t0, t1] = win(), Wd = el.clientWidth || 360, H = window.innerWidth >= 900 ? 300 : 230, L = 34, R = 8, T = 16, B = 18;
+  const X = (t) => L + (t - t0) / (t1 - t0) * (Wd - L - R);
+  const S = SER.filter((x) => SEL.includes(x.id)).map((x) => { const pts = serPts(x.id).filter((p) => p[0] >= t0 - (x.bars ? DAY : 0) && p[0] <= t1 + (x.bars ? DAY : 0) && p[1] != null && isFinite(p[1])); const v = pts.map((p) => p[1]);
+    let mn = v.length ? arrMin(v) : 0, mx = v.length ? arrMax(v) : 1; if (x.id === 'vpd' && BC.ph) { mn = Math.min(mn, BC.ph.vpd[0]); mx = Math.max(mx, BC.ph.vpd[1]); } if (x.bars || x.id === 'ppfd') mn = 0; const pad = ((mx - mn) || 1) * (x.bars ? 0 : .12); return Object.assign({}, x, { pts, r: [mn - (x.bars || x.id === 'ppfd' ? 0 : pad), mx + pad + (x.bars ? (mx - mn || 1) * .25 : 0)] }); });
+  const Y = (v, r) => T + (1 - (v - r[0]) / ((r[1] - r[0]) || 1)) * (H - T - B);
+  let s = '<svg viewBox="0 0 ' + Wd + ' ' + H + '" height="' + H + '" style="direction:ltr;display:block;width:100%">';
+  nightBands(t0, t1).forEach((b) => { const a = Math.max(t0, b[0]), z = Math.min(t1, b[1]); if (z > a) s += '<rect x="' + X(a).toFixed(1) + '" y="' + T + '" width="' + (X(z) - X(a)).toFixed(1) + '" height="' + (H - T - B) + '" fill="var(--night)"/>'; });
+  // the stages: a line where each one starts; the stage chosen in the bar is shaded
+  const bar = [STAGES[0], STAGES[1]].concat(RECIPE, [STAGES[3]]);
+  bar.forEach((p) => { const sp = spanOf(p, BC.c); if (!sp) return; const on = HL && HL.id === p.id;
+    if (on) { const a = Math.max(t0, sp[0]), z = Math.min(t1, sp[1]); if (z > a) s += '<rect x="' + X(a).toFixed(1) + '" y="' + T + '" width="' + (X(z) - X(a)).toFixed(1) + '" height="' + (H - T - B) + '" fill="var(--accent)" opacity=".09"/>'; }
+    if (sp[0] > t0 && sp[0] < t1) { const x = X(sp[0]).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + (T - 4) + '" y2="' + (H - B) + '" stroke="var(--accent)" stroke-opacity="' + (on ? .9 : .45) + '" stroke-dasharray="' + (on ? '' : '4 3') + '"/><text x="' + (+x + 3) + '" y="' + (T - 5) + '" style="fill:var(--accent);font-weight:700">' + esc(p.name) + '</text>'; } });
+  const vs = S.find((x) => x.id === 'vpd'); if (vs && BC.ph) s += '<rect x="' + L + '" y="' + Y(BC.ph.vpd[1], vs.r).toFixed(1) + '" width="' + (Wd - L - R) + '" height="' + Math.max(0, Y(BC.ph.vpd[0], vs.r) - Y(BC.ph.vpd[1], vs.r)).toFixed(1) + '" fill="' + COL.vpd + '" opacity=".10"/>';
+  const ax = S.find((x) => !x.bars) || S[0];
+  if (ax) niceTicks(ax.r[0], ax.r[1], 4).forEach((v) => { const y = Y(v, ax.r); if (y < T || y > H - B) return; s += '<line x1="' + L + '" x2="' + (Wd - R) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--grid)"/><text x="' + (L - 4) + '" y="' + y.toFixed(1) + '" dy="3.5" text-anchor="end" style="fill:' + ax.c + '">' + fmt(v, ax.d > 1 ? 1 : 0) + '</text>'; });
+  const spanD = (t1 - t0) / DAY, stepH = spanD <= 1.2 ? 6 : spanD <= 2.5 ? 12 : 24, every = Math.max(1, Math.ceil(spanD / (Wd < 500 ? 5 : 10)));
+  const first = new Date(t0); first.setMinutes(0, 0, 0); first.setHours(Math.ceil(first.getHours() / stepH) * stepH);
+  for (let t = first.getTime(), k = 0; t <= t1; t += stepH * 3600000) { const d = new Date(t); if (stepH === 24 && (k++ % every)) continue; s += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle">' + (d.getHours() === 0 || stepH === 24 ? dm(t) : hm(t)) + '</text>'; }
+  S.filter((x) => x.bars).forEach((x) => x.pts.forEach((p) => { const a = Math.max(t0, p[0] - DAY / 2), z = Math.min(t1, p[0] + DAY / 2); if (z <= a) return; const y = Y(p[1], x.r); s += '<rect x="' + (X(a) + 1).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(1, X(z) - X(a) - 2).toFixed(1) + '" height="' + (H - B - y).toFixed(1) + '" fill="' + x.c + '" opacity=".22"/>' + (X(z) - X(a) > 28 ? '<text x="' + ((X(a) + X(z)) / 2).toFixed(1) + '" y="' + (y - 3).toFixed(1) + '" text-anchor="middle" style="fill:' + x.c + '">' + fmt(p[1], 1) + '</text>' : ''); }));
+  if (SEL.includes('w') || SEL.includes('db')) (P.A.ev || []).filter((e) => e.peakT >= t0 && e.peakT <= t1).forEach((e) => { s += '<circle cx="' + X(e.peakT).toFixed(1) + '" cy="' + (H - B - 3) + '" r="2.5" fill="' + COL.irr + '"/>'; });
+  S.filter((x) => !x.bars).forEach((x) => { let d = '', prev = null; thin(x.pts, 700).forEach((p) => { d += (!prev || p[0] - prev > 45 * 60000 ? 'M' : 'L') + X(p[0]).toFixed(1) + ',' + Y(p[1], x.r).toFixed(1); prev = p[0]; }); if (d) s += '<path d="' + d + '" fill="none" stroke="' + x.c + '" stroke-width="' + (x.w || 1.4) + '" stroke-linejoin="round"/>'; });
+  if (PICK && PICK >= t0 && PICK <= t1) s += '<line x1="' + X(PICK).toFixed(1) + '" x2="' + X(PICK).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--amber)" stroke-width="2"/>';
+  s += '<line class="cx" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--muted)" stroke-dasharray="3 3" style="display:none"/><rect x="' + L + '" y="0" width="' + (Wd - L - R) + '" height="' + H + '" fill="transparent" style="cursor:crosshair;touch-action:pan-y"/></svg>';
+  el.innerHTML = S.length ? s : '<p class="muted small" style="padding:30px 0;text-align:center">בחר לפחות פרמטר אחד</p>';
+  chips(PICK);
+  const svg = el.querySelector('svg'); if (!svg) return;
+  const hit = svg.lastChild, cx = svg.querySelector('.cx'), toT = (ev) => { const r = svg.getBoundingClientRect(); return t0 + ((ev.clientX - r.left) * Wd / r.width - L) / (Wd - L - R) * (t1 - t0); };
+  hit.addEventListener('pointermove', (ev) => { if (ev.pointerType !== 'mouse') return; const t = toT(ev), x = X(t); cx.setAttribute('x1', x); cx.setAttribute('x2', x); cx.style.display = ''; chips(t); });
+  hit.addEventListener('pointerleave', () => { cx.style.display = 'none'; chips(PICK); });
+  hit.addEventListener('click', (ev) => { const t = Math.min(Date.now(), toT(ev)); PICK = t; track('bpick', ''); drawChart(); photos(BC.P); });
+}
+
+/* ---------- the two cameras, side by side: the newest photos, or the photos of the moment tapped on the chart ---------- */
+const PF = {};
+async function frame(id, w) { const k = w + id; if (!PF[k]) { const j = await apiPost({ action: 'tlframes', w, items: [{ id }] }); const f = (j.frames || [])[0]; PF[k] = f && f.b64 ? 'data:image/jpeg;base64,' + f.b64 : null; } return PF[k]; }
+let PH_REQ = 0;
+async function photos(P) {
+  if (!GP) return; const req = ++PH_REQ, cams = (GP.cams || []).slice(0, 2);
+  const show = (i, src, at, id, cam) => { const el = $('ph' + i); if (!src) { el.innerHTML = '<div class="empty">' + (cam ? esc(cam) + ' · ' : '') + 'אין תמונה' + (PICK ? ' סמוך לזמן הזה' : '') + '</div>'; return; }
+    el.innerHTML = '<img src="' + src + '" alt=""><div class="cap"><span>📷 ' + esc(cam || '') + '</span><span class="r">' + dm(at) + ' ' + hm(at) + '</span></div>';
+    el.querySelector('img').onclick = () => lightbox(src, (cam || '') + ' · ' + dm(at) + ' ' + hm(at), id ? () => hdSrc(id) : null); };
+  $('ph1').hidden = cams.length < 2; $('phBox').querySelector('.ph2').style.gridTemplateColumns = cams.length < 2 ? '1fr' : '';
+  let tp = null;
+  if (!PICK) {
+    cams.forEach((cam, i) => { const x = (GP.latest || [])[i]; show(i, x ? 'data:image/jpeg;base64,' + x.b64 : null, x ? Date.parse(x.at) : 0, x && x.id, cam); if (x && !tp) tp = Date.parse(x.at); });
+  } else {
+    cams.forEach((cam, i) => { $('ph' + i).innerHTML = '<div class="empty">טוען…</div>'; });
+    try {
+      const g = await hpLists(PICK); if (req !== PH_REQ) return;
+      await Promise.all(cams.map(async (cam, i) => { const x = hpNear((g.lists || {})[cam], PICK, 90 * 60000); const src = x ? await frame(x.id, 800) : null; if (req !== PH_REQ) return; show(i, src, x ? x.t : 0, x && x.id, cam); if (x && !tp) tp = x.t; }));
+    } catch (e) { say(e.message, true); }
+  }
+  if (req !== PH_REQ) return;
+  // the climate and weight at that moment (±20 min)
+  const t = tp || PICK || Date.now(), near = (L, f) => { let b = null, bd = 20 * 60000; L.forEach((p) => { const d = Math.abs(p.t - t); if (d <= bd && f(p)) { bd = d; b = p; } }); return b; };
+  const a = P ? near(P.air, () => true) : null, w = P ? near(P.A.pts, (p) => p.w != null) : null, ch = (k, v) => '<span class="chip"><span>' + k + '</span>' + v + '</span>';
+  $('phc').innerHTML = (PICK ? '<span class="past">📍 ' + dm(t) + ' ' + hm(t) + '</span>' : '<span class="muted">🕒 ' + (tp ? hm(tp) + ' · ' + ago(tp) : '') + '</span>') + (a ? ch('T', fmt(a.temp, 1) + '°') + ch('RH', fmt(a.rh) + '%') + ch('VPD', fmt(a.vpd, 2)) : '') + (w ? ch('⚖', fmt(w.w) + ' g') : '') +
+    (PICK ? '<span class="fl"></span><button class="btn" id="phNow">↺ עכשיו</button>' : '');
+  const nb = $('phNow'); if (nb) nb.onclick = () => { PICK = null; drawChart(); photos(BC.P); };
 }
 
 /* ---------- moving the stages: e.g. a few more days of veg = flowering and drying start that much later ---------- */
@@ -448,7 +555,7 @@ async function loadAll() {
   const err = (e, had) => say((had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message, true);
   const keep = (j) => { G = j; render(); };
   await Promise.all([
-    (() => { const h = getRange(); return h > 168 ? api('action=grow&days=30').then(keep).catch((e) => err(e, false)) : h > 48 ? cached('grow7', 'action=grow&days=7', keep, err) : cached('grow3', 'action=grow&days=3', keep, err); })(),
+    (() => { const n = needDays(); return n > 7 ? mxGet('growN' + n, () => api('action=grow&days=' + n)).then(keep).catch((e) => err(e, false)) : n > 3 ? cached('grow7', 'action=grow&days=7', keep, err) : cached('grow3', 'action=grow&days=3', keep, err); })(),
     cached('batches', 'action=batches', (j) => {
       if (!j.list || !j.list.length) return;
       if (T) { const o = j.list.find((b) => b.id === T.id); if (o) o.tasks.forEach((t) => { const d = T.tasks.find((x) => x.id === t.id); if (d && d.dirty) Object.assign(t, { done: d.done, doneAt: d.doneAt, dirty: true }); }); }
@@ -456,7 +563,7 @@ async function loadAll() {
       LIST = j.list; T = LIST.find((b) => b.id === (T ? T.id : BID)) || LIST.find((b) => b.sensors && !b.archived) || LIST.find((b) => !b.archived) || LIST[0];
       BID = T.id; render(); cfRender(); syncTasks();
     }, () => {}),
-    cached('fertsrv', 'action=fert', (j) => { F = j; side(); }, () => {}),
+    cached('fertsrv', 'action=fert', (j) => { F = j; render(); }, () => {}),
     cached('growphotos', 'action=growphotos&days=7', (j) => { GP = j; render(); }, () => {}),
   ]);
   $('refresh').classList.remove('spin');
@@ -465,7 +572,7 @@ $('refresh').onclick = loadAll;
 loadAll();
 let rz, lastW = window.innerWidth;                 // only a change of width redraws (the keyboard opening changes the height only)
 window.addEventListener('resize', () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(rz); rz = setTimeout(render, 200); });
-liveRefresh(() => !document.hidden && !EDIT && !FEDIT && !SHIFT && document.activeElement !== $('nText'), loadAll);   // every minute, and at once when the app comes back to the screen
+liveRefresh(() => !document.hidden && !EDIT && !SHIFT && !PICK && document.activeElement !== $('nText'), loadAll);   // every minute, and at once when the app comes back to the screen
 </script>
 </body>
 </html>
