@@ -391,8 +391,11 @@ async function photos(P) {
   } else {
     cams.forEach((cam, i) => { $('ph' + i).innerHTML = '<div class="empty">טוען…</div>'; });
     try {
-      const g = await hpLists(PICK); if (req !== PH_REQ) return;
-      await Promise.all(cams.map(async (cam, i) => { const x = hpNear((g.lists || {})[cam], PICK, 90 * 60000); const src = x ? await frame(x.id, 800) : null; if (req !== PH_REQ) return; show(i, src, x ? x.t : 0, x && x.id, cam); if (x && !tp) tp = x.t; }));
+      // the photos of that day, asked per camera (this also lets the server hand out exactly these photos)
+      const d0 = dayKey(PICK - 90 * 60000), d1 = dayKey(Math.min(Date.now(), PICK + 90 * 60000));
+      const lists = await Promise.all(cams.map((cam) => mxGet('pl' + cam + d0 + d1, () => api('action=photolist&device=' + encodeURIComponent(cam) + '&from=' + d0 + '&to=' + d1)).then((j) => (j.photos || []).map((x) => ({ id: x.id, t: Date.parse(x.at) }))).catch(() => [])));
+      if (req !== PH_REQ) return;
+      await Promise.all(cams.map(async (cam, i) => { const x = hpNear(lists[i], PICK, 90 * 60000); const src = x ? await frame(x.id, 800) : null; if (req !== PH_REQ) return; show(i, src, x ? x.t : 0, x && x.id, cam); if (x && !tp) tp = x.t; }));
     } catch (e) { say(e.message, true); }
   }
   if (req !== PH_REQ) return;
