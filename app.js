@@ -480,7 +480,7 @@ function multiChart(el, o) {
     if (!a && !w) return; const x = X((a || w).t);
     cx.setAttribute('x1', x); cx.setAttribute('x2', x); cx.style.display = '';
     if (o.lg) o.lg.innerHTML = legend(a, w ? w.w : null, dm((a || w).t) + ' ' + hm((a || w).t));
-    if (o.photos !== false) hoverPhoto(el, (a || w).t, x > W / 2 ? 'l' : 'r');
+    if (o.photos === true) hoverPhoto(el, (a || w).t, x > W / 2 ? 'l' : 'r');
   };
   const out = () => { cx.style.display = 'none'; hidePhoto(el); if (o.lg && o.lgHtml != null) o.lg.innerHTML = o.lgHtml; };
   // pointer events = mouse, finger and pen alike; a finger may still scroll the page up/down (touch-action: pan-y)
@@ -590,7 +590,7 @@ function openMetric(key, ph, meta) {
     chart($('mxC'), { t0, t1, height: Math.min(360, Math.max(220, window.innerHeight * 0.4)), tip: false, yl: { min: lo, max: hi, fmt: (x) => fmt(x, M.d) }, bands: b ? [[b[0], b[1], 'color-mix(in srgb, var(--green) 14%, transparent)']] : [],
       series: [{ pts: P2, color: M.color, gap: M.dots ? 4 * DAY : 40 * 60000, width: 2 }],
       markers: M.dots ? P2.map((p) => ({ t: p[0], color: M.color })) : undefined,
-      onHover: (t) => { let best = null, bd = Infinity; P2.forEach((p) => { const d = Math.abs(p[0] - t); if (d < bd) { bd = d; best = p; } }); if (!best) return null; $('mxV').innerHTML = '<b>' + fmt(best[1], M.d) + '</b> ' + esc(M.unit) + ' <span class="muted small">' + dm(best[0]) + ' ' + hm(best[0]) + '</span>'; return { t: best[0], v: best[1] }; }, photos: true });
+      onHover: (t) => { let best = null, bd = Infinity; P2.forEach((p) => { const d = Math.abs(p[0] - t); if (d < bd) { bd = d; best = p; } }); if (!best) return null; $('mxV').innerHTML = '<b>' + fmt(best[1], M.d) + '</b> ' + esc(M.unit) + ' <span class="muted small">' + dm(best[0]) + ' ' + hm(best[0]) + '</span>'; return { t: best[0], v: best[1] }; } });
     const inB = b ? v.filter((x) => x >= b[0] && x <= b[1]).length / v.length * 100 : null;
     $('mxS').innerHTML = [['מינימום', fmt(mn, M.d)], ['ממוצע', fmt(avg, M.d)], ['מקסימום', fmt(mx, M.d)]].concat(inB != null ? [['בטווח היעד', fmt(inB) + '%']] : []).concat([['מדידות', v.length]]).map((x) => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('');
   };
@@ -645,7 +645,7 @@ function openMulti(items, ph) {
     });
     cards(inR.map((P) => P[P.length - 1]), null);
     if (!series.length) { $('muC').innerHTML = '<div class="msg">אין נתונים בטווח הזה</div>'; return; }
-    chart($('muC'), { t0, t1, height: Math.min(380, Math.max(230, window.innerHeight * 0.42)), tip: false, yl: { min: 0, max: 1, fmt: () => '' }, series, photos: true,
+    chart($('muC'), { t0, t1, height: Math.min(380, Math.max(230, window.innerHeight * 0.42)), tip: false, yl: { min: 0, max: 1, fmt: () => '' }, series,
       onHover: (t) => { const vals = inR.map((P, i) => near(P, t, L[i].M.dots ? 2 * DAY : 45 * 60000)); cards(vals, t); return { t, v: 0.5 }; } });
   };
   const load = async () => {
