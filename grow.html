@@ -32,6 +32,7 @@
   <div class="grid" data-lay="grow">
   <section class="grid two" data-sec="top">
     <div>
+      <div class="seg" id="camSw" hidden style="margin-bottom:8px"></div>
       <div class="photo" id="photo"><div class="empty">טוען תמונה…</div></div>
       <div class="strip" id="strip"></div>
       <a class="btn" href="photos.html" style="margin-top:8px">🎬 תמונה לפי שעה · טיימלאפס</a>
@@ -326,9 +327,14 @@ function days() {
 /* ---------- photos ---------- */
 async function renderPhotos(gp) {
   G.photos = gp;
-  const lists = gp.lists || {}, a = (gp.cams || [])[0], b = gp.stitch ? gp.cams[1] : null, L = (dev) => (lists[dev] || []).map((p) => ({ id: p.id, at: p.at, t: Date.parse(p.at) }));
+  const cams = gp.cams || [], many = !gp.stitch && cams.length > 1;
+  // two cameras that are not joined: buttons to switch between them (the choice is remembered on this phone)
+  let ci = many ? Math.max(0, cams.indexOf(store.get('growCam'))) : 0;
+  $('camSw').hidden = !many;
+  if (many) { $('camSw').innerHTML = cams.map((c, i) => '<button data-ci="' + i + '" class="' + (i === ci ? 'on' : '') + '">📷 ' + esc(c) + '</button>').join(''); $('camSw').querySelectorAll('button').forEach((x) => x.onclick = () => { store.set('growCam', cams[+x.dataset.ci]); renderPhotos(gp); }); }
+  const lists = gp.lists || {}, a = cams[ci], b = gp.stitch ? cams[1] : null, L = (dev) => (lists[dev] || []).map((p) => ({ id: p.id, at: p.at, t: Date.parse(p.at) }));
   G.pairs = b ? pairUp(L(a), L(b)) : L(a);
-  const n = await newestPhoto(gp);
+  const n = await newestPhoto(many ? { latest: [(gp.latest || [])[ci]], stitch: null } : gp);
   if (n) setPhoto(n.src, n.at, n); else $('photo').innerHTML = '<div class="empty">אין עדיין תמונות</div>';
   // one photo a day, nearest to 12:00
   const best = {}; G.pairs.forEach((p) => { const k = dayKey(p.t), h = new Date(p.t).getHours() + new Date(p.t).getMinutes() / 60, dd = Math.abs(h - 12); if (!best[k] || dd < best[k].d) best[k] = { p, d: dd }; });
