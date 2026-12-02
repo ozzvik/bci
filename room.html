@@ -44,6 +44,7 @@
 </header>
 <main class="wrap">
   <div id="stChips" style="margin:2px 0 8px"></div>
+  <div id="irrAl"></div>
   <div id="sugg"></div>
   <section class="card" id="camCard" hidden>
     <h2>מצלמות</h2>
@@ -82,7 +83,7 @@ const SENSOR = {
   12: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
   14: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
 };
-const GROUPS = ['אוויר', 'צמח ומשקל', 'מצע ונקז', 'קרינה', 'דישון', 'אחר'];
+const GROUPS = ['אוויר', 'צמח ומשקל', 'השקיה', 'מצע ונקז', 'קרינה', 'דישון', 'תקינות', 'אחר'];
 
 /** the stations of this room, and whether it is the room with the batch (its scale is the batch's scale) */
 const myStations = () => ((R.st && R.st.stations) || []).filter((s) => !s.hidden && String(s.room || '') === ROOM);
@@ -148,6 +149,14 @@ function rubrics() {
     ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי'));
     sy('ec_fill', 'דישון', 'EC מילוי', 'mS/cm', 2, 'אלדר · אחרי ערבוב');
     sy('ph_fill', 'דישון', 'pH מילוי', '', 2, 'אלדר · אחרי ערבוב');
+    // irrigation: how much of what Eldar gave stayed in the pot on the scale
+    const I = R.irr, done = I ? I.rows.filter((x) => x.ret != null) : [], last = done[done.length - 1], d0 = new Date().setHours(0, 0, 0, 0), today = I ? I.rows.filter((x) => x.t >= d0) : [];
+    add('השקיה', 'irr_ret', 'נשאר במצע', last ? fmt(last.ret) : I ? '—' : '…', '%', last ? 'השקיה ' + hm(last.t) + ' · ' + fmt(Math.max(0, last.gain)) + ' מתוך ' + fmt(last.exp) + ' מ״ל' : 'השקיה אחרונה', last && last.ret < IRR_LOW ? 'bad' : '');
+    add('השקיה', 'irr_drain', 'נקז משוער', last ? fmt(Math.max(0, 100 - last.ret)) : I ? '—' : '…', '%', 'מה שלא נשאר במצע · ' + (last ? hm(last.t) : ''), '');
+    add('השקיה', 'irr_day', 'השקיות היום', I ? String(today.length) : '…', '', I ? fmt(today.reduce((a, x) => a + x.exp, 0) / 1000, 2) + ' ל׳ לעציץ · אלדר' : '', '');
+    // electrical noise of the scale: the jitter between readings that follow each other (g) and the broken readings (spikes)
+    const np = ((R.grow && R.grow.points) || []).filter((p) => p.device === (c.scale || 'M5-grow') && p.j != null), nl = np[np.length - 1];
+    if (nl) add('תקינות', 'noise', 'רעש חשמלי', fmt(+nl.j, 1), 'g', 'משקל · ' + (+nl.sp ? +nl.sp + ' קפיצות ב-5 דק׳' : 'בלי קפיצות') + ' · ' + hm(Date.parse(nl.at)), +nl.j > 10 || +nl.sp > 3 ? 'bad' : +nl.j > 6 || +nl.sp > 0 ? 'warn' : '');
   }
   return out;
 }
@@ -249,6 +258,59 @@ async function feedSuggest() {
     $('sgNo').onclick = () => { store.set('suggNo', (store.get('suggNo') || []).concat(key).slice(-30)); $('sugg').innerHTML = ''; track('feedswitch', 'no'); };
   } catch (e) { /* next refresh */ }
 }
+/* ---------- irrigation check: every irrigation of the room in Eldar (programs 15-17) against the scale.
+   Expected per pot = the line's water ÷ the pots on the line (1 g = 1 ml). Stayed = the highest weight in the 25 min after the irrigation
+   (until the next one) minus the lowest in the 20 min before it. What did not stay is (about) the drain – the drain starts a little later,
+   so the weight still shows most of what came in when the substrate is dry, and little when it is already wet. ---------- */
+const IRR_LOW = 10;                                     // % – below it the water (almost) did not reach the pot on the scale
+let IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, store.get('irrcfg') || {});
+function irrCalc(events, points, dev) {
+  const P = (points || []).filter((p) => p.device === dev && p.w != null && isFinite(+p.w)).map((p) => ({ t: Date.parse(p.at), w: +p.w })).sort((a, b) => a.t - b.t);
+  const E = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => ({ t: Date.parse(e.at), prog: +e.prog, water: +e.water })).sort((a, b) => a.t - b.t);
+  return E.map((e, i) => {
+    const prev = i ? E[i - 1].t : -Infinity, next = i < E.length - 1 ? E[i + 1].t : Infinity, exp = e.water * 1e6 / (IRR.pots || 1);          // water is in m³ → ml per pot
+    const b = P.filter((p) => p.t >= Math.max(prev + 5 * 60000, e.t - 20 * 60000) && p.t <= e.t + 2 * 60000), a = P.filter((p) => p.t >= e.t - 5 * 60000 && p.t <= Math.min(e.t + 25 * 60000, next + 2 * 60000));
+    const pend = next === Infinity && Date.now() - e.t < 25 * 60000;
+    if (pend || !b.length || !a.length) return Object.assign(e, { exp, gain: null, ret: null, pend });
+    const gain = Math.max(...a.map((p) => p.w)) - Math.min(...b.map((p) => p.w));
+    return Object.assign(e, { exp, gain, ret: Math.max(0, gain / exp * 100) });
+  });
+}
+async function irrData(days) {
+  const [e, p] = await Promise.all([mxGet('eldar' + days, () => api('action=eldar&days=' + days)), mxGet('pw' + days, () => api('action=plantweight&days=' + days))]);
+  if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
+  return irrCalc(e.events, p.points, ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow');
+}
+METRICS.irr_ret = { name: 'נשאר במצע אחרי השקיה (משקל ÷ אלדר)', unit: '%', color: COL.w, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null).map((x) => [x.t, x.ret]) };
+METRICS.irr_drain = { name: 'נקז משוער (100% פחות מה שנשאר)', unit: '%', color: COL.rh, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null).map((x) => [x.t, Math.max(0, 100 - x.ret)]) };
+METRICS.irr_day = { name: 'מים לעציץ ביום (אלדר)', unit: 'ל׳', color: COL.rh, d: 2, dots: true, load: async (d) => { const D = {}; (await irrData(d)).forEach((x) => { const k = new Date(x.t).setHours(12, 0, 0, 0); D[k] = (D[k] || 0) + x.exp / 1000; }); return Object.keys(D).map(Number).sort().map((k) => [k, D[k]]); } };
+METRICS.noise = { name: 'רעש חשמלי במשקל (קפיצה בין קריאות)', unit: 'g', color: '#94a3b8', d: 1, load: (d) => plantW(((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', d, 'j') };
+let IRR_AT = 0;
+async function loadIrr() {
+  if (!isGrowRoom() || Date.now() - IRR_AT < 4 * 60000) return; IRR_AT = Date.now();
+  try {
+    const rows = await irrData(1); R.irr = { rows };
+    const done = rows.filter((x) => x.ret != null), l2 = done.slice(-2);
+    $('irrAl').innerHTML = l2.length === 2 && l2.every((x) => x.ret < IRR_LOW) && Date.now() - l2[1].t < 6 * 3600000
+      ? '<div class="card" style="border-inline-start:4px solid var(--red,#e0202a)"><b>💦 2 ההשקיות האחרונות כמעט לא הגיעו לעציץ שעל המשקל</b><div class="small" style="margin-top:6px">' + l2.map((x) => hm(x.t) + ': עלה ' + fmt(Math.max(0, x.gain)) + ' גרם מתוך ' + fmt(x.exp) + ' מ״ל').join(' · ') + '<br>אלדר השקה – לבדוק את הדוקרנים והטפטפות של העציץ שעל המשקל.</div></div>' : '';
+  } catch (e) { IRR_AT = 0; }
+  if (!SEL.on) render();
+}
+async function irrTable() {
+  const box = $('irrList');
+  try {
+    const rows = (await irrData(3)).slice().reverse();
+    const cfg = isManager() ? '<div class="tlf" style="margin-bottom:8px"><label>עציצים בקו<input id="irrPots" type="number" min="1" style="width:80px" value="' + IRR.pots + '"></label><label>תוכניות השקיה<input id="irrProgs" style="width:90px" value="' + IRR.progs.join(',') + '"></label><button class="btn" id="irrSave">שמור</button><span class="muted small" id="irrMsg"></span></div>' : '';
+    box.className = ''; box.innerHTML = cfg + '<p class="muted small" style="margin:0 2px 8px">צפוי = מים בקו ÷ ' + IRR.pots + ' עציצים. נשאר = כמה עלה המשקל. הנקז מתחיל קצת אחרי ההשקיה, לכן במצע רטוב נשאר פחות.</p>' + (rows.length ? '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>ליטר בקו</th><th>צפוי לעציץ</th><th>עלה במשקל</th><th>נשאר</th><th>נקז משוער</th></tr></thead><tbody>' +
+      rows.map((x) => '<tr><td>' + (x.ret != null && x.ret < IRR_LOW ? '🔴' : '') + dm(x.t) + ' ' + hm(x.t) + '</td><td class="num">' + x.prog + '</td><td class="num">' + fmt(x.water * 1000) + '</td><td class="num">' + fmt(x.exp) + ' מ״ל</td><td class="num">' + (x.gain != null ? fmt(Math.max(0, x.gain)) + ' g' : x.pend ? 'ממתין…' : '—') + '</td><td class="num">' + (x.ret != null ? fmt(x.ret) + '%' : '—') + '</td><td class="num">' + (x.ret != null ? fmt(Math.max(0, 100 - x.ret)) + '%' : '—') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">אין השקיות מאלדר ב-3 הימים האחרונים</p>');
+    if (cfg) $('irrSave').onclick = async () => {
+      const pots = Math.round(+$('irrPots').value), progs = $('irrProgs').value.split(/[^\d]+/).map(Number).filter((x) => x > 0);
+      if (!(pots > 0) || !progs.length) return $('irrMsg').textContent = 'בדוק את המספרים';
+      $('irrMsg').textContent = 'שומר…';
+      try { await apiPost({ action: 'irrcfg', pots, progs }); IRR = { pots, progs }; store.set('irrcfg', IRR); delete MXC.eldar1; delete MXC.eldar3; IRR_AT = 0; loadIrr(); irrTable(); } catch (e) { $('irrMsg').textContent = 'לא נשמר – ' + e.message; }
+    };
+  } catch (e) { box.textContent = e.message; }
+}
 /* ---------- DLI of every PPFD sensor of the room: the last 24 hours ---------- */
 let DLI_AT = 0;
 async function loadDli() {
@@ -309,8 +371,9 @@ $('tGo').onclick = () => {
 /* ---------- details under the rubrics: every tank fill, and the days ---------- */
 function more() {
   if (!isGrowRoom() || !R.grow) { $('more').innerHTML = ''; return; }
-  if (!$('more').innerHTML) $('more').innerHTML = '<details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
+  if (!$('more').innerHTML) $('more').innerHTML = '<details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details><details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
     '<details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
+  $('dIrr').ontoggle = () => { if ($('dIrr').open) irrTable(); };
   $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
   $('dDays').ontoggle = () => { if ($('dDays').open) cached('grow7', 'action=grow&days=7', (j) => days(j), () => {}); };
 }
@@ -344,7 +407,7 @@ async function loadAll() {
   ]);
   loadDli();
   if (isGrowRoom()) {
-    cams(); more(); loadVals();
+    cams(); more(); loadVals(); loadIrr();
     const sc = store.get('stitchAt');                       // the cameras' alignment changes rarely – asked once a day (that answer carries photos, it is slow)
     if (sc && Date.now() - sc.t < DAY) { R.gp = { stitch: sc.stitch }; camLoad(); }
     else api('action=growphotos&days=1').then((j) => { R.gp = { stitch: j.stitch || null }; store.set('stitchAt', { t: Date.now(), stitch: j.stitch || null }); camLoad(); }).catch(() => camLoad());
@@ -365,7 +428,7 @@ $('renOk').onclick = async () => {
     location.replace('room.html?r=' + encodeURIComponent(nn));
   } catch (e) { $('msg').className = 'msg err'; $('msg').textContent = 'לא נשמר – ' + e.message; $('renOk').disabled = false; }
 };
-$('refresh').onclick = () => { VALS_AT = 0; loadAll(); };
+$('refresh').onclick = () => { VALS_AT = 0; IRR_AT = 0; loadAll(); };
 loadAll();
 liveRefresh(() => !document.hidden && !SEL.on, loadAll);
 </script>
