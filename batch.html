@@ -435,10 +435,10 @@ async function liveTick() {
     cams.forEach((cam, i) => { const x = (j.cams || {})[cam] || {}, el = $('ph' + i);
       if (x.b64 && x.at && x.at > LIVE.start - 30000) { got++; if (x.at !== LIVE.at[cam]) { LIVE.at[cam] = x.at; const src = 'data:image/jpeg;base64,' + x.b64; el.innerHTML = '<img src="' + src + '" alt=""><div class="cap"><span>🔴 ' + esc(cam) + '</span><span class="r">' + new Date(x.at).toLocaleTimeString('en-GB') + '</span></div>'; el.querySelector('img').onclick = () => lightbox(src, cam + ' · לייב'); } }
       else if (!LIVE.at[cam]) el.innerHTML = '<div class="empty">🔴 ' + esc(cam) + ' · מחכה למצלמה…</div>'; });
-    $('phc').innerHTML = '<span class="past">🔴 לייב</span><span class="muted small">' + (got ? 'תמונה חדשה כל כמה שניות · לא נשמר · נעצר לבד אחרי 5 דקות' : 'מפעיל את המצלמות – עד 20 שניות' + (Date.now() - LIVE.start > 45000 ? ' · עדיין אין תמונה: אולי המצלמות עוד בלי הקוד החדש' : '')) + '</span><span class="fl"></span>' + liveBtns();
+    $('phc').innerHTML = '<span class="past">🔴 לייב</span><span class="muted small">' + (got ? 'תמונה חדשה כל 2–4 שניות · לא נשמר · וידאו רציף: 📶 ב-WiFi של החווה' : 'מפעיל את המצלמות – עד 20 שניות' + (Date.now() - LIVE.start > 45000 ? ' · עדיין אין תמונה: אולי המצלמות עוד בלי הקוד החדש' : '')) + '</span><span class="fl"></span>' + liveBtns();
     liveWire();
   } catch (e) { say(e.message, true); }
-  LIVE.tm = setTimeout(liveTick, 2500);
+  LIVE.tm = setTimeout(liveTick, 1200);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && LIVE.on) liveStop(); });
 
