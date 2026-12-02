@@ -33,6 +33,13 @@
   .ftab th, .ftab td { padding: 6px 7px; border-bottom: 1px solid var(--line); text-align: center; }
   .ftab th:first-child, .ftab td:first-child { text-align: start; }
   .ftab th { color: var(--muted); font-weight: 600; }
+  /* every category has its colour: the title, a stripe on each rubric and a light tint */
+  .gw .grp { color: var(--gc); } .gw .grp::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--gc); }
+  .gw .grp::after { background: color-mix(in srgb, var(--gc) 45%, var(--line)); }
+  .gw .tile { border-inline-start: 4px solid var(--gc); background: color-mix(in srgb, var(--gc) 7%, var(--card)); }
+  .arr { display: grid; gap: 6px; } .arr .ar { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); }
+  .arr .ar.g { border-inline-start: 5px solid var(--gc); font-weight: 700; margin-top: 8px; } .arr .ar.t { margin-inline-start: 18px; font-size: 13px; }
+  .arr .ar.off { opacity: .45; } .arr .ar span { flex: 1; } .arr .ar button { background: none; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); min-width: 32px; height: 30px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -61,7 +68,9 @@
     </div>
   </section>
 
-  <div class="muted small" style="margin:12px 4px 0">לחיצה על רובריקה = הגרף שלה · לחיצה ארוכה = בחירת כמה רובריקות לגרף משותף</div>
+  <div class="muted small" style="margin:12px 4px 0;display:flex;gap:8px;align-items:center"><span style="flex:1">לחיצה על רובריקה = הגרף שלה · לחיצה ארוכה = בחירת כמה רובריקות לגרף משותף</span><button class="btn" id="arrBtn" style="padding:5px 10px">🧩 סידור</button></div>
+  <section class="card" id="arrCard" hidden><h2>🧩 הסידור שלי</h2><p class="muted small">▲▼ להזיז · 👁 להציג או להסתיר. הסידור שלך בלבד – כל משתמש מסדר לעצמו, והוא נשמר גם בטלפון אחר שתיכנס ממנו.</p><div class="arr" id="arrList"></div>
+    <div class="links" style="margin-top:10px"><button class="btn primary" id="arrOk">✓ סיום</button><button class="btn" id="arrReset">↺ סדר רגיל</button><span class="muted small" id="arrMsg"></span></div></section>
   <div id="rub"><div class="msg">טוען…</div></div>
 
   <div id="more"></div>
@@ -84,6 +93,15 @@ const SENSOR = {
   14: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
 };
 const GROUPS = ['אוויר', 'צמח ומשקל', 'השקיה', 'מצע ונקז', 'קרינה', 'דישון', 'תקינות', 'אחר'];
+const GCOL = { 'אוויר': '#3b8cff', 'צמח ומשקל': '#3ddc97', 'השקיה': '#22c3e6', 'מצע ונקז': '#c08457', 'קרינה': '#f5b942', 'דישון': '#9d8cff', 'תקינות': '#94a3b8', 'אחר': '#7f93b5' };
+/* the rubrics' order of this user: {g: [group…], hide: {group|key: true}, t: {group: [key…]}} – on the server per user, a copy on the phone */
+const UID = (typeof USER !== 'undefined' && USER && USER.id) || 'me';
+let UIP = store.get('uip.' + UID) || {};
+api('action=uiprefs&user=' + encodeURIComponent(UID)).then((j) => { if (j && j.prefs && JSON.stringify(j.prefs) !== JSON.stringify(UIP)) { UIP = j.prefs; store.set('uip.' + UID, UIP); if (!SEL.on) render(); } }).catch(() => {});
+let UIP_T = null;
+function uipSave() { store.set('uip.' + UID, UIP); clearTimeout(UIP_T); UIP_T = setTimeout(() => apiPost({ action: 'uiprefs', user: UID, prefs: UIP }).then(() => { $('arrMsg').textContent = '✓ נשמר'; }).catch((e) => { $('arrMsg').textContent = 'נשמר רק בטלפון – ' + e.message; }), 600); }
+const byOrder = (list, order) => { const o = order || []; return list.slice().sort((a, b) => { const i = o.indexOf(a), j = o.indexOf(b); return (i < 0 ? 999 + list.indexOf(a) : i) - (j < 0 ? 999 + list.indexOf(b) : j); }); };
+function orderedGroups(L) { return byOrder(GROUPS, UIP.g).map((g) => ({ g, items: byOrder(L.filter((x) => x.g === g).map((x) => x.key), (UIP.t || {})[g]).map((k) => L.find((x) => x.key === k)) })).filter((G) => G.items.length); }
 
 /** the stations of this room, and whether it is the room with the batch (its scale is the batch's scale) */
 const myStations = () => ((R.st && R.st.stations) || []).filter((s) => !s.hidden && String(s.room || '') === ROOM);
@@ -166,10 +184,26 @@ function render() {
   $('sub').innerHTML = [isGrowRoom() && c.name ? '<a href="batch.html">🌿 ' + esc(c.name) + '</a>' : '', po ? esc(phaseLabel(po)) : '', po ? formulaOf(po) : '', on < myStations().length ? '⚠ ' + (myStations().length - on) + ' תחנות לא מדווחות' : ''].filter(Boolean).join(' · ');
   stationChips($('stChips'), myStations(), (R.st && R.st.stations) || [], (j) => { R.st = j; render(); });
   if (!L.length) { $('rub').innerHTML = '<p class="muted" style="margin:14px 4px">אין עדיין תחנות בחדר הזה. משייכים תחנה לחדר בהגדרות ← נתונים ← תחנות וחדרים.</p>'; return; }
-  const picked = new Set(SEL.keys);
-  $('rub').innerHTML = GROUPS.filter((g) => L.some((x) => x.g === g)).map((g) => '<div class="grp">' + g + '</div><div class="tiles">' +
-    L.filter((x) => x.g === g).map((x) => tile(x.label, x.value, x.unit, x.sub, x.cls)
-      .replace('<div class="tile', '<div data-chart="' + esc(x.key) + '"' + (x.meta ? ' data-chart-n="' + esc(x.meta.n) + '" data-chart-u="' + esc(x.meta.u) + '" data-chart-d="' + x.meta.d + '"' : '') + ' class="tile' + (picked.has(x.key) ? ' picked' : ''))).join('') + '</div>').join('');
+  const picked = new Set(SEL.keys), H = UIP.hide || {};
+  window.RUB_LAST = L; if (!$('arrCard').hidden) arrRender();
+  $('rub').innerHTML = orderedGroups(L).filter((G) => !H[G.g]).map(({ g, items }) => '<div class="gw" style="--gc:' + (GCOL[g] || '#7f93b5') + '"><div class="grp">' + g + '</div><div class="tiles">' +
+    items.filter((x) => !H[g + '|' + x.key]).map((x) => tile(x.label, x.value, x.unit, x.sub, x.cls)
+      .replace('<div class="tile', '<div data-chart="' + esc(x.key) + '"' + (x.meta ? ' data-chart-n="' + esc(x.meta.n) + '" data-chart-u="' + esc(x.meta.u) + '" data-chart-d="' + x.meta.d + '"' : '') + ' class="tile' + (picked.has(x.key) ? ' picked' : ''))).join('') + '</div></div>').join('');
+}
+/* ---------- arranging the rubrics (each user for himself) ---------- */
+function arrRender() {
+  const L = window.RUB_LAST || [], H = UIP.hide || {}, G = orderedGroups(L);
+  const nm = (x) => x.label + (x.sub && /·|^[^\d]/.test(x.sub) ? ' <small class="muted">' + esc(String(x.sub).split(' · ')[0]) + '</small>' : '');
+  $('arrList').innerHTML = G.map(({ g, items }, gi) => '<div class="ar g' + (H[g] ? ' off' : '') + '" style="--gc:' + GCOL[g] + '"><span>' + g + '</span><button data-gm="' + gi + '|-1">▲</button><button data-gm="' + gi + '|1">▼</button><button data-h="' + esc(g) + '">' + (H[g] ? '🚫' : '👁') + '</button></div>' +
+    (H[g] ? '' : items.map((x, i) => '<div class="ar t' + (H[g + '|' + x.key] ? ' off' : '') + '"><span>' + nm(x) + '</span><button data-tm="' + esc(g) + '|' + i + '|-1">▲</button><button data-tm="' + esc(g) + '|' + i + '|1">▼</button><button data-h="' + esc(g + '|' + x.key) + '">' + (H[g + '|' + x.key] ? '🚫' : '👁') + '</button></div>').join(''))).join('');
+  $('arrList').querySelectorAll('[data-gm]').forEach((b) => b.onclick = () => { const [gi, d] = b.dataset.gm.split('|').map(Number), ord = G.map((x) => x.g).concat(GROUPS.filter((g) => !G.some((x) => x.g === g))), j = gi + d; if (j < 0 || j >= G.length) return; [ord[gi], ord[j]] = [ord[j], ord[gi]]; UIP.g = ord; uipSave(); render(); arrRender(); });
+  $('arrList').querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { const [g, si, sd] = b.dataset.tm.split('|'), i = +si, j = i + +sd, ks = G.find((x) => x.g === g).items.map((x) => x.key); if (j < 0 || j >= ks.length) return; [ks[i], ks[j]] = [ks[j], ks[i]]; UIP.t = Object.assign({}, UIP.t, { [g]: ks }); uipSave(); render(); arrRender(); });
+  $('arrList').querySelectorAll('[data-h]').forEach((b) => b.onclick = () => { const k = b.dataset.h; UIP.hide = Object.assign({}, UIP.hide); if (UIP.hide[k]) delete UIP.hide[k]; else UIP.hide[k] = true; uipSave(); render(); arrRender(); });
+}
+$('arrBtn').onclick = () => { $('arrCard').hidden = !$('arrCard').hidden; if (!$('arrCard').hidden) { arrRender(); $('arrCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+$('arrOk').onclick = () => { $('arrCard').hidden = true; };
+$('arrReset').onclick = () => { UIP = {}; uipSave(); render(); arrRender(); };
+function _noop() {
 }
 
 /* ---------- long press = choose several rubrics, then one chart for all of them ---------- */
