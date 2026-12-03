@@ -47,9 +47,12 @@ function analyseWeight(points, cycle) {
   let pts = all.filter((p) => p.w >= lo0 && p.w <= hi0);
   pts = pts.filter((p, i) => { if (!i || i === pts.length - 1) return true; const a = p.w - pts[i - 1].w, b = p.w - pts[i + 1].w, lim = Math.max(30, p.w * 0.015); return !(a * b > 0 && Math.abs(a) > lim && Math.abs(b) > lim && Math.abs(pts[i + 1].w - pts[i - 1].w) < lim && pts[i + 1].t - pts[i - 1].t < 20 * 60000); });
   const ev = [];
+  // the hour after the lights go on or off: the temperature jumps and the load cell moves with it – a rise then is not an irrigation
+  const Lc = Object.assign({ on: '06:00', off: '18:00' }, (store.get('irrcfg') || {}).lights || {}), mm = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s)); return m ? +m[1] * 60 + +m[2] : null; };
+  const sw2 = [mm(Lc.on), mm(Lc.off)].filter((v) => v != null), lightJump = (t) => { const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(); return sw2.some((x) => { const dm2 = (m - x + 1440) % 1440; return dm2 < 60 || dm2 > 1430; }); };
   for (let i = 1; i < pts.length; i++) {
     let lo = pts[i - 1]; for (let k = i - 1; k >= 0 && pts[i].t - pts[k].t <= 30 * 60000; k--) if (pts[k].w < lo.w) lo = pts[k];
-    if (pts[i].w - lo.w > Math.max(40, lo.w * 0.01)) {
+    if (pts[i].w - lo.w > Math.max(40, lo.w * 0.01) && !(lightJump(lo.t) && lightJump(pts[i].t))) {
       const last = ev[ev.length - 1];
       if (last && pts[i].t - last.peakT < 45 * 60000) { if (pts[i].w > last.peak) { last.peak = pts[i].w; last.peakT = pts[i].t; } }
       else ev.push({ t: lo.t, before: lo.w, peak: pts[i].w, peakT: pts[i].t });
