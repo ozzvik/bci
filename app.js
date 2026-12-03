@@ -230,13 +230,18 @@ function tile(label, value, unit, sub, cls, extra) {
 }
 /* Full photo over the page. hi (optional) = async () => a sharper version (2048 px); it replaces the small one when it arrives.
    Tap the photo = zoom in there (drag / scroll to move), tap again = back; tap outside or ✕ = close. */
+/** closes a window with its animation (slides down and fades), then takes it away */
+function mxClose(ov) { if (!ov || ov.classList.contains('out')) return; ov.classList.add('out'); document.body.style.overflow = ''; setTimeout(() => ov.remove(), 200); }
+// the cards that fold (details.dt): closing them folds with an animation too
+document.addEventListener('click', (e) => { const sm = e.target.closest('details.dt > summary'); if (!sm) return; const d = sm.parentElement; if (!d.open || d.classList.contains('closing')) return;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; e.preventDefault(); d.classList.add('closing'); setTimeout(() => { d.open = false; d.classList.remove('closing'); }, 160); });
 function lightbox(src, cap, hi) {
   let lb = $('lb');
   if (!lb) {
     lb = document.createElement('div'); lb.id = 'lb'; lb.className = 'lightbox';
     lb.innerHTML = '<img alt=""><button class="x" aria-label="סגור">✕</button><div class="hd"></div><div class="cap"></div>';
     document.body.appendChild(lb);
-    lb.addEventListener('click', (e) => { const im = lb.querySelector('img'); if (e.target === im) return lbZoom(e, lb, im); lb.classList.remove('on', 'zoom'); im.style.width = ''; });
+    lb.addEventListener('click', (e) => { const im = lb.querySelector('img'); if (e.target === im) return lbZoom(e, lb, im); lb.classList.add('out'); setTimeout(() => { lb.classList.remove('on', 'zoom', 'out'); im.style.width = ''; }, 170); });
   }
   const tok = (lb.tok = (lb.tok || 0) + 1), im = lb.querySelector('img'), hd = lb.querySelector('.hd');
   lb.classList.remove('zoom'); im.style.width = ''; im.src = src; lb.querySelector('.cap').textContent = cap || ''; lb.classList.add('on');
@@ -615,7 +620,7 @@ function openMetric(key, ph, meta) {
     '<div class="mxv" id="mxV">טוען…</div><div class="chart" id="mxC"></div><div id="mxN"></div><div class="mxs" id="mxS"></div>' +
     '<div class="links"><button class="btn primary" id="mxCsv">⬇ ייצוא CSV</button></div></div>';
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-  const close = () => { ov.remove(); document.body.style.overflow = ''; };
+  const close = () => mxClose(ov);
   ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); };
   let pts = [], H = 2, from = null, to = null, loadedDays = 0;           // H = hours back from now; from/to = chosen dates (ms)
   const opts = [[2, '2 שע׳'], [6, '6 שע׳'], [12, '12 שע׳'], [24, '24 שע׳'], [48, 'יומיים'], [168, 'שבוע'], [720, '30 יום'], [0, '📅 תאריכים']];
@@ -669,7 +674,7 @@ function openMulti(items, ph) {
     '<div class="seg rng" id="muR"></div><div class="mxd" id="muD" hidden><label>מ<input type="date" id="muF"></label><label>עד<input type="date" id="muT"></label><button class="btn" id="muGo">הצג</button></div>' +
     '<div class="mul" id="muL"></div><div class="chart" id="muC"></div><div id="muN"></div><div class="muted small" id="muW" style="margin-top:6px">כל קו בסקאלה שלו – הגובה מראה מגמה, הערכים האמיתיים בכרטיסים למעלה</div></div>';
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-  const close = () => { ov.remove(); document.body.style.overflow = ''; };
+  const close = () => mxClose(ov);
   ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); };
   let H = 24, from = null, to = null, loadedDays = 0;
   const opts = [[2, '2 שע׳'], [6, '6 שע׳'], [12, '12 שע׳'], [24, '24 שע׳'], [48, 'יומיים'], [168, 'שבוע'], [720, '30 יום'], [0, '📅 תאריכים']];
@@ -714,7 +719,7 @@ async function openTrayList(sortBy) {
   const ov = document.createElement('div'); ov.className = 'mx';
   ov.innerHTML = '<div class="mxb"><div class="mxh"><b>🌱 מגשים בריבוי</b><span class="fl"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div><div class="muted small" id="tlS">טוען…</div><div id="tlT" style="overflow-x:auto;margin-top:8px"></div></div>';
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-  ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) { ov.remove(); document.body.style.overflow = ''; } };
+  ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) mxClose(ov); };
   let J; try { J = await api('action=traysnow'); } catch (e) { $('tlS').textContent = 'לא נטען – ' + e.message; return; }
   const T = J.trays || [], lim = J.limit || 20; let key = sortBy || 'db', dir = -1;
   const cols = [['place', 'מקום'], ['tray', 'מגש'], ['day', 'יום'], ['w', 'משקל'], ['db', 'ייבוש'], ['rootPct', 'השרשה'], ['batch', 'אצווה']];
@@ -1107,6 +1112,11 @@ function eldarBatches(events) {
     b.inj = {}; Object.keys(ELDAR.map).forEach((sid) => { b.inj[sid] = (b.amt[ELDAR.map[sid] - 1] || 0) * ELDAR.unit / b.water; });
     if (typeof forward === 'function' && stocks.length) { const r = forward(stocks, b.inj); b.ppm = r.ppm; b.ecCalc = r.ec; } else b.ppm = {};
   });
+  // the EC from the doses, calibrated on the fills themselves: all the elements (ppm) / the EC Eldar measured after mixing,
+  // the median of the last 20 fills. The plain rule (÷ a fixed number + the water) was ~25% high on these fertilizers.
+  const allOf = (p) => Object.keys(p || {}).reduce((a, k) => a + (k === 'NH4' ? 0 : +p[k] || 0), 0);
+  const rs = out.filter((b) => b.ec > 0.3 && b.ppm && allOf(b.ppm) > 100).map((b) => allOf(b.ppm) / b.ec).slice(-20).sort((a, b) => a - b);
+  if (rs.length >= 8) { const k = rs[Math.floor(rs.length / 2)]; store.set('ecK', { k: Math.round(k), n: rs.length, at: Date.now() }); out.forEach((b) => { if (b.ppm) b.ecCalc = allOf(b.ppm) / k; }); }
   return out;
 }
 let ELDAR_AL = [], ELDAR_PLAN = false;
