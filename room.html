@@ -381,7 +381,7 @@ function steerCard() {
   const d = D[Math.min(STEER.sel, D.length - 1)];
   const chips = '<div class="seg" style="flex-wrap:wrap;margin-bottom:8px">' + D.map((x, i) => '<button data-sd="' + i + '" class="' + (i === STEER.sel ? 'on' : '') + '">' + (i ? dm(x.L0) : 'היום') + '</button>').join('') + '</div>';
   const adv = STEER.sel === 0 ? steerAdvice(D) : null;
-  box.innerHTML = chips + '<div id="steerChart"></div>' + (adv ? '<div class="card" style="margin:8px 0;padding:10px 12px;border-inline-start:4px solid var(--accent)"><b>💡 הצעות לזמני השקיה</b> <span class="muted small">· עכשיו ' + adv.phase + (adv.dry != null ? ' · ייבוש ' + fmt(adv.dry, 1) + '%' : '') + ' · מתעדכן לבד כל 2 דק׳</span><ul style="margin:6px 0 0;padding-inline-start:18px">' + adv.tips.map((x) => '<li class="small" style="margin:3px 0">' + x + '</li>').join('') + '</ul></div>' : '') +
+  box.innerHTML = chips + (adv ? '<div class="card" style="margin:8px 0;padding:10px 12px;border-inline-start:4px solid var(--accent)"><b>💡 הצעות לזמני השקיה</b> <span class="muted small">· עכשיו ' + adv.phase + (adv.dry != null ? ' · ייבוש ' + fmt(adv.dry, 1) + '%' : '') + ' · מתעדכן לבד כל 2 דק׳</span><ul style="margin:6px 0 0;padding-inline-start:18px">' + adv.tips.map((x) => '<li class="small" style="margin:3px 0">' + x + '</li>').join('') + '</ul></div>' : '') + '<div id="steerChart"></div>' +
     steerTable(D) + '<div class="links" style="margin-top:8px"><button class="btn" id="stCsvDays">⬇ CSV – הימים</button><button class="btn" id="stCsvDay">⬇ CSV – משקל היום שנבחר</button></div>' + steerSettings();
   box.querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { STEER.sel = +b.dataset.sd; steerCard(); });
   steerChart($('steerChart'), d, adv); steerWire();
