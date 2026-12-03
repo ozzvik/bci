@@ -52,7 +52,7 @@ function analyseWeight(points, cycle) {
   const sw2 = [mm(Lc.on), mm(Lc.off)].filter((v) => v != null), lightJump = (t) => { const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(); return sw2.some((x) => { const dm2 = (m - x + 1440) % 1440; return dm2 < 60 || dm2 > 1430; }); };
   for (let i = 1; i < pts.length; i++) {
     let lo = pts[i - 1]; for (let k = i - 1; k >= 0 && pts[i].t - pts[k].t <= 30 * 60000; k--) if (pts[k].w < lo.w) lo = pts[k];
-    if (pts[i].w - lo.w > Math.max(40, lo.w * 0.01) && !(lightJump(lo.t) && lightJump(pts[i].t))) {
+    if (pts[i].w - lo.w > Math.max(40, lo.w * 0.01) && !lightJump(lo.t)) {
       const last = ev[ev.length - 1];
       if (last && pts[i].t - last.peakT < 45 * 60000) { if (pts[i].w > last.peak) { last.peak = pts[i].w; last.peakT = pts[i].t; } }
       else ev.push({ t: lo.t, before: lo.w, peak: pts[i].w, peakT: pts[i].t });
