@@ -358,9 +358,10 @@ const STEER = { days: null, sel: 0, at: 0 };
 async function loadSteer(force) {
   if (!isGrowRoom() || (!force && Date.now() - STEER.at < 5 * 60000)) return; STEER.at = Date.now();
   try {
-    const [e, p] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9'))]);
+    const sub = (k) => mxGet('sm' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture', 9)).then((x) => x.soilMoisture || []).catch(() => []);
+    const [e, p, sS, sN] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9')), sub('S'), sub('N')]);
     if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
-    STEER.days = steerDays(e.events, p.points, 8);
+    STEER.days = steerDays(e.events, p.points, 8, { S: sS, N: sN });
   } catch (err) { STEER.at = 0; }
   if (!SEL.on) render(); if ($('dSteer') && $('dSteer').open) steerCard();
 }
@@ -373,6 +374,9 @@ function steerRubrics(add) {
   add('השקיה', 'steer|p2', 'ייבוש P2', today.p2 && today.p2.max != null ? fmt(today.p2.max, 1) : '—', '%', 'יעד ' + t.p2[0] + '–' + t.p2[1] + ' · היום, בין השקיות', today.p2 && today.p2.max != null ? inBand(today.p2.max, t.p2, 1) : '');
   add('השקיה', 'steer|p1', 'P1 עד רוויה', today.p1 ? String(today.p1.shots) : '—', today.p1 ? 'השקיות' : '', today.p1 ? hm(today.p1.from) + '–' + hm(today.p1.to) + ' · ראשונה ' + Math.round(today.first) + ' דק׳ אחרי הדלקה (יעד ' + t.first + ')' : 'עוד לא היו השקיות היום', '');
   add('השקיה', 'steer|last', 'השקיה אחרונה', today.shots.length ? hm(today.shots[today.shots.length - 1]) : '—', '', today.shots.length ? fmt(today.last, 1) + ' ש׳ לפני כיבוי · יעד ' + t.last : '', today.shots.length && today.last != null ? (Math.abs(today.last - t.last) <= 0.5 ? 'good' : Math.abs(today.last - t.last) <= 1.5 ? 'warn' : 'bad') : '');
+  // the scale against the substrate sensors of Seymour: do they move together? (a jump of the scale, a sensor out of the substrate…)
+  const mt = steerMatch(D), rs = [mt.S, mt.N].filter((v) => v != null), rmin = rs.length ? Math.min(...rs) : null;
+  add('תקינות', 'steer|match', 'התאמה משקל–מצע', rmin != null ? fmt(rmin, 2) : '—', '', rs.length ? ['S', 'N'].filter((k) => mt[k] != null).map((k) => (k === 'S' ? 'דרום ' : 'צפון ') + fmt(mt[k], 2)).join(' · ') + ' · 24 ש׳ (1 = יחד)' : 'אין נתוני מצע', rmin == null ? '' : rmin >= 0.7 ? 'good' : rmin >= 0.4 ? 'warn' : 'bad');
 }
 /** the card: the chart of the day chosen, the table of the days, the targets */
 function steerCard() {
