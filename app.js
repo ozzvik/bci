@@ -1097,6 +1097,7 @@ async function feedPlanPush(cycle) {
   } catch (e) { /* next time */ }
 }
 PPM_ELEMS.forEach((e) => { METRICS['ppm_' + e] = { name: e + ' – דישון בפועל (אלדר)', unit: 'ppm', color: PPM_COL[e], d: e === 'N' || e === 'P' || e === 'K' || e === 'Ca' || e === 'Mg' || e === 'S' ? 0 : 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ppm[e]]) }; });
+METRICS.ppm_NH4 = { name: 'NH4 (חנקן אמוני, חלק מה-N) – דישון בפועל (אלדר)', unit: 'ppm', color: '#8ab4ff', d: 1, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ppm.NH4]) };
 METRICS.ec_fill = { name: 'EC מילוי – נמדד באלדר', unit: 'mS/cm', color: COL.vpd, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ec]) };
 METRICS.ec_fillcalc = { name: 'EC מילוי – מחושב מהמינונים', unit: 'mS/cm', color: COL.temp, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ecCalc]) };
 METRICS.ph_fill = { name: 'pH מילוי – נמדד באלדר', unit: 'pH', color: COL.rh, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ph]) };
