@@ -209,7 +209,9 @@ function renderStockRows() {
 function renderElems() {
   const T = cur.targets || {};
   $('elements').innerHTML = ELEMS.map((e) => '<div class="el" id="el-' + e + '"><div class="n"><span>' + e + ' <span class="tg">' + ELEM_HE[e] + '</span></span><b id="ev-' + e + '">—</b></div><div class="bar"><i id="eb-' + e + '"></i></div>' +
-    '<label class="tgt">יעד<input type="number" inputmode="decimal" step="any" min="0" data-e="' + e + '" value="' + (T[e] != null ? T[e] : '') + '" placeholder="—"></label></div>').join('');
+    '<label class="tgt">יעד<input type="number" inputmode="decimal" step="any" min="0" data-e="' + e + '" value="' + (T[e] != null ? T[e] : '') + '" placeholder="—"></label></div>').join('') +
+    // the ammonium part of N, and chloride – shown, without a target
+    ['NH4', 'Cl'].map((e) => '<div class="el" id="el-' + e + '"><div class="n"><span>' + e + ' <span class="tg">' + ELEM_HE[e] + '</span></span><b id="ev-' + e + '">—</b></div><div class="small muted" id="es-' + e + '" style="margin-top:4px"></div></div>').join('');
   $('elements').querySelectorAll('input').forEach((i) => i.oninput = () => { cur.targets = cur.targets || {}; const v = i.value === '' ? null : Number(i.value); if (v == null || !isFinite(v) || v < 0) delete cur.targets[i.dataset.e]; else cur.targets[i.dataset.e] = v; recalc(); });
 }
 function recalc() {
@@ -225,6 +227,9 @@ function recalc() {
     el.className = 'el ' + (!t ? '' : pct > 115 ? 'over' : pct < 85 ? 'low' : '');
     $('ev-' + e).textContent = fmt(v, v < 10 ? 2 : 0); $('eb-' + e).style.width = Math.max(0, Math.min(100, pct)) + '%';
   });
+  ['NH4', 'Cl'].forEach((e) => { const v = r.ppm[e] || 0; if (!$('ev-' + e)) return; $('ev-' + e).textContent = fmt(v, v < 10 ? 2 : 0); });
+  if ($('es-NH4')) $('es-NH4').textContent = r.ppm.N ? fmt((r.ppm.NH4 || 0) / r.ppm.N * 100, 1) + '% מה-N · כלול בתוך N' : 'כלול בתוך N';
+  if ($('es-Cl')) $('es-Cl').textContent = 'נכלל ב-EC';
   // how much of each fertilizer ends up in a cubic metre of irrigation water (the same fertilizer in several tanks is summed)
   const amt = {}; STOCKS.forEach((s) => { const q = Number(inj[s.id]) || 0; if (!q || !s.vol) return; (s.items || []).forEach((it) => { amt[it.fert] = (amt[it.fert] || 0) + q * (Number(it.g) || 0) / s.vol; }); });
   const keys = Object.keys(amt).filter((k) => amt[k] > 0).sort((x, y) => amt[y] - amt[x]);
@@ -293,7 +298,7 @@ function renderDiff() {
 $('diffUndo').onclick = () => { const saved = PROGRAMS.find((p) => p.id === cur.id); if (!saved) return; inj = Object.assign({}, saved.inj); STOCKS.forEach((s) => { if (inj[s.id] == null) inj[s.id] = 0; }); $('ecTarget').value = saved.targetEC || ''; renderStockRows(); recalc(); };
 
 /* ---------- the fertilizer library: a new product with the percentages of the label ---------- */
-const FE_ELEMS = ['N', 'P', 'K', 'Ca', 'Mg', 'S', 'Fe', 'Mn', 'Zn', 'B', 'Cu', 'Mo', 'Cl'];
+const FE_ELEMS = ['N', 'NH4', 'P', 'K', 'Ca', 'Mg', 'S', 'Fe', 'Mn', 'Zn', 'B', 'Cu', 'Mo', 'Cl'];   // NH4 = the N-NH4 % of the label (a part of N)
 const OX = { P: ['P₂O₅', 0.4364], K: ['K₂O', 0.8301], Ca: ['CaO', 0.7147], Mg: ['MgO', 0.6030] };   // oxide → element
 let feEditing = null;
 function renderFertLib() {
@@ -304,6 +309,7 @@ function renderFertLib() {
 function openFe(name) {
   feEditing = name || null; const c = (name && FERTS[name]) || {};
   $('feName').value = name || ''; $('feOx').checked = false; $('feDel').hidden = !name; $('feMsg').textContent = '';
+  if (name && c.NH4 == null && NH4_KNOWN[name] != null) c.NH4 = NH4_KNOWN[name];
   const draw = () => { const ox = $('feOx').checked; $('feGrid').innerHTML = FE_ELEMS.map((e) => { const o = ox && OX[e], v = c[e] ? (o ? +(c[e] / o[1]).toFixed(2) : c[e]) : ''; return '<label><b>' + (o ? o[0] : e) + '</b><input type="number" step="0.1" min="0" max="100" data-e="' + e + '" value="' + v + '" aria-label="' + (o ? o[0] : e) + ' %"></label>'; }).join(''); };
   $('feOx').onchange = () => { $('feGrid').querySelectorAll('input').forEach((i) => { const e = i.dataset.e, v = i.value === '' ? null : Number(i.value), o = OX[e]; if (v != null && o) c[e] = $('feOx').checked ? v : v * o[1]; else if (v != null) c[e] = v; else delete c[e]; }); draw(); };
   draw(); $('fertEd').hidden = false; $('feNew').hidden = true; $('fertEd').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -314,8 +320,9 @@ $('feSave').onclick = async () => {
   const name = $('feName').value.trim(); if (!name) { $('feMsg').textContent = 'צריך שם למוצר'; return; }
   if (name !== feEditing && FERTS[name]) { $('feMsg').textContent = 'כבר יש דשן בשם הזה'; return; }
   const ox = $('feOx').checked, comp = {}; let sum = 0;
-  $('feGrid').querySelectorAll('input').forEach((i) => { if (i.value === '') return; const e = i.dataset.e, v = Number(i.value); if (!isFinite(v) || v <= 0) return; comp[e] = +(ox && OX[e] ? v * OX[e][1] : v).toFixed(2); sum += comp[e]; });
+  $('feGrid').querySelectorAll('input').forEach((i) => { if (i.value === '') return; const e = i.dataset.e, v = Number(i.value); if (!isFinite(v) || v <= 0) return; comp[e] = +(ox && OX[e] ? v * OX[e][1] : v).toFixed(2); if (e !== 'NH4') sum += comp[e]; });
   if (!sum) { $('feMsg').textContent = 'הקלד לפחות אחוז אחד'; return; }
+  if ((comp.NH4 || 0) > (comp.N || 0) + 1e-9) { $('feMsg').textContent = 'NH4 הוא חלק מה-N – הוא לא יכול להיות גדול מ-N'; return; }
   if (sum > 100) { $('feMsg').textContent = 'סך האחוזים מעל 100 – בדוק את הערכים'; return; }
   if (feEditing && feEditing !== name) { delete FERTS[feEditing]; STOCKS.forEach((s) => (s.items || []).forEach((it) => { if (it.fert === feEditing) it.fert = name; })); }
   FERTS[name] = comp;
