@@ -26,18 +26,22 @@ function steerDays(events, points, nDays) {
   const Lt = lightsOf(), on = hm2min(Lt.on), off = hm2min(Lt.off), out = [];
   const wIn = (a, b) => P.filter((p) => p.t >= a && p.t <= b), mx = (L) => L.length ? Math.max(...L.map((p) => p.w)) : null, mn = (L) => L.length ? Math.min(...L.map((p) => p.w)) : null;
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
-  for (let k = 0; k < nDays; k++) {
+  for (let k = nDays - 1; k >= 0; k--) {          // oldest first: today can lean on the full weight of the days before it
     const day = d0.getTime() - k * DAY, L0 = day + on * 60000, L1 = day + off * 60000 + (off <= on ? DAY : 0), N0 = L0 + DAY;
     const shots = S.filter((t) => t >= L0 - 2 * 3600000 && t < N0 - 2 * 3600000);
     const ph = (phaseOf(c, L0 + 6 * 3600000) || {}).ph || null, pid = ph ? ph.id : 'grow';
     const D = { L0, L1, N0, shots, phase: ph ? ph.name : '', pid, tgt: steerTarget(pid), pts: wIn(L0 - 3600000, Math.min(N0 + 3600000, Date.now())) };
-    if (!shots.length || L0 > Date.now()) { out.push(D); continue; }
+    if (!shots.length || L0 > Date.now()) { out.unshift(D); continue; }
     // the weight after each shot (until the next one, 40 min at most) and just before it
     const peak = shots.map((t, i) => mx(wIn(t - 2 * 60000, Math.min(t + 40 * 60000, (shots[i + 1] || Infinity) - 60000)))), pre = shots.map((t) => mn(wIn(t - 20 * 60000, t + 2 * 60000)));
     // full weight = the middle of the 3 highest weights after a shot (one odd reading does not move it);
     // P1 ends at the first shot after which the pot is (almost) full again – 98% of that
-    const pk = peak.filter((v) => v != null).sort((x, y) => y - x); if (!pk.length) { out.push(D); continue; }
-    const fc = pk[Math.min(1, pk.length - 1)] != null && pk.length >= 3 ? pk[1] : pk[0];
+    const pk = peak.filter((v) => v != null).sort((x, y) => y - x); if (!pk.length) { out.unshift(D); continue; }
+    let fc = pk.length >= 3 ? pk[1] : pk[0];
+    // today, while the morning irrigations are still filling the pot, its own peaks are not yet "full": the full weight of the
+    // last days (without a jump of the scale) is the reference, so P1 goes on until the pot really is full again
+    const prevFc = out.filter((x) => x.fc && !x.jump).slice(0, 3).map((x) => x.fcOwn).sort((a, b) => a - b), ref0 = prevFc.length ? prevFc[Math.floor(prevFc.length / 2)] : null;
+    D.fcOwn = fc; if (k === 0 && ref0 && ref0 > fc) { fc = ref0; D.fcRef = true; }
     let k1 = peak.findIndex((v) => v != null && v >= fc * 0.98); if (k1 < 0) k1 = shots.length - 1;
     D.fc = fc; D.p1 = { shots: k1 + 1, from: shots[0], to: shots[k1] };
     const dr = []; for (let i = k1 + 1; i < shots.length; i++) if (pre[i] != null && peak[i - 1] != null) dr.push(Math.max(0, (peak[i - 1] - pre[i]) / peak[i - 1] * 100));
@@ -61,7 +65,7 @@ function steerDays(events, points, nDays) {
     // (a gap in the readings – the scale showed 0 – and after it the weight moved more than an irrigation can move it)
     D.jump = P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 40 * 60000 && Math.abs(p.w - P[i - 1].w) > Math.max(120, ref * 0.05));
     D.low = mn(wIn(L0, Math.min(N0, Date.now())));
-    out.push(D);
+    out.unshift(D);
   }
   return out;
 }
@@ -104,53 +108,77 @@ function steerAdvice(D) {
   if (pr) { const p3 = pr.p3.pct; if (p3 < t.p3[0]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מתחת ליעד: להקדים את ההשקיה האחרונה או להוריד פתיחה בסוף היום'); else if (p3 > t.p3[1]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מעל היעד: לאחר את ההשקיה האחרונה או להגדיל אותה'); }
   return A;
 }
+/** the chart of one day, in % of dryness: 0 = the pot full (top), the further down the drier. Lit hours only for today (until
+    the lights go off + 1 h), the whole night for the days before. The coloured strip below = the phase at every hour. */
 function steerChart(el, d, adv, o) {
   o = o || {}; const Z = o.zoom || 1;   // zoom > 1 = everything (text too) bigger, for a screen read from afar
-  const fcv = d.fc || (adv && adv.fc);
-  if (!d.pts || d.pts.length < 3 || !fcv) { el.innerHTML = '<p class="muted small" style="padding:20px 0;text-align:center">אין מספיק נתוני משקל ליום הזה</p>'; return; }
-  d = Object.assign({}, d, { fc: fcv });
-  const W = (el.clientWidth || 360) / Z, H = (o.h || 250) / Z, L = 42, Rr = 10, T = 18, B = 20, t0 = d.L0 - 3600000, t1 = Math.max(d.N0 + 3600000, t0 + 6 * 3600000);
-  const X = (t) => L + (t - t0) / (t1 - t0) * (W - L - Rr), tg = d.tgt;
-  const lo = Math.min(...d.pts.map((p) => p.w), (d.lastPeak || d.fc) * (1 - tg.p3[1] / 100)) - 10, hi = Math.max(...d.pts.map((p) => p.w), d.fc) + 10, Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const fc = d.fc || (adv && adv.fc);
+  if (!d.pts || d.pts.length < 3 || !fc) { el.innerHTML = '<p class="muted small" style="padding:20px 0;text-align:center">אין מספיק נתוני משקל ליום הזה</p>'; return; }
+  const today = d.N0 > Date.now(), tg = d.tgt, last = d.shots.length ? d.shots[d.shots.length - 1] : null;
+  const W = (el.clientWidth || 360) / Z, H = (o.h || 260) / Z, L = 34, Rr = 8, T = 22, SB = 16, B = 16 + SB;
+  const t0 = d.L0 - 3600000, t1 = today ? d.L1 + 3600000 : d.N0 + 3600000;
+  const dry = (w) => (fc - w) / fc * 100, lastRef = d.lastPeak || fc;
+  const p3a = dry(lastRef * (1 - tg.p3[0] / 100)), p3b = dry(lastRef * (1 - tg.p3[1] / 100));
+  const pv = d.pts.filter((p) => p.t >= t0 && p.t <= t1).map((p) => dry(p.w));
+  const top = Math.min(-1, ...pv) , bot = Math.max(tg.p2[1] + 2, Math.min(p3b + 1, 30), ...pv) + 1;
+  const X = (t) => L + (Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0) * (W - L - Rr), Y = (v) => T + (v - top) / (bot - top) * (H - T - B);
+  const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" height="' + Math.round(H * Z) + '" style="direction:ltr;display:block;width:100%">';
-  const zone = (a, b, col, lab) => { a = Math.max(t0, a); b = Math.min(t1, b); if (b <= a) return; s += '<rect x="' + X(a).toFixed(1) + '" y="' + T + '" width="' + (X(b) - X(a)).toFixed(1) + '" height="' + (H - T - B) + '" fill="' + col + '" opacity=".13"/><text x="' + ((X(a) + X(b)) / 2).toFixed(1) + '" y="' + (T - 5) + '" text-anchor="middle" style="fill:' + col + ';font-weight:800;font-size:11px">' + lab + '</text>'; };
-  const last = d.shots.length ? d.shots[d.shots.length - 1] : null;
-  if (!last) zone(d.L0, Math.min(d.N0, Date.now()), '#94a3b8', 'P0'); else zone(d.L0, d.shots[0], '#94a3b8', 'P0');
-  if (last) { if (d.p1) zone(d.p1.from, d.p1.to + 20 * 60000, '#3b8cff', 'P1'); if (d.p1) zone(d.p1.to + 20 * 60000, last + 20 * 60000, '#3ddc97', 'P2'); zone(last + 20 * 60000, d.nextFirst || Math.min(d.N0, Date.now()), '#9d8cff', 'P3');
+  // the dark hours
+  [[t0, d.L0], [d.L1, t1]].forEach(([a, b]) => { if (b > a) s += '<rect x="' + X(a).toFixed(1) + '" y="' + T + '" width="' + (X(b) - X(a)).toFixed(1) + '" height="' + (H - T - B) + '" fill="#000" opacity=".22"/>'; });
+  // the phases: the strip under the chart
+  const ph = [], p1end = d.p1 ? d.p1.to + 20 * 60000 : null, p3from = last ? last + 20 * 60000 : null, nowT = Math.min(Date.now(), t1);
+  if (!last) ph.push(['P0', '#94a3b8', d.L0, today ? nowT : t1, 'לפני השקיה']);
+  else {
+    ph.push(['P0', '#94a3b8', d.L0, d.shots[0], 'לפני השקיה']);
+    const live1 = adv && adv.phase === 'P1';
+    ph.push(['P1', '#3b8cff', d.shots[0], live1 ? nowT : p1end, 'מילוי']);
+    if (!live1 && p3from > p1end) ph.push(['P2', '#3ddc97', p1end, adv && adv.phase === 'P2' ? nowT : p3from, 'בין השקיות']);
+    if (!adv || adv.phase === 'P3') ph.push(['P3', '#9d8cff', p3from, today ? nowT : (d.nextFirst || d.N0), 'ייבוש לילה']);
   }
-  const off = d.L1; if (off > t0 && off < t1) s += '<rect x="' + X(off).toFixed(1) + '" y="' + (H - B - 4) + '" width="' + (X(Math.min(t1, d.N0)) - X(off)).toFixed(1) + '" height="4" fill="#0006"/>';
-  // the full weight and the targets: P2 = the lowest allowed between the day's irrigations, P3 = the band for the morning
-  const hl = (v, col, lab, dash) => { const y = Y(v).toFixed(1); s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y + '" y2="' + y + '" stroke="' + col + '" stroke-dasharray="' + (dash || '') + '" opacity=".8"/><text x="' + (L + 3) + '" y="' + (+y - 3) + '" style="fill:' + col + ';font-size:10px">' + lab + '</text>'; };
-  hl(d.fc, 'var(--ink)', 'מלא ' + fmt(d.fc) + ' g', '');
-  hl(d.fc * (1 - tg.p2[1] / 100), '#3ddc97', 'P2 עד ' + tg.p2[1] + '%', '5 4');
-  const p3ref = d.lastPeak || d.fc, y3a = Y(p3ref * (1 - tg.p3[0] / 100)), y3b = Y(p3ref * (1 - tg.p3[1] / 100)), xs = X(Math.max(t0, last || (adv && adv.lastAt) || d.L1));
-  s += '<rect x="' + xs.toFixed(1) + '" y="' + y3a.toFixed(1) + '" width="' + (W - Rr - xs).toFixed(1) + '" height="' + (y3b - y3a).toFixed(1) + '" fill="#9d8cff" opacity=".22"/><text x="' + (W - Rr - 3) + '" y="' + (y3b + 11).toFixed(1) + '" text-anchor="end" style="fill:#9d8cff;font-size:10px">יעד P3 ' + tg.p3[0] + '–' + tg.p3[1] + '%</text>';
-  niceTicks(lo, hi, 4).forEach((v) => { const y = Y(v); if (y < T || y > H - B) return; s += '<text x="' + (L - 4) + '" y="' + y.toFixed(1) + '" dy="3.5" text-anchor="end" style="fill:var(--muted);font-size:10px">' + fmt(v) + '</text>'; });
-  for (let t = d.L0; t <= t1; t += 3 * 3600000) s += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + hm(t) + '</text>';
-  let path = ''; d.pts.forEach((p, i) => { path += (i && p.t - d.pts[i - 1].t < 30 * 60000 ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(p.w).toFixed(1); });
-  s += '<path d="' + path + '" fill="none" stroke="' + COL.w + '" stroke-width="2" stroke-linejoin="round"/>';
-  d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; s += '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + (H - B) + '" y2="' + (H - B - 8) + '" stroke="' + COL.irr + '" stroke-width="2"/>'; });
-  if (adv && adv.wNow != null) {
-    // now: where the pot is; the dashed line = where it goes at today's drying speed; the marks = the suggested irrigation times
-    const xn = X(adv.nowT), yn = Y(adv.wNow);
-    const proj = (until, rate) => { const te = Math.min(t1, until); if (te <= adv.nowT) return; const we = adv.wNow - adv.ref * rate / 100 * (te - adv.nowT) / 3600000; s += '<line x1="' + xn.toFixed(1) + '" y1="' + yn.toFixed(1) + '" x2="' + X(te).toFixed(1) + '" y2="' + Y(Math.max(lo, we)).toFixed(1) + '" stroke="' + COL.w + '" stroke-dasharray="4 4" stroke-width="1.6" opacity=".9"/>'; };
-    if (adv.phase === 'P2' && adv.nextAt) proj(adv.nextAt, adv.rd); else if (adv.phase === 'P3') proj(Math.min(d.L1, d.N0), adv.rd), proj(d.N0, adv.rn); else if (adv.phase === 'P0') proj(adv.firstAt, adv.rd);
-    const mark = (t, col, lab, row) => { if (!t || t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="1.6" stroke-dasharray="6 3"/><text x="' + (+x + 3) + '" y="' + (T + 12 + row * 12) + '" style="fill:' + col + ';font-size:10.5px;font-weight:700">' + lab + '</text>'; };
-    if (adv.phase === 'P0') mark(adv.firstAt, '#f5b942', 'ראשונה ' + hm(adv.firstAt), 0);
-    if (adv.nextAt && adv.phase === 'P2') mark(adv.nextAt, '#f5b942', 'הבאה ~' + hm(adv.nextAt), 0);
-    mark(adv.lastAt, '#e879f9', 'אחרונה ~' + hm(adv.lastAt), 1);
-    s += '<line x1="' + xn.toFixed(1) + '" x2="' + xn.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#ff5d6c" stroke-width="1.5"/><circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="var(--card)" stroke-width="2"/>' +
-      '<text x="' + (xn - 6).toFixed(1) + '" y="' + (yn - 9).toFixed(1) + '" text-anchor="end" style="fill:#ff5d6c;font-size:11px;font-weight:800">עכשיו ' + fmt(adv.dry, 1) + '%</text>';
+  const yS = H - SB - 2;
+  ph.forEach(([n, c, a, b, he]) => { if (!(b > a)) return; const x = X(a), w = X(b) - x; s += '<rect x="' + x.toFixed(1) + '" y="' + yS + '" width="' + Math.max(1, w).toFixed(1) + '" height="' + (SB - 3) + '" rx="3" fill="' + c + '" opacity=".85"/>' +
+    (w > 22 ? '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (yS + SB - 6) + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + n + (w > 90 ? ' · ' + he : '') + '</text>' : ''); });
+  // the targets: green = how dry between the day's irrigations, purple = how dry by the next morning
+  const band = (a, b, va, vb, col, lab) => { a = Math.max(t0, a); b = Math.min(t1, b); if (b <= a) return; const ya = Y(va), yb = Y(vb);
+    s += '<rect x="' + X(a).toFixed(1) + '" y="' + ya.toFixed(1) + '" width="' + (X(b) - X(a)).toFixed(1) + '" height="' + (yb - ya).toFixed(1) + '" fill="' + col + '" opacity=".16"/>' +
+      '<text x="' + (X(b) - 4).toFixed(1) + '" y="' + (yb - 4).toFixed(1) + '" text-anchor="end" style="fill:' + col + ';font-size:10px;font-weight:700">' + lab + '</text>'; };
+  const p2from = d.p1 ? d.p1.to : (adv && adv.firstAt) || d.L0 + tg.first * 60000, lastAt = adv ? adv.lastAt : (last || d.L1 - tg.last * 3600000);
+  band(p2from, lastAt, tg.p2[0], tg.p2[1], '#3ddc97', 'יעד בין השקיות ' + tg.p2[0] + '–' + tg.p2[1] + '%');
+  band(last && last > lastAt ? last : lastAt, today ? t1 : d.N0, p3a, p3b, '#9d8cff', 'יעד הלילה ' + tg.p3[0] + '–' + tg.p3[1] + '%');
+  // the axis: 0 = full
+  niceTicks(Math.max(0, top), bot, 4).forEach((v) => { const y = Y(v); s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--grid,#ffffff14)"/><text x="' + (L - 4) + '" y="' + y.toFixed(1) + '" dy="3.5" text-anchor="end" style="fill:var(--muted);font-size:10px">' + v + '%</text>'; });
+  s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="var(--ink,#e8eef7)" opacity=".7"/><text x="' + (L + 3) + '" y="' + (Y(0) - 3).toFixed(1) + '" style="fill:var(--ink,#e8eef7);font-size:10px;font-weight:700">מלא · ' + fmt(fc) + ' g' + (d.fcRef ? ' (לפי הימים הקודמים)' : '') + '</text>';
+  for (let t = Math.ceil(t0 / 7200000) * 7200000; t <= t1; t += (today ? 2 : 3) * 3600000) s += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + hm(t) + '</text>';
+  // the irrigations: blue drops at the top
+  d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#3b8cff" stroke-width="1" opacity=".35"/><text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
+  // the pot
+  let path = ''; d.pts.forEach((p, i) => { if (p.t < t0 || p.t > t1) return; path += (path && p.t - d.pts[i - 1].t < 30 * 60000 ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(dry(p.w)).toFixed(1); });
+  s += '<path d="' + path + '" fill="none" stroke="var(--ink,#e8eef7)" stroke-width="2.2" stroke-linejoin="round"/>';
+  if (adv && adv.wNow != null && today) {
+    const xn = X(adv.nowT), vn = dry(adv.wNow), yn = Y(vn);
+    // where it goes at the measured drying speed, and the suggested times
+    const proj = (until, rate) => { const te = Math.min(t1, until); if (te <= adv.nowT) return; const ve = vn + adv.ref / fc * rate * (te - adv.nowT) / 3600000; s += '<line x1="' + xn.toFixed(1) + '" y1="' + yn.toFixed(1) + '" x2="' + X(te).toFixed(1) + '" y2="' + Y(Math.min(bot, ve)).toFixed(1) + '" stroke="var(--ink,#e8eef7)" stroke-dasharray="4 4" stroke-width="1.6" opacity=".8"/>'; };
+    if (adv.phase === 'P2' && adv.nextAt) proj(adv.nextAt, adv.rd); else if (adv.phase === 'P3') proj(t1, adv.rd);
+    const marks = [];
+    if (adv.phase === 'P0' && adv.firstAt > adv.nowT) marks.push([adv.firstAt, '#f5b942', 'ראשונה ' + hm(adv.firstAt)]);
+    if (adv.phase === 'P2' && adv.nextAt) marks.push([adv.nextAt, '#f5b942', 'הבאה ' + hm(adv.nextAt)]);
+    if (adv.phase !== 'P3') marks.push([adv.lastAt, '#e879f9', 'אחרונה ' + hm(adv.lastAt)]);
+    marks.forEach(([t, col, lab]) => { if (t < t0 || t > t1) return; const x = X(t); s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (H - B - 17) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + (H - B - 6) + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
+    const right = xn < W * 0.6;
+    s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +
+      '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">עכשיו ' + f1(Math.max(0, vn)) + '% · ' + fmt(adv.wNow) + ' g</text>';
   }
   s += '</svg>';
-  const t = d.tgt;
+  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (למעלה = מלא, למטה = יבש) · 💧 = השקיה · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
   if (o.noChips) { el.innerHTML = s; return; }
-  if (!last) { el.innerHTML = s + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; return; }
-  el.innerHTML = s + '<div class="chips" style="margin-top:6px">' +
+  if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; return; }
+  const live = today && adv && adv.phase !== 'P3';
+  el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px">' +
     '<span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span>' +
-    '<span class="chip"><span>ראשונה</span>' + hm(d.shots[0]) + ' · ' + Math.round(d.first) + ' דק׳ (יעד ' + t.first + ')</span>' +
-    (d.p1 ? '<span class="chip"><span>P1</span>' + d.p1.shots + ' השקיות עד רוויה</span>' : '') +
-    '<span class="chip"><span>P2</span>' + (d.p2 && d.p2.max != null ? fmt(d.p2.max, 1) + '% (יעד ' + t.p2[0] + '–' + t.p2[1] + ')' : '—') + '</span>' +
-    '<span class="chip"><span>אחרונה</span>' + hm(last) + ' · ' + fmt(d.last, 1) + ' ש׳ לפני כיבוי (יעד ' + t.last + ')</span>' +
-    '<span class="chip"><span>P3</span>' + (d.p3 ? fmt(d.p3.pct, 1) + '%' + (d.p3.ongoing ? ' עד עכשיו' : '') + ' (יעד ' + t.p3[0] + '–' + t.p3[1] + ')' : '—') + '</span></div>';
+    '<span class="chip"><span>ראשונה</span>' + hm(d.shots[0]) + ' · ' + Math.round(d.first) + ' דק׳ אחרי הדלקה (יעד ' + tg.first + ')</span>' +
+    (d.p1 ? '<span class="chip"><span>P1</span>' + d.p1.shots + ' השקיות' + (adv && adv.phase === 'P1' ? ' עד עכשיו' : ' עד שהתמלא') + '</span>' : '') +
+    '<span class="chip"><span>P2</span>' + (d.p2 && d.p2.max != null ? fmt(d.p2.max, 1) + '% (יעד ' + tg.p2[0] + '–' + tg.p2[1] + ')' : 'עוד לא') + '</span>' +
+    '<span class="chip"><span>' + (live ? 'אחרונה עד עכשיו' : 'אחרונה') + '</span>' + hm(last) + (live ? '' : ' · ' + fmt(d.last, 1) + ' ש׳ לפני כיבוי (יעד ' + tg.last + ')') + '</span>' +
+    '<span class="chip"><span>P3</span>' + (d.p3 ? fmt(d.p3.pct, 1) + '%' + (d.p3.ongoing ? ' עד עכשיו' : '') + ' (יעד ' + tg.p3[0] + '–' + tg.p3[1] + ')' : 'בלילה') + '</span></div>';
 }
