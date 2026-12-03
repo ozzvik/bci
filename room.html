@@ -540,7 +540,7 @@ async function loadAll() {
   const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
   await Promise.all([
     cached('stations', 'action=stations', (j) => { R.st = j; render(); }, err),
-    cached('grow1', 'action=grow&days=1', (j) => { R.grow = j; store.set('cycle', j.cycle); render(); }, err),
+    cached('grow1', 'action=grow&days=1', (j, old) => { R.grow = j; store.set('cycle', j.cycle); render(); if (!old && !R.fp) { R.fp = 1; feedPlanPush(j.cycle); } }, err),   // the dosing plan the server checks the fills against: sent when it changed
   ]);
   loadDli();
   if (isGrowRoom()) {
