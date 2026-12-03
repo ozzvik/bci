@@ -16,7 +16,10 @@
 
 /* ---------- יסודות ותצוגה ---------- */
 const ELEMS = ['N', 'P', 'K', 'Ca', 'Mg', 'S', 'Fe', 'Mn', 'Zn', 'B', 'Cu', 'Mo'];
-const ELEM_HE = { N: 'חנקן', P: 'זרחן', K: 'אשלגן', Ca: 'סידן', Mg: 'מגנזיום', S: 'גופרית', Fe: 'ברזל', Mn: 'מנגן', Zn: 'אבץ', B: 'בורון', Cu: 'נחושת', Mo: 'מוליבדן' };
+const ELEM_HE = { N: 'חנקן', P: 'זרחן', K: 'אשלגן', Ca: 'סידן', Mg: 'מגנזיום', S: 'גופרית', Fe: 'ברזל', Mn: 'מנגן', Zn: 'אבץ', B: 'בורון', Cu: 'נחושת', Mo: 'מוליבדן', NH4: 'חנקן אמוני', Cl: 'כלור' };
+/* NH4 = the ammonium part of the nitrogen (N-NH4, already counted inside N – so it is not added to the total or the EC again).
+   Taken from the fertilizer's own NH4 % when it is set in the library, else from the label of the known products: */
+const NH4_KNOWN = { 'Haifa Cal': 1.1, 'Haifa MAP': 12 };          // Haifa-Cal: 15.5% N = 14.4% NO3 + 1.1% NH4 · MAP: all its N is NH4
 // EC כמו בגיליון (Calculator!B6): סך כל היסודות כולל כלור ÷ 500 + 0.4 (המים)
 const EC_DIV = (typeof SET !== 'undefined' && SET.fert && Number(SET.fert.ecDiv)) || 500, EC_WATER = (typeof SET !== 'undefined' && SET.fert && SET.fert.ecWater != null && isFinite(SET.fert.ecWater)) ? Number(SET.fert.ecWater) : 0.4;   // both can be changed in the settings page
 const ecOfPpm = (sum) => sum / EC_DIV + EC_WATER;
@@ -69,8 +72,9 @@ function gPerL(stock, e) {
   if (!stock.vol) return 0;
   let g = 0;
   (stock.items || []).forEach((it) => {
-    const comp = FERTS[it.fert]; if (!comp || comp[e] == null) return;
-    g += (Number(it.g) || 0) * comp[e] / 100;
+    const comp = FERTS[it.fert]; if (!comp) return;
+    const pc = comp[e] != null ? comp[e] : e === 'NH4' ? NH4_KNOWN[it.fert] : null; if (pc == null) return;
+    g += (Number(it.g) || 0) * pc / 100;
   });
   return g / stock.vol;
 }
@@ -82,8 +86,9 @@ function matrix(stocks) {
 /** חישוב קדמי: נתון inj (ל/קוב לכל סטוק) ⇒ ppm לכל יסוד + EC */
 function forward(stocks, inj) {
   const ppm = {}; let tot = 0, all = 0;
-  ELEMS.concat(['Cl']).forEach((e) => {
+  ELEMS.concat(['Cl', 'NH4']).forEach((e) => {
     let v = 0; stocks.forEach((s) => { v += gPerL(s, e) * (Number(inj[s.id]) || 0); });
+    if (e === 'NH4') { ppm.NH4 = v; return; }                 // part of N – not counted twice
     if (e !== 'Cl') { ppm[e] = v; tot += v; } else ppm.Cl = v;
     all += v;
   });
