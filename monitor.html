@@ -75,13 +75,16 @@ const k2 = (label, value, unit, sub, cls, col) => '<div class="k2 ' + (cls || ''
 function draw() {
   const c = (M.grow && M.grow.cycle) || {}, po = phaseOf(c), ph = po && po.ph, out = [], al = [];
   $('bt').textContent = [c.name, po ? phaseLabel(po) : '', ph && ph.name !== (po && po.stage.name) ? ph.name : ''].filter(Boolean).join(' · ');
-  const P = M.grow ? plantNow(M.grow.points || [], c) : null, a = P && P.airNow, fresh = a && Date.now() - a.t < 30 * 60000;
+  const P = M.grow ? plantNow(M.grow.points || [], c) : null, a0 = P && P.airNow, fresh0 = a0 && Date.now() - a0.t < 30 * 60000;
+  // the station's own air sensor stopped: Seymour's air sensor in the room instead
+  const useSey = !fresh0 && M.sey && Date.now() - M.sey.t < 30 * 60000, a = useSey ? M.sey : a0, fresh = fresh0 || useSey;
   // air
-  out.push(k2('VPD', fresh ? fmt(a.vpd, 2) : '—', 'kPa', ph ? 'יעד ' + ph.vpd[0] + '–' + ph.vpd[1] : '', fresh && ph ? band(a.vpd, ph.vpd, .15) || 'good' : 'off', COL.vpd));
-  out.push(k2('טמפרטורה', fresh ? fmt(a.temp, 1) : '—', '°C', ph ? 'יעד ' + ph.temp[0] + '–' + ph.temp[1] : '', fresh && ph ? band(a.temp, ph.temp, 1.5) || 'good' : 'off', COL.temp));
-  out.push(k2('לחות', fresh ? fmt(a.rh) : '—', '%', ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '', fresh && ph ? band(a.rh, ph.rh, 5) || 'good' : 'off', COL.rh));
+  out.push(k2('VPD', fresh ? fmt(a.vpd, 2) : '—', 'kPa', (ph ? 'יעד ' + ph.vpd[0] + '–' + ph.vpd[1] : '') + (useSey ? ' · Seymour' : ''), fresh && ph ? band(a.vpd, ph.vpd, .15) || 'good' : 'off', COL.vpd));
+  out.push(k2('טמפרטורה', fresh ? fmt(a.temp, 1) : '—', '°C', (ph ? 'יעד ' + ph.temp[0] + '–' + ph.temp[1] : '') + (useSey ? ' · Seymour' : ''), fresh && ph ? band(a.temp, ph.temp, 1.5) || 'good' : 'off', COL.temp));
+  out.push(k2('לחות', fresh ? fmt(a.rh) : '—', '%', (ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '') + (useSey ? ' · Seymour' : ''), fresh && ph ? band(a.rh, ph.rh, 5) || 'good' : 'off', COL.rh));
   if (fresh && ph) [['VPD', a.vpd, ph.vpd, .15, 2], ['טמפרטורה', a.temp, ph.temp, 1.5, 1], ['לחות', a.rh, ph.rh, 5, 0]].forEach(([n, v, b, s, d]) => { if (band(v, b, s) === 'bad') al.push(['', n + ' ' + fmt(v, d) + ' – מחוץ ליעד']); });
-  if (!fresh) al.push(['', 'חיישן האוויר לא מדווח' + (a ? ' · ' + ago(a.t) : '')]);
+  if (!fresh0) al.push([useSey ? 'w' : '', 'חיישן האוויר של התחנה לא מדווח' + (a0 ? ' מאז ' + hm(a0.t) : '') + (useSey ? ' – מוצג חיישן Seymour' : '')]);
+  const mt = SD.D ? steerMatch(SD.D) : {}; ['S', 'N'].forEach((k) => { if (mt[k] != null && mt[k] < 0.4) al.push(['w', 'המשקל וחיישן ' + (k === 'S' ? 'מצע דרום' : 'מצע צפון') + ' לא זזים יחד (r ' + fmt(mt[k], 2) + ')']); });
   // plant
   const SA = SD.A;
   if (SA && SA.dry != null) { const tg = SD.d.tgt, b = SA.phase === 'P3' || SA.phase === 'P0' ? tg.p3 : tg.p2; out.push(k2('ייבוש ' + SA.phase, fmt(SA.dry, 1), '%', 'יעד ' + b[0] + '–' + b[1] + ' · מההשקיה האחרונה', SA.dry > b[1] + 3 ? 'bad' : SA.dry > b[1] ? 'warn' : 'good', COL.w)); }
@@ -120,7 +123,8 @@ async function load() {
     api('action=stations').then((j) => { M.st = j; }).catch(() => {}),
     api('action=grow&days=1').then((j) => { M.grow = j; }).catch(() => {}),
     api('action=eldar&days=9').then((j) => { M.ev = j.events || []; if (j.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, j.irr); store.set('irrcfg', IRR); } }).catch(() => {}),
-    (Date.now() - SD.at > 5 * 60000 ? api('action=plantweight&days=9').then((p) => { SD.pw = p.points || []; SD.at = Date.now(); }) : Promise.resolve()).catch(() => {}),
+    (Date.now() - SD.at > 5 * 60000 ? Promise.all([api('action=plantweight&days=9'), ...['S', 'N'].map((k) => seyKeys(SEY_DRAIN[k], 'soilMoisture', 9).then((x) => x.soilMoisture || []).catch(() => []))]).then(([p, sS, sN]) => { SD.pw = p.points || []; SD.subs = { S: sS, N: sN }; SD.at = Date.now(); }) : Promise.resolve()).catch(() => {}),
+    Promise.all([seyIn1(1, 't'), seyIn1(1, 'h')]).then(([t, h]) => { const a = t.filter((p) => p[1] != null).pop(), b = h.filter((p) => p[1] != null).pop(); M.sey = a && b ? { t: Math.max(a[0], b[0]), temp: +a[1], rh: +b[1], vpd: vpdOf(+a[1], +b[1]) } : null; }).catch(() => {}),
     eldarLoad(4).then((B) => { M.fills = B; }).catch(() => {}),
     api('action=feedalerts').then((j) => { M.hb = j.eldar || null; }).catch(() => {}),
   ]);
@@ -130,7 +134,7 @@ async function load() {
 /* crop steering of today: the phases, the full weight, the targets, now, and the suggested irrigation times */
 function steer() {
   SD.A = null; if (!SD.pw || !M.grow) return;
-  try { R.grow = M.grow; const D = steerDays(M.ev, SD.pw, 8); SD.D = D; SD.d = D[0]; SD.A = steerAdvice(D); } catch (e) { SD.A = null; }
+  try { R.grow = M.grow; const D = steerDays(M.ev, SD.pw, 8, SD.subs); SD.D = D; SD.d = D[0]; SD.A = steerAdvice(D); } catch (e) { SD.A = null; }
 }
 function drawSteer() {
   const el = $('stc'), A = SD.A, d = SD.d; if (!d) { $('sth').innerHTML = '<span class="ph">🌱 Crop steering</span><span>אין נתוני משקל</span>'; return; }
