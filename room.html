@@ -361,7 +361,7 @@ async function loadSteer(force) {
     const sub = (k) => mxGet('sm' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture', 9)).then((x) => x.soilMoisture || []).catch(() => []);
     const [e, p, sS, sN] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9')), sub('S'), sub('N')]);
     if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
-    STEER.days = steerDays(e.events, p.points, 8, { S: sS, N: sN });
+    STEER.days = steerDays(e.events, p.points, 8, { S: sS, N: sN }); await notesLoad();
   } catch (err) { STEER.at = 0; }
   if (!SEL.on) render(); if ($('dSteer') && $('dSteer').open) steerCard();
 }
@@ -385,10 +385,11 @@ function steerCard() {
   const d = D[Math.min(STEER.sel, D.length - 1)];
   const chips = '<div class="seg" style="flex-wrap:wrap;margin-bottom:8px">' + D.map((x, i) => '<button data-sd="' + i + '" class="' + (i === STEER.sel ? 'on' : '') + '">' + (i ? dm(x.L0) : 'היום') + '</button>').join('') + '</div>';
   const adv = STEER.sel === 0 ? steerAdvice(D) : null;
-  box.innerHTML = chips + (adv ? '<div class="card" style="margin:8px 0;padding:10px 12px;border-inline-start:4px solid var(--accent)"><b>💡 הצעות לזמני השקיה</b> <span class="muted small">· עכשיו ' + adv.phase + (adv.dry != null ? ' · ייבוש ' + fmt(adv.dry, 1) + '%' : '') + ' · מתעדכן לבד כל 2 דק׳</span><ul style="margin:6px 0 0;padding-inline-start:18px">' + adv.tips.map((x) => '<li class="small" style="margin:3px 0">' + x + '</li>').join('') + '</ul></div>' : '') + '<div id="steerChart"></div>' +
+  box.innerHTML = chips + (adv ? '<div class="card" style="margin:8px 0;padding:10px 12px;border-inline-start:4px solid var(--accent)"><b>💡 הצעות לזמני השקיה</b> <span class="muted small">· עכשיו ' + adv.phase + (adv.dry != null ? ' · ייבוש ' + fmt(adv.dry, 1) + '%' : '') + ' · מתעדכן לבד כל 2 דק׳</span><ul style="margin:6px 0 0;padding-inline-start:18px">' + adv.tips.map((x) => '<li class="small" style="margin:3px 0">' + x + '</li>').join('') + '</ul></div>' : '') + '<div id="steerChart"></div><div id="steerNotes"></div>' +
     steerTable(D) + '<div class="links" style="margin-top:8px"><button class="btn" id="stCsvDays">⬇ CSV – הימים</button><button class="btn" id="stCsvDay">⬇ CSV – משקל היום שנבחר</button></div>' + steerSettings();
   box.querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { STEER.sel = +b.dataset.sd; steerCard(); });
   steerChart($('steerChart'), d, adv); steerWire();
+  if ($('steerNotes')) notesBox($('steerNotes'), 'steer', d.L0 - 3600000, d.N0 > Date.now() ? d.L1 + 3600000 : d.N0 + 3600000, () => steerCard());
   $('stCsvDays').onclick = () => steerCsv(D, null); $('stCsvDay').onclick = () => steerCsv(D, d);
   // live: today's chart is redrawn with the newest weight and irrigations every 2 minutes while the card is open
   clearTimeout(STEER.tm);
