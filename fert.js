@@ -21,7 +21,10 @@ const ELEM_HE = { N: 'חנקן', P: 'זרחן', K: 'אשלגן', Ca: 'סידן',
    Taken from the fertilizer's own NH4 % when it is set in the library, else from the label of the known products: */
 const NH4_KNOWN = { 'Haifa Cal': 1.1, 'Haifa MAP': 12 };          // Haifa-Cal: 15.5% N = 14.4% NO3 + 1.1% NH4 · MAP: all its N is NH4
 // EC כמו בגיליון (Calculator!B6): סך כל היסודות כולל כלור ÷ 500 + 0.4 (המים)
-const EC_DIV = (typeof SET !== 'undefined' && SET.fert && Number(SET.fert.ecDiv)) || 500, EC_WATER = (typeof SET !== 'undefined' && SET.fert && SET.fert.ecWater != null && isFinite(SET.fert.ecWater)) ? Number(SET.fert.ecWater) : 0.4;   // both can be changed in the settings page
+// EC = all the elements (ppm) / a divider + the EC of the water. The divider is learned from the tank fills (EC measured by Eldar
+// against the doses – app.js, eldarBatches) once there are 8 fills or more; else the numbers from the settings page.
+const EC_K = (typeof store !== 'undefined' && store.get('ecK')) || null, EC_AUTO = !!(EC_K && EC_K.n >= 8 && EC_K.k > 200 && EC_K.k < 900 && !(typeof SET !== 'undefined' && SET.fert && SET.fert.ecManual));
+const EC_DIV = EC_AUTO ? EC_K.k : (typeof SET !== 'undefined' && SET.fert && Number(SET.fert.ecDiv)) || 500, EC_WATER = EC_AUTO ? 0 : (typeof SET !== 'undefined' && SET.fert && SET.fert.ecWater != null && isFinite(SET.fert.ecWater)) ? Number(SET.fert.ecWater) : 0.4;   // both can be changed in the settings page
 const ecOfPpm = (sum) => sum / EC_DIV + EC_WATER;
 const EC_MAIN = ['N', 'P', 'K', 'Ca', 'Mg', 'S'];
 
