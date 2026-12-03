@@ -127,6 +127,7 @@ async function load() {
     Promise.all([seyIn1(1, 't'), seyIn1(1, 'h')]).then(([t, h]) => { const a = t.filter((p) => p[1] != null).pop(), b = h.filter((p) => p[1] != null).pop(); M.sey = a && b ? { t: Math.max(a[0], b[0]), temp: +a[1], rh: +b[1], vpd: vpdOf(+a[1], +b[1]) } : null; }).catch(() => {}),
     eldarLoad(4).then((B) => { M.fills = B; }).catch(() => {}),
     api('action=feedalerts').then((j) => { M.hb = j.eldar || null; }).catch(() => {}),
+    notesLoad().catch(() => {}),
   ]);
   try { const s = ((M.st && M.st.stations) || []).find((x) => !x.hidden && x.sensors && x.sensors[1] && (!ROOM || String(x.room || '') === ROOM)); if (s) { const pts = (await stSensor(s.id, 1, 0, 2)).filter((p) => p[1] != null && isFinite(p[1])); M.dli = pts.length ? dliSum(pts, Date.now() - DAY, Date.now()) : null; } } catch (e) {}
   steer(); draw(); drawSteer();
