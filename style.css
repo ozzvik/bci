@@ -302,3 +302,20 @@ body.np-open { padding-bottom: 330px; }
 .stc.off { opacity: .55; }
 .rp { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
 .rp input { font: inherit; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; width: 150px; }
+
+/* ---------- opening / closing animations: the chart windows slide up and fade, the photo viewer fades, the cards unfold ---------- */
+@keyframes mxIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mxOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes mxUp { from { opacity: 0; transform: translateY(48px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes mxDown { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(48px) scale(.98); } }
+@keyframes lbIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes dtIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.mx { animation: mxIn .2s ease-out; }
+.mx .mxb { animation: mxUp .28s cubic-bezier(.2, .8, .2, 1); }
+.mx.out { animation: mxOut .2s ease-in forwards; pointer-events: none; }
+.mx.out .mxb { animation: mxDown .2s ease-in forwards; }
+.lightbox.on { animation: mxIn .2s ease-out; } .lightbox.on img { animation: lbIn .25s cubic-bezier(.2, .8, .2, 1); }
+.lightbox.out { animation: mxOut .18s ease-in forwards; }
+details.dt[open] > :not(summary) { animation: dtIn .25s ease-out; }
+details.dt.closing > :not(summary) { animation: mxOut .16s ease-in forwards; }
+@media (prefers-reduced-motion: reduce) { .mx, .mx .mxb, .mx.out, .mx.out .mxb, .lightbox.on, .lightbox.on img, .lightbox.out, details.dt[open] > :not(summary), details.dt.closing > :not(summary) { animation: none !important; } }
