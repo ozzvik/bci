@@ -410,7 +410,8 @@ function steerDays(events, points, nDays) {
     const wa = mn(wIn(Math.max(L1, last + 40 * 60000) - 10 * 60000, Math.max(L1, last + 40 * 60000) + 10 * 60000)), wb = mn(wIn(N0 - 10 * 60000, N0 + 5 * 60000)), dh = (N0 - Math.max(L1, last + 40 * 60000)) / 3600000;
     D.rateNight = wa != null && wb != null && dh > 2 ? Math.max(0, (wa - wb) / ref * 100 / dh) : null;
     // a jump of the scale (zeroed, the pot lifted) in the day makes the numbers of that day unreliable
-    D.jump = P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 50 * 60000 && Math.abs(p.w - P[i - 1].w) > ref * 0.03 && !shots.some((t) => t > P[i - 1].t - 5 * 60000 && t < p.t));
+    // (a gap in the readings – the scale showed 0 – and after it the weight moved more than an irrigation can move it)
+    D.jump = P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 40 * 60000 && Math.abs(p.w - P[i - 1].w) > Math.max(120, ref * 0.05));
     D.low = mn(wIn(L0, Math.min(N0, Date.now())));
     out.push(D);
   }
