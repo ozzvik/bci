@@ -23,6 +23,14 @@ function steerDays(events, points, nDays) {
   const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, c).points : mine;
   const P = C.filter((p) => p.w != null && isFinite(+p.w) && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w })).sort((a, b) => a.t - b.t);   // 0 = the scale was zeroed / lifted
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
+  // a step of the scale: within 12 minutes, with no irrigation then, the weight moves more than an irrigation can move it
+  // (the pot lifted or moved, the scale zeroed, water poured by hand). From that point the readings are shifted back by the
+  // step, so the dryback keeps its meaning; the day is marked.
+  const steps = [], nearShot = (a, b) => S.some((t) => t >= a - 5 * 60000 && t <= b + 2 * 60000);
+  for (let i = 0; i < P.length - 1; i++) for (let j = i + 1; j < P.length && P[j].t - P[i].t <= 12 * 60000; j++) {
+    const dw = P[j].w - P[i].w;
+    if (Math.abs(dw) > Math.max(150, P[i].w * 0.06) && !nearShot(P[i].t, P[j].t)) { steps.push({ t: P[j].t, dw }); for (let k = j; k < P.length; k++) P[k].w -= dw; P.splice(i + 1, j - i - 1); break; }
+  }
   const Lt = lightsOf(), on = hm2min(Lt.on), off = hm2min(Lt.off), out = [];
   const wIn = (a, b) => P.filter((p) => p.t >= a && p.t <= b), mx = (L) => L.length ? Math.max(...L.map((p) => p.w)) : null, mn = (L) => L.length ? Math.min(...L.map((p) => p.w)) : null;
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
@@ -63,7 +71,8 @@ function steerDays(events, points, nDays) {
     D.rateNight = wa != null && wb != null && dh > 2 ? Math.max(0, (wa - wb) / ref * 100 / dh) : null;
     // a jump of the scale (zeroed, the pot lifted) in the day makes the numbers of that day unreliable
     // (a gap in the readings – the scale showed 0 – and after it the weight moved more than an irrigation can move it)
-    D.jump = P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 40 * 60000 && Math.abs(p.w - P[i - 1].w) > Math.max(120, ref * 0.05));
+    D.steps = steps.filter((x) => x.t > L0 - 3600000 && x.t < N0);
+    D.jump = D.steps.length > 0 || P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 40 * 60000 && Math.abs(p.w - P[i - 1].w) > Math.max(120, ref * 0.05));
     D.low = mn(wIn(L0, Math.min(N0, Date.now())));
     out.unshift(D);
   }
@@ -103,7 +112,8 @@ function steerAdvice(D) {
   if (A.phase === 'P1') A.tips.push('P1 – להמשיך כל 15–20 דק׳ עד שהמשקל מגיע ל-' + fmt(fc) + ' g (עכשיו ' + fmt(wNow) + ')');
   A.tips.push('השקיה אחרונה: לפי היעד של השלב <b>' + hm(d.L1 - t.last * 3600000) + '</b> (' + t.last + ' ש׳ לפני כיבוי) · לפי קצב הייבוש שנמדד <b>' + hm(A.lastAt) + '</b> – כדי שהלילה יגיע ל-' + fmt(p3mid, 1) + '% (קצב לילה ' + fmt(rn, 2) + '%/ש׳, יום ' + fmt(rd, 2) + '%/ש׳)' + (lastShot && lastShot > A.lastAt + 20 * 60000 ? ' · <span style="color:var(--amber)">היום כבר הושקה ב-' + hm(lastShot) + ' – מאוחר יותר</span>' : ''));
   if (A.phase === 'P3') A.tips.push('P3 – בלי השקיות עד מחר ב-<b>' + hm(now < d.L0 ? A.firstAt : A.nextFirstAt) + '</b> · צפוי ייבוש לילה ~' + fmt(Math.min(40, (d.p3 ? d.p3.pct : A.dry || 0) + rn * Math.max(0, (d.N0 - Math.max(now, d.L1)) / 3600000)), 1) + '%');
-  const jd = D.slice(0, 3).find((x) => x.jump); if (jd) A.tips.push('<span style="color:var(--amber)">ב-' + dm(jd.L0) + ' המשקל קפץ באמצע היום (הראה 0 או הוזז) – המספרים של אותו יום פחות אמינים</span>');
+  (D[0].steps || []).forEach((x) => A.tips.push('<span style="color:var(--amber)">ב-' + hm(x.t) + ' המשקל ' + (x.dw > 0 ? 'עלה' : 'ירד') + ' בבת אחת ב-' + fmt(Math.abs(x.dw)) + ' גרם בלי השקיה מאלדר (העציץ הוזז, המשקל אופס, או השקיה ידנית?) – תוקן אוטומטית, החישוב ממשיך מהמשקל שלפני הקפיצה</span>'));
+  const jd = D.slice(D[0].steps && D[0].steps.length ? 1 : 0, 3).find((x) => x.jump); if (jd) A.tips.push('<span style="color:var(--amber)">ב-' + dm(jd.L0) + ' המשקל קפץ באמצע היום (הראה 0 או הוזז) – המספרים של אותו יום פחות אמינים</span>');
   const pr = D.find((x) => x.p3 && !x.p3.ongoing);
   if (pr) { const p3 = pr.p3.pct; if (p3 < t.p3[0]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מתחת ליעד: להקדים את ההשקיה האחרונה או להוריד פתיחה בסוף היום'); else if (p3 > t.p3[1]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מעל היעד: לאחר את ההשקיה האחרונה או להגדיל אותה'); }
   return A;
