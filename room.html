@@ -373,7 +373,7 @@ function steerTarget(id) { return Object.assign({}, STEER_DEF[id] || STEER_DEF.g
 function steerDays(events, points, nDays) {
   const dev = ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', c = (R.grow && R.grow.cycle) || store.get('cycle') || {};
   const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, c).points : mine;
-  const P = C.filter((p) => p.w != null && isFinite(+p.w)).map((p) => ({ t: Date.parse(p.at), w: +p.w })).sort((a, b) => a.t - b.t);
+  const P = C.filter((p) => p.w != null && isFinite(+p.w) && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w })).sort((a, b) => a.t - b.t);   // 0 = the scale was zeroed / lifted
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
   const Lt = lightsOf(), on = hm2min(Lt.on), off = hm2min(Lt.off), out = [];
   const wIn = (a, b) => P.filter((p) => p.t >= a && p.t <= b), mx = (L) => L.length ? Math.max(...L.map((p) => p.w)) : null, mn = (L) => L.length ? Math.min(...L.map((p) => p.w)) : null;
@@ -392,18 +392,25 @@ function steerDays(events, points, nDays) {
     const fc = pk[Math.min(1, pk.length - 1)] != null && pk.length >= 3 ? pk[1] : pk[0];
     let k1 = peak.findIndex((v) => v != null && v >= fc * 0.98); if (k1 < 0) k1 = shots.length - 1;
     D.fc = fc; D.p1 = { shots: k1 + 1, from: shots[0], to: shots[k1] };
-    const dr = []; for (let i = k1 + 1; i < shots.length; i++) if (pre[i] != null) dr.push((fc - pre[i]) / fc * 100);
+    const dr = []; for (let i = k1 + 1; i < shots.length; i++) if (pre[i] != null && peak[i - 1] != null) dr.push(Math.max(0, (peak[i - 1] - pre[i]) / peak[i - 1] * 100));
     D.p2 = dr.length ? { max: Math.max(...dr), avg: dr.reduce((a, b) => a + b, 0) / dr.length, shots: shots.length - k1 - 1 } : { max: null, avg: null, shots: shots.length - k1 - 1 };
     // the night: from the last shot to the first one next morning (or to now)
     const last = shots[shots.length - 1], nextFirst = S.find((t) => t >= N0 - 2 * 3600000 && t < N0 + 12 * 3600000);
-    const end = nextFirst ? mn(wIn(nextFirst - 20 * 60000, nextFirst + 2 * 60000)) : mn(wIn(last + 40 * 60000, Date.now()));
-    D.p3 = end != null ? { pct: (fc - end) / fc * 100, ongoing: !nextFirst } : null;
-    D.first = (shots[0] - L0) / 60000; D.last = (L1 - last) / 3600000; D.nextFirst = nextFirst || null; D.lastPeak = peak[peak.length - 1];
+    // the end of the night: just before the first irrigation; while it has not come – the readings of the last 15 min, but not in the first 45 min
+    // after the lights go on (the temperature jumps then and moves the scale): then the last 30 min before the lights went on
+    const md = (L) => { const v = L.map((p) => p.w).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+    const nowT = Date.now(), inJump = nowT > N0 && nowT < N0 + 45 * 60000;
+    const end = nextFirst ? mn(wIn(nextFirst - 20 * 60000, nextFirst + 2 * 60000)) : inJump ? md(wIn(N0 - 30 * 60000, N0)) : md(wIn(nowT - 16 * 60000, nowT));
+    const ref = peak[peak.length - 1] || fc; D.lastPeak = ref;
+    D.p3 = end != null && nowT > last + 40 * 60000 ? { pct: Math.max(0, (ref - end) / ref * 100), ongoing: !nextFirst, end } : null;
+    D.first = (shots[0] - L0) / 60000; D.last = (L1 - last) / 3600000; D.nextFirst = nextFirst || null;
     // drying speed (% of full an hour): with the lights on between P2 irrigations, and in the dark
-    const rd = []; for (let i = k1; i < shots.length - 1; i++) { const h = (shots[i + 1] - shots[i]) / 3600000; if (peak[i] != null && pre[i + 1] != null && h > 0.4) rd.push((peak[i] - pre[i + 1]) / fc * 100 / h); }
+    const rd = []; for (let i = k1; i < shots.length - 1; i++) { const h = (shots[i + 1] - shots[i]) / 3600000; if (peak[i] != null && pre[i + 1] != null && h > 0.75) rd.push(Math.max(0, (peak[i] - pre[i + 1]) / peak[i] * 100 / h)); }
     D.rateDay = rd.length ? rd.sort((a, b) => a - b)[Math.floor(rd.length / 2)] : null;
     const wa = mn(wIn(Math.max(L1, last + 40 * 60000) - 10 * 60000, Math.max(L1, last + 40 * 60000) + 10 * 60000)), wb = mn(wIn(N0 - 10 * 60000, N0 + 5 * 60000)), dh = (N0 - Math.max(L1, last + 40 * 60000)) / 3600000;
-    D.rateNight = wa != null && wb != null && dh > 2 ? Math.max(0, (wa - wb) / fc * 100 / dh) : null;
+    D.rateNight = wa != null && wb != null && dh > 2 ? Math.max(0, (wa - wb) / ref * 100 / dh) : null;
+    // a jump of the scale (zeroed, the pot lifted) in the day makes the numbers of that day unreliable
+    D.jump = P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 50 * 60000 && Math.abs(p.w - P[i - 1].w) > ref * 0.03 && !shots.some((t) => t > P[i - 1].t - 5 * 60000 && t < p.t));
     D.low = mn(wIn(L0, Math.min(N0, Date.now())));
     out.push(D);
   }
@@ -434,9 +441,12 @@ const med = (a) => { a = a.filter((v) => v != null && isFinite(v)).sort((x, y) =
 function steerAdvice(D) {
   const d = D[0], t = d.tgt, now = Date.now(), pts = d.pts && d.pts.length ? d.pts : null, prevFc = (D.find((x) => x.fc) || {}).fc;
   const fc = d.fc || prevFc; if (!fc) return null;
-  const rd = med(D.slice(0, 4).map((x) => x.rateDay)) || 0.8, rn = med(D.slice(1, 5).map((x) => x.rateNight)) || 0.35;
-  const last = d.pts && d.pts.length ? d.pts[d.pts.length - 1] : null, wNow = last ? last.w : null;
-  const A = { fc, rd, rn, now, wNow, nowT: last ? last.t : now, dry: wNow != null ? (fc - wNow) / fc * 100 : null, tips: [] };
+  const rd = med(D.slice(0, 5).filter((x) => !x.jump).map((x) => x.rateDay)) || 0.8, rn = med(D.slice(1, 6).filter((x) => !x.jump).map((x) => x.rateNight)) || 0.35;
+  // where the pot is now: against the weight right after the last irrigation (today's, or yesterday's last one)
+  const yd = D.find((x, i) => i > 0 && x.lastPeak), ref = d.shots.length ? (d.lastPeak || fc) : (yd ? yd.lastPeak : fc);
+  const inJump = now > d.L0 && now < d.L0 + 45 * 60000, md = (L) => { const v = L.map((p) => p.w).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  const lastPt = pts ? pts[pts.length - 1] : null, wNow = pts ? (inJump && !d.shots.length ? md(pts.filter((p) => p.t >= d.L0 - 30 * 60000 && p.t < d.L0)) : md(pts.filter((p) => p.t > now - 16 * 60000))) || (lastPt && lastPt.w) : null;
+  const A = { fc, ref, rd, rn, now, wNow, nowT: lastPt ? lastPt.t : now, dry: wNow != null ? Math.max(0, (ref - wNow) / ref * 100) : null, tips: [], inJump };
   const p2mid = (t.p2[0] + t.p2[1]) / 2, p3mid = (t.p3[0] + t.p3[1]) / 2, darkH = (d.N0 - d.L1) / 3600000, firstH = t.first / 60;
   A.interval = Math.round(p2mid / rd * 60);                                             // minutes between P2 irrigations for the P2 target
   const hOff = Math.max(0, Math.min(8, (p3mid - rn * darkH - rd * firstH) / rd));         // hours before lights off for the P3 target
@@ -450,14 +460,17 @@ function steerAdvice(D) {
   else if (now < A.lastAt + 30 * 60000 && now < d.L1) A.phase = 'P2'; else A.phase = 'P3';
   // the next irrigation: when the pot will have dried the P2 target since the last one (at today's drying speed)
   if (A.phase === 'P2' && lastShot && wNow != null) {
-    const dryNow = (fc - wNow) / fc * 100, left = Math.max(0, p2mid - dryNow);
+    const dryNow = A.dry || 0, left = Math.max(0, p2mid - dryNow);
     A.nextAt = Math.min(A.lastAt, now + left / rd * 3600000);
     A.tips.push((left > 0 ? 'השקיה הבאה בערך ב-<b>' + hm(A.nextAt) + '</b>' : 'הגיע זמן להשקות – הייבוש כבר ' + fmt(dryNow, 1) + '%') + ' · ריווח ב-P2: כל <b>' + A.interval + ' דק׳</b> (לייבוש ' + fmt(p2mid, 1) + '% בקצב ' + fmt(rd, 2) + '%/ש׳)');
   }
-  if (A.phase === 'P0') A.tips.push('השקיה ראשונה מומלצת ב-<b>' + hm(A.firstAt) + '</b> (' + t.first + ' דק׳ אחרי הדלקה) · ואז השקיות של P1 כל 15–20 דק׳ עד שהמשקל מפסיק לעלות');
+  if (A.phase === 'P0') A.tips.push(now < A.firstAt ? 'השקיה ראשונה: <b>' + hm(A.firstAt) + '</b> (' + t.first + ' דק׳ אחרי הדלקה) · ואז השקיות P1 כל 15–20 דק׳ עד שהמשקל מפסיק לעלות'
+    : 'ההשקיה הראשונה תוכננה ל-' + hm(A.firstAt) + ' – <b>עוד לא הגיעה בנתונים מאלדר</b>. MyField מוריד את הנתונים מהבקר באיחור של עד כחצי שעה; אם עד ' + hm(A.firstAt + 40 * 60000) + ' לא תופיע – לבדוק בבקר שתוכנית 15 רצה');
+  if (inJump) A.tips.push('<span class="muted">בשעה הראשונה אחרי הדלקת האורות הטמפרטורה קופצת והמשקל זז איתה – "עכשיו" מחושב מהמשקל של חצי השעה לפני ההדלקה</span>');
   if (A.phase === 'P1') A.tips.push('P1 – להמשיך כל 15–20 דק׳ עד שהמשקל מגיע ל-' + fmt(fc) + ' g (עכשיו ' + fmt(wNow) + ')');
-  A.tips.push('השקיה אחרונה מומלצת היום: <b>' + hm(A.lastAt) + '</b> – ' + fmt(hOff, 1) + ' ש׳ לפני כיבוי, כדי שהלילה יגיע ל-' + fmt(p3mid, 1) + '% (קצב לילה ' + fmt(rn, 2) + '%/ש׳, יום ' + fmt(rd, 2) + '%/ש׳)' + (lastShot && lastShot > A.lastAt + 20 * 60000 ? ' · <span style="color:var(--amber)">היום כבר הושקה ב-' + hm(lastShot) + ' – מאוחר יותר</span>' : ''));
+  A.tips.push('השקיה אחרונה: לפי היעד של השלב <b>' + hm(d.L1 - t.last * 3600000) + '</b> (' + t.last + ' ש׳ לפני כיבוי) · לפי קצב הייבוש שנמדד <b>' + hm(A.lastAt) + '</b> – כדי שהלילה יגיע ל-' + fmt(p3mid, 1) + '% (קצב לילה ' + fmt(rn, 2) + '%/ש׳, יום ' + fmt(rd, 2) + '%/ש׳)' + (lastShot && lastShot > A.lastAt + 20 * 60000 ? ' · <span style="color:var(--amber)">היום כבר הושקה ב-' + hm(lastShot) + ' – מאוחר יותר</span>' : ''));
   if (A.phase === 'P3') A.tips.push('P3 – בלי השקיות עד מחר ב-<b>' + hm(now < d.L0 ? A.firstAt : A.nextFirstAt) + '</b> · צפוי ייבוש לילה ~' + fmt(Math.min(40, (d.p3 ? d.p3.pct : A.dry || 0) + rn * Math.max(0, (d.N0 - Math.max(now, d.L1)) / 3600000)), 1) + '%');
+  const jd = D.slice(0, 3).find((x) => x.jump); if (jd) A.tips.push('<span style="color:var(--amber)">ב-' + dm(jd.L0) + ' המשקל קפץ באמצע היום (הראה 0 או הוזז) – המספרים של אותו יום פחות אמינים</span>');
   const pr = D.find((x) => x.p3 && !x.p3.ongoing);
   if (pr) { const p3 = pr.p3.pct; if (p3 < t.p3[0]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מתחת ליעד: להקדים את ההשקיה האחרונה או להוריד פתיחה בסוף היום'); else if (p3 > t.p3[1]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מעל היעד: לאחר את ההשקיה האחרונה או להגדיל אותה'); }
   return A;
@@ -499,7 +512,7 @@ function steerTable(D) {
   const c = (v, b, s) => '<td class="num ' + (v == null ? 'muted' : '') + '" style="color:var(--' + ({ good: 'green', warn: 'amber', bad: 'red' }[inBand(v, b, s)] || 'ink') + ')">' + (v == null ? '—' : fmt(v, 1) + '%') + '</td>';
   return '<div style="overflow-x:auto;margin-top:10px"><table class="ftab"><thead><tr><th>יום</th><th>שלב</th><th>ראשונה</th><th>P1</th><th>P2 מקס׳</th><th>אחרונה</th><th>P3 לילה</th><th>משקל מלא</th></tr></thead><tbody>' +
     D.map((d) => !d.shots.length ? '<tr><td>' + dm(d.L0) + '</td><td colspan="7" class="muted">אין השקיות</td></tr>' :
-      '<tr><td>' + dm(d.L0) + '</td><td class="small">' + esc(d.phase || '') + '</td><td class="num">' + hm(d.shots[0]) + '</td><td class="num">' + (d.p1 ? d.p1.shots + ' השק׳' : '—') + '</td>' + c(d.p2 && d.p2.max, d.tgt.p2, 1) +
+      '<tr><td>' + dm(d.L0) + (d.jump ? ' <span title="המשקל קפץ באמצע היום – פחות אמין" style="color:var(--amber)">⚠</span>' : '') + '</td><td class="small">' + esc(d.phase || '') + '</td><td class="num">' + hm(d.shots[0]) + '</td><td class="num">' + (d.p1 ? d.p1.shots + ' השק׳' : '—') + '</td>' + c(d.p2 && d.p2.max, d.tgt.p2, 1) +
       '<td class="num">' + hm(d.shots[d.shots.length - 1]) + ' <small class="muted">(' + fmt(d.last, 1) + ' ש׳)</small></td>' + c(d.p3 && d.p3.pct, d.tgt.p3, 2).replace('%</td>', '%' + (d.p3 && d.p3.ongoing ? ' <small class="muted">עכשיו</small>' : '') + '</td>') + '<td class="num">' + fmt(d.fc) + ' g</td></tr>').join('') +
     '</tbody></table></div><p class="muted small" style="margin:6px 2px 0">ירוק = ביעד של השלב, כתום = קרוב, אדום = רחוק. ייבוש = כמה אחוז ירד מהמשקל המלא של אותו יום. המשקל מתוקן לטמפרטורה; ביום של קפיצות טמפרטורה גדולות (הדלקת אורות) הדיוק כ-±1%.</p>';
 }
@@ -509,7 +522,7 @@ function steerChart(el, d, adv) {
   d = Object.assign({}, d, { fc: fcv });
   const W = el.clientWidth || 360, H = 250, L = 42, Rr = 10, T = 18, B = 20, t0 = d.L0 - 3600000, t1 = Math.max(d.N0 + 3600000, t0 + 6 * 3600000);
   const X = (t) => L + (t - t0) / (t1 - t0) * (W - L - Rr), tg = d.tgt;
-  const lo = Math.min(...d.pts.map((p) => p.w), d.fc * (1 - tg.p3[1] / 100)) - 10, hi = Math.max(...d.pts.map((p) => p.w), d.fc) + 10, Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const lo = Math.min(...d.pts.map((p) => p.w), (d.lastPeak || d.fc) * (1 - tg.p3[1] / 100)) - 10, hi = Math.max(...d.pts.map((p) => p.w), d.fc) + 10, Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" style="direction:ltr;display:block;width:100%">';
   const zone = (a, b, col, lab) => { a = Math.max(t0, a); b = Math.min(t1, b); if (b <= a) return; s += '<rect x="' + X(a).toFixed(1) + '" y="' + T + '" width="' + (X(b) - X(a)).toFixed(1) + '" height="' + (H - T - B) + '" fill="' + col + '" opacity=".13"/><text x="' + ((X(a) + X(b)) / 2).toFixed(1) + '" y="' + (T - 5) + '" text-anchor="middle" style="fill:' + col + ';font-weight:800;font-size:11px">' + lab + '</text>'; };
   const last = d.shots.length ? d.shots[d.shots.length - 1] : null;
@@ -521,7 +534,7 @@ function steerChart(el, d, adv) {
   const hl = (v, col, lab, dash) => { const y = Y(v).toFixed(1); s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y + '" y2="' + y + '" stroke="' + col + '" stroke-dasharray="' + (dash || '') + '" opacity=".8"/><text x="' + (L + 3) + '" y="' + (+y - 3) + '" style="fill:' + col + ';font-size:10px">' + lab + '</text>'; };
   hl(d.fc, 'var(--ink)', 'מלא ' + fmt(d.fc) + ' g', '');
   hl(d.fc * (1 - tg.p2[1] / 100), '#3ddc97', 'P2 עד ' + tg.p2[1] + '%', '5 4');
-  const y3a = Y(d.fc * (1 - tg.p3[0] / 100)), y3b = Y(d.fc * (1 - tg.p3[1] / 100)), xs = X(Math.max(t0, last || (adv && adv.lastAt) || d.L1));
+  const p3ref = d.lastPeak || d.fc, y3a = Y(p3ref * (1 - tg.p3[0] / 100)), y3b = Y(p3ref * (1 - tg.p3[1] / 100)), xs = X(Math.max(t0, last || (adv && adv.lastAt) || d.L1));
   s += '<rect x="' + xs.toFixed(1) + '" y="' + y3a.toFixed(1) + '" width="' + (W - Rr - xs).toFixed(1) + '" height="' + (y3b - y3a).toFixed(1) + '" fill="#9d8cff" opacity=".22"/><text x="' + (W - Rr - 3) + '" y="' + (y3b + 11).toFixed(1) + '" text-anchor="end" style="fill:#9d8cff;font-size:10px">יעד P3 ' + tg.p3[0] + '–' + tg.p3[1] + '%</text>';
   niceTicks(lo, hi, 4).forEach((v) => { const y = Y(v); if (y < T || y > H - B) return; s += '<text x="' + (L - 4) + '" y="' + y.toFixed(1) + '" dy="3.5" text-anchor="end" style="fill:var(--muted);font-size:10px">' + fmt(v) + '</text>'; });
   for (let t = d.L0; t <= t1; t += 3 * 3600000) s += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + hm(t) + '</text>';
@@ -531,7 +544,7 @@ function steerChart(el, d, adv) {
   if (adv && adv.wNow != null) {
     // now: where the pot is; the dashed line = where it goes at today's drying speed; the marks = the suggested irrigation times
     const xn = X(adv.nowT), yn = Y(adv.wNow);
-    const proj = (until, rate) => { const te = Math.min(t1, until); if (te <= adv.nowT) return; const we = adv.wNow - adv.fc * rate / 100 * (te - adv.nowT) / 3600000; s += '<line x1="' + xn.toFixed(1) + '" y1="' + yn.toFixed(1) + '" x2="' + X(te).toFixed(1) + '" y2="' + Y(Math.max(lo, we)).toFixed(1) + '" stroke="' + COL.w + '" stroke-dasharray="4 4" stroke-width="1.6" opacity=".9"/>'; };
+    const proj = (until, rate) => { const te = Math.min(t1, until); if (te <= adv.nowT) return; const we = adv.wNow - adv.ref * rate / 100 * (te - adv.nowT) / 3600000; s += '<line x1="' + xn.toFixed(1) + '" y1="' + yn.toFixed(1) + '" x2="' + X(te).toFixed(1) + '" y2="' + Y(Math.max(lo, we)).toFixed(1) + '" stroke="' + COL.w + '" stroke-dasharray="4 4" stroke-width="1.6" opacity=".9"/>'; };
     if (adv.phase === 'P2' && adv.nextAt) proj(adv.nextAt, adv.rd); else if (adv.phase === 'P3') proj(Math.min(d.L1, d.N0), adv.rd), proj(d.N0, adv.rn); else if (adv.phase === 'P0') proj(adv.firstAt, adv.rd);
     const mark = (t, col, lab, row) => { if (!t || t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="1.6" stroke-dasharray="6 3"/><text x="' + (+x + 3) + '" y="' + (T + 12 + row * 12) + '" style="fill:' + col + ';font-size:10.5px;font-weight:700">' + lab + '</text>'; };
     if (adv.phase === 'P0') mark(adv.firstAt, '#f5b942', 'ראשונה ' + hm(adv.firstAt), 0);
