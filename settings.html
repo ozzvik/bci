@@ -73,10 +73,10 @@
     <div class="sc"><h3>📤 ייצוא כל הנתונים לניתוח</h3><p>קובץ ZIP אחד עם כל מה שנאסף בטווח: משקל ואוויר מהתחנות, השקיות, EC וקרינה, אקלים, נקז, מצע וספקטרום מ-Seymour, ויעדי השלבים והכיולים. מעלים את הקובץ ל-Claude בצ'אט ושואלים.</p>
       <div class="seg2" id="xDays"><button data-v="1">יום</button><button data-v="3">3 ימים</button><button data-v="7" class="on">שבוע</button><button data-v="14">14 יום</button><button data-v="30">30 יום</button></div>
       <div class="links" style="margin-top:10px"><button class="btn primary" id="xGo">⬇ ייצוא לניתוח (ZIP מלא)</button><button class="btn" id="xAi">✨ ייצוא לג'מיני / ChatGPT</button></div><p class="muted small" style="margin-top:6px">לג'מיני / ChatGPT: שני קבצים קטנים – טבלה עם שורה כל 15 דקות ועמודה לכל מדד, וקובץ טקסט עם ההקשר. מעלים את שניהם יחד.</p><div class="muted small" id="xMsg" style="margin-top:6px"></div></div>
-    <div class="sc"><h3>שלבי האצווה</h3><p>היעדים של כל שלב (טווח מינימום–מקסימום) ותוכנית הדישון שלו. בכל שלב ספירת הימים מתחילה מ-1 לפי תאריך ההתחלה שלו בדף האצווה.</p><div id="stages"></div></div>
+    <div class="sc"><h3>שלבי האצווה</h3><p>היעדים של כל שלב (טווח מינימום–מקסימום) ותוכנית הדישון שלו. יעדי הייבוש (P2 בין השקיות, P3 בלילה) נקבעים בכרטיס ה-Crop steering בדף החדר. בכל שלב ספירת הימים מתחילה מ-1 לפי תאריך ההתחלה שלו בדף האצווה.</p><div id="stages"></div></div>
     <div class="sc"><h3>תתי-השלבים של ההפרחה</h3><p>לפי שבוע הפריחה. השבוע האחרון ממשיך עד הייבוש.</p><div id="subs"></div><div class="links" style="margin-top:8px"><button class="btn" id="addSub">➕ תת-שלב</button></div></div>
     <div class="sc"><h3>חישוב EC במחשבון הדישון</h3><p>EC = סך כל היסודות (ppm) ÷ מחלק + EC של המים.</p>
-      <div class="rng"><label><span>מחלק</span><input type="number" step="1" min="100" id="ecDiv"></label><label><span>EC המים</span><input type="number" step="0.05" min="0" id="ecWater"></label></div></div>
+      <div class="rng"><label><span>מחלק</span><input type="number" step="1" min="100" id="ecDiv"></label><label><span>EC המים</span><input type="number" step="0.05" min="0" id="ecWater"></label></div><p class="small muted" id="ecAuto" style="margin-top:6px"></p></div>
     <div class="links"><button class="btn" id="resetRecipe">↺ חזרה לערכי ברירת המחדל</button></div>
   </section>
 
@@ -130,7 +130,7 @@ function showTab(t) { ['data', 'look', 'access', 'dev'].forEach((k) => $('t-' + 
 $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); };
 
 /* ---------- data: stages + sub-phases ---------- */
-const RANGES = [['vpd', 'VPD', 0.05], ['temp', 'טמפ׳', 0.5], ['rh', 'לחות %', 1], ['db', 'ייבוש %', 1]];
+const RANGES = [['vpd', 'VPD', 0.05], ['temp', 'טמפ׳', 0.5], ['rh', 'לחות %', 1]];   // the dryback targets (P2 / P3) are set in the crop steering card of the room
 function rangesHtml(o, path) {
   const vb = vpdBand(o);
   return '<div class="rng">' + RANGES.map(([k, n, st]) => k === 'vpd' ? '<label title="מחושב מהטמפרטורה והלחות: הקר והלח ביותר עד החם והיבש ביותר"><span>VPD <small>(מחושב)</small></span><b class="vpdc" data-p="' + path + '" style="direction:ltr;color:var(--ink)">' + (vb ? vb[0].toFixed(2) + '–' + vb[1].toFixed(2) : '—') + '</b></label>' : '<label><span>' + n + '</span><input type="number" step="' + st + '" data-p="' + path + '" data-k="' + k + '" data-i="0" value="' + ((o[k] || [])[0] ?? '') + '" aria-label="' + n + ' מינימום">–<input type="number" step="' + st + '" data-p="' + path + '" data-k="' + k + '" data-i="1" value="' + ((o[k] || [])[1] ?? '') + '" aria-label="' + n + ' מקסימום"></label>').join('') +
@@ -144,6 +144,7 @@ function renderData() {
     '<span class="wk">שבוע<input type="number" step="1" min="1" data-p="subs.' + i + '" data-k="from" value="' + s.from + '" aria-label="משבוע">–<input type="number" step="1" min="1" data-p="subs.' + i + '" data-k="to" value="' + (s.to >= 99 ? '' : s.to) + '" placeholder="∞" aria-label="עד שבוע"></span>' +
     (D.subs.length > 1 ? '<button class="x" data-del="' + i + '" aria-label="מחק">✕</button>' : '') + '</div>' + rangesHtml(s, 'subs.' + i) + '</div>').join('');
   $('ecDiv').value = D.fert.ecDiv; $('ecWater').value = D.fert.ecWater;
+  const ek = store.get('ecK'); if ($('ecAuto')) $('ecAuto').innerHTML = ek && ek.n >= 8 ? '✓ בפועל המחלק נלמד מהמילויים של אלדר: <b>' + ek.k + '</b> (מ-' + ek.n + ' מילויים, EC המים 0) – הערכים כאן משמשים רק כשאין מספיק מילויים' : 'כשיהיו 8 מילויים עם EC מאלדר המחלק ילמד אוטומטית';
 }
 const target = (path) => { const [k, i] = path.split('.'); return D[k][+i]; };
 $('t-data').addEventListener('input', (e) => {
