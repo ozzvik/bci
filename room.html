@@ -131,7 +131,9 @@ function rubrics() {
     add('אוויר', 'vpd', 'VPD', fresh ? fmt(a.vpd, 2) : '—', 'kPa', ph ? 'יעד ' + ph.vpd[0] + '–' + ph.vpd[1] : '', fresh && ph ? band(a.vpd, ph.vpd, .15) : fresh ? '' : 'off');
     add('אוויר', 'temp', 'טמפרטורה', fresh ? fmt(a.temp, 1) : '—', '°C', ph ? 'יעד ' + ph.temp[0] + '–' + ph.temp[1] : '', fresh && ph ? band(a.temp, ph.temp, 1.5) : '');
     add('אוויר', 'rh', 'לחות', fresh ? fmt(a.rh) : '—', '%', ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '', fresh && ph ? band(a.rh, ph.rh, 5) : '');
-    add('צמח ומשקל', 'db', 'ייבוש', P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P.db != null && P.db >= P.lim ? 'bad' : '');
+    const SN = STEER.days ? steerNow(STEER.days) : null;   // the same dryback as the crop steering, the monitor and the batch page
+    if (SN) add('צמח ומשקל', 'steer|dry', 'ייבוש מההשקיה האחרונה', fmt(SN.dry, 1), '%', 'יעד ' + SN.band[0] + '–' + SN.band[1] + ' (' + SN.phase + ')' + (SN.full != null ? ' · מהמלא ' + fmt(SN.full, 1) + '%' : '') + (SN.last ? ' · השקיה ' + hm(SN.last) : '') + (SN.steps ? ' · ⚠ קפיצה במשקל תוקנה' : ''), SN.cls);
+    else add('צמח ומשקל', 'db', 'ייבוש', P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P.db != null && P.db >= P.lim ? 'bad' : '');
     add('צמח ומשקל', 'w', 'משקל', P.w != null ? fmt(P.w) : '—', 'g', P.t ? ago(P.t) : '');
   }
   myStations().forEach((s) => {
