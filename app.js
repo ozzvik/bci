@@ -162,6 +162,8 @@ function chart(el, o) {
     if (d) s += '<path d="' + d + '" fill="none" stroke="' + se.color + '" stroke-width="' + (se.width || 1.8) + '"' + (se.dash ? ' stroke-dasharray="' + se.dash + '"' : '') + ' stroke-linejoin="round" stroke-linecap="round"/>';
   });
   (o.markers || []).forEach((m) => { const X = x(m.t).toFixed(1); s += '<line x1="' + X + '" x2="' + X + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + m.color + '" stroke-opacity=".3"/><circle cx="' + X + '" cy="' + (T + 5) + '" r="4" fill="' + m.color + '"/>'; });
+  // notes: an amber dashed line with 📝 and its number (the list with the texts is under the chart)
+  (o.notes || []).forEach((n, k) => { if (n.t < o.t0 || n.t > o.t1) return; const X = x(n.t).toFixed(1); s += '<line x1="' + X + '" x2="' + X + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f5b942" stroke-width="1.5" stroke-dasharray="5 3"/><text x="' + X + '" y="' + (T + 12) + '" text-anchor="middle" style="font-size:12px">📝</text><text x="' + (+X + 9) + '" y="' + (T + 12) + '" style="fill:#f5b942;font-size:10px;font-weight:800">' + (k + 1) + '</text>'; });
   s += '<line class="cx" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--muted)" stroke-dasharray="3 3" style="display:none"/><circle class="cd" r="4.5" fill="var(--card)" stroke="var(--green)" stroke-width="2" style="display:none"/>';
   s += '<rect x="' + L + '" y="0" width="' + (W - L - R) + '" height="' + H + '" fill="transparent"/></svg>' + (o.tip ? '<div class="tip" style="display:none"></div>' : '');
   el.innerHTML = s;
@@ -573,13 +575,44 @@ function metricOf(key, meta) {
   return null;
 }
 /** opens the big view of a metric. ph = the targets in force (for the green band). */
+/* ---------- notes on the charts: a moment and a text ("added 2 big dehumidifiers"), per room – on every chart of the room,
+   or only on the chart it was written on ---------- */
+const NOTES = { room: null, list: null, at: 0 };
+const noteRoom = () => { try { return new URLSearchParams(location.search).get('r') || store.get('lastRoom') || ''; } catch (e) { return ''; } };
+async function notesLoad(force) {
+  const room = noteRoom();
+  if (!force && NOTES.room === room && NOTES.list && Date.now() - NOTES.at < 2 * 60000) return NOTES.list;
+  try { const j = await api('action=chartnotes&room=' + encodeURIComponent(room)); NOTES.room = room; NOTES.list = j.notes || []; NOTES.at = Date.now(); } catch (e) { NOTES.list = NOTES.list || []; }
+  return NOTES.list;
+}
+const notesIn = (t0, t1, key) => (NOTES.list || []).filter((n) => n.t >= t0 && n.t <= t1 && (!n.keys || !n.keys.length || !key || n.keys.includes(key)));
+/** the list of the notes of a chart + "add a note" (box = an element; key = this chart; redraw = draws the chart again) */
+function notesBox(box, key, t0, t1, redraw) {
+  const L = notesIn(t0, t1, key), pad = (n) => String(n).padStart(2, '0'), nowLocal = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  box.innerHTML = (L.length ? '<div class="small" style="margin:6px 0 4px">' + L.map((n, k) => '<div style="display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid var(--line)"><b style="color:#f5b942">📝' + (k + 1) + '</b><span class="muted">' + dm(n.t) + ' ' + hm(n.t) + '</span><span style="flex:1">' + esc(n.text) + (n.keys && n.keys.length ? ' <span class="muted">(רק בגרף הזה)</span>' : '') + (n.by ? ' <span class="muted">· ' + esc(n.by) + '</span>' : '') + '</span>' +
+    ((isManager() || (USER && n.by === USER.name)) ? '<button class="linkbtn" data-ndel="' + esc(n.id) + '" style="background:none;border:0;color:var(--muted);cursor:pointer" aria-label="מחק הערה">✕</button>' : '') + '</div>').join('') + '</div>' : '') +
+    '<button class="btn" data-nadd style="margin-top:4px">📝 הוסף הערה לגרף</button><div data-nform hidden style="margin-top:6px;display:grid;gap:6px">' +
+    '<input type="datetime-local" data-nt style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px">' +
+    '<textarea data-ntx rows="2" maxlength="300" placeholder="מה קרה? למשל: הוכנסו 2 יבשנים גדולים לחדר" style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px"></textarea>' +
+    '<label class="small"><input type="checkbox" data-nonly> רק בגרף הזה (בלי סימון – יופיע בכל הגרפים של החדר)</label><div style="display:flex;gap:6px"><button class="btn primary" data-nsave>שמור</button><button class="btn" data-ncancel>ביטול</button><span class="muted small" data-nmsg></span></div></div>';
+  const q = (a) => box.querySelector('[' + a + ']');
+  q('data-nadd').onclick = () => { q('data-nform').hidden = false; q('data-nadd').hidden = true; q('data-nt').value = nowLocal(); q('data-ntx').focus(); };
+  q('data-ncancel').onclick = () => { q('data-nform').hidden = true; q('data-nadd').hidden = false; };
+  q('data-nsave').onclick = async () => {
+    const t = Date.parse(q('data-nt').value), text = q('data-ntx').value.trim(); if (!isFinite(t) || !text) { q('data-nmsg').textContent = 'צריך זמן וטקסט'; return; }
+    q('data-nmsg').textContent = 'שומר…';
+    try { await apiPost({ action: 'chartnote', room: noteRoom(), t, text, keys: q('data-nonly').checked ? [key] : [], by: USER ? USER.name : '' }); track('note', key); await notesLoad(true); redraw(); }
+    catch (e) { q('data-nmsg').textContent = 'לא נשמר – ' + e.message; }
+  };
+  box.querySelectorAll('[data-ndel]').forEach((b) => b.onclick = async () => { if (!confirm('למחוק את ההערה?')) return; try { await apiPost({ action: 'chartnote', del: b.dataset.ndel }); await notesLoad(true); redraw(); } catch (e) { alert(e.message); } });
+}
 function openMetric(key, ph, meta) {
   const M = metricOf(key, meta); if (!M) return;
   track('chart', key);
   const ov = document.createElement('div'); ov.className = 'mx';
   ov.innerHTML = '<div class="mxb"><div class="mxh"><b><span class="dot" style="background:' + M.color + '"></span>' + esc(M.name) + ' <small>' + esc(M.unit) + '</small></b><span class="fl"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div>' +
     '<div class="seg rng" id="mxR"></div><div class="mxd" id="mxD" hidden><label>מ<input type="date" id="mxF"></label><label>עד<input type="date" id="mxT"></label><button class="btn" id="mxGo">הצג</button></div>' +
-    '<div class="mxv" id="mxV">טוען…</div><div class="chart" id="mxC"></div><div class="mxs" id="mxS"></div>' +
+    '<div class="mxv" id="mxV">טוען…</div><div class="chart" id="mxC"></div><div id="mxN"></div><div class="mxs" id="mxS"></div>' +
     '<div class="links"><button class="btn primary" id="mxCsv">⬇ ייצוא CSV</button></div></div>';
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   const close = () => { ov.remove(); document.body.style.overflow = ''; };
@@ -597,7 +630,8 @@ function openMetric(key, ph, meta) {
     const mn = arrMin(v), mx = arrMax(v), avg = v.reduce((a, b) => a + b, 0) / v.length, pad = (mx - mn) * 0.1 || Math.abs(mx) * 0.05 || 1, b = ph && M.band && ph[M.band];
     const lo = Math.min(mn, b ? b[0] : mn) - pad, hi = Math.max(mx, b ? b[1] : mx) + pad, last = P2[P2.length - 1];
     $('mxV').innerHTML = '<b>' + fmt(last[1], M.d) + '</b> ' + esc(M.unit) + ' <span class="muted small">' + dm(last[0]) + ' ' + hm(last[0]) + (from == null && Date.now() - last[0] > 30 * 60000 && !M.dots ? ' · ⚠ ' + ago(last[0]) : '') + '</span>';
-    chart($('mxC'), { t0, t1, height: Math.min(360, Math.max(220, window.innerHeight * 0.4)), tip: false, yl: { min: lo, max: hi, fmt: (x) => fmt(x, M.d) }, bands: b ? [[b[0], b[1], 'color-mix(in srgb, var(--green) 14%, transparent)']] : [],
+    notesBox($('mxN'), key, t0, t1, draw);
+    chart($('mxC'), { t0, t1, notes: notesIn(t0, t1, key), height: Math.min(360, Math.max(220, window.innerHeight * 0.4)), tip: false, yl: { min: lo, max: hi, fmt: (x) => fmt(x, M.d) }, bands: b ? [[b[0], b[1], 'color-mix(in srgb, var(--green) 14%, transparent)']] : [],
       series: [{ pts: P2, color: M.color, gap: M.dots ? 4 * DAY : 40 * 60000, width: 2 }],
       markers: M.dots ? P2.map((p) => ({ t: p[0], color: M.color })) : undefined,
       onHover: (t) => { let best = null, bd = Infinity; P2.forEach((p) => { const d = Math.abs(p[0] - t); if (d < bd) { bd = d; best = p; } }); if (!best) return null; $('mxV').innerHTML = '<b>' + fmt(best[1], M.d) + '</b> ' + esc(M.unit) + ' <span class="muted small">' + dm(best[0]) + ' ' + hm(best[0]) + '</span>'; return { t: best[0], v: best[1] }; } });
@@ -621,7 +655,7 @@ function openMetric(key, ph, meta) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'bci_' + String(key).replace(/[^\w]+/g, '_') + '_' + dayKey(t0) + '_' + dayKey(t1) + '.csv';
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   };
-  seg(); load();
+  seg(); load(); notesLoad().then(() => { if (pts.length) draw(); });
 }
 /** several metrics on one chart and one time axis. Every line is drawn on its own scale (its min..max over the range),
     the hover shows all the real values at that moment. items: [{key, meta}] */
@@ -633,7 +667,7 @@ function openMulti(items, ph) {
   const ov = document.createElement('div'); ov.className = 'mx';
   ov.innerHTML = '<div class="mxb"><div class="mxh"><b>' + L.length + ' גרפים משותפים</b><span class="fl"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div>' +
     '<div class="seg rng" id="muR"></div><div class="mxd" id="muD" hidden><label>מ<input type="date" id="muF"></label><label>עד<input type="date" id="muT"></label><button class="btn" id="muGo">הצג</button></div>' +
-    '<div class="mul" id="muL"></div><div class="chart" id="muC"></div><div class="muted small" id="muW" style="margin-top:6px">כל קו בסקאלה שלו – הגובה מראה מגמה, הערכים האמיתיים בכרטיסים למעלה</div></div>';
+    '<div class="mul" id="muL"></div><div class="chart" id="muC"></div><div id="muN"></div><div class="muted small" id="muW" style="margin-top:6px">כל קו בסקאלה שלו – הגובה מראה מגמה, הערכים האמיתיים בכרטיסים למעלה</div></div>';
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   const close = () => { ov.remove(); document.body.style.overflow = ''; };
   ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); };
@@ -655,7 +689,8 @@ function openMulti(items, ph) {
     });
     cards(inR.map((P) => P[P.length - 1]), null);
     if (!series.length) { $('muC').innerHTML = '<div class="msg">אין נתונים בטווח הזה</div>'; return; }
-    chart($('muC'), { t0, t1, height: Math.min(380, Math.max(230, window.innerHeight * 0.42)), tip: false, yl: { min: 0, max: 1, fmt: () => '' }, series,
+    if ($('muN')) notesBox($('muN'), 'multi', t0, t1, draw);
+    chart($('muC'), { t0, t1, notes: notesIn(t0, t1, 'multi'), height: Math.min(380, Math.max(230, window.innerHeight * 0.42)), tip: false, yl: { min: 0, max: 1, fmt: () => '' }, series,
       onHover: (t) => { const vals = inR.map((P, i) => near(P, t, L[i].M.dots ? 2 * DAY : 45 * 60000)); cards(vals, t); return { t, v: 0.5 }; } });
   };
   const load = async () => {
