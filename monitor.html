@@ -86,8 +86,8 @@ function draw() {
   if (!fresh0) al.push([useSey ? 'w' : '', 'חיישן האוויר של התחנה לא מדווח' + (a0 ? ' מאז ' + hm(a0.t) : '') + (useSey ? ' – מוצג חיישן Seymour' : '')]);
   const mt = SD.D ? steerMatch(SD.D) : {}; ['S', 'N'].forEach((k) => { if (mt[k] != null && mt[k] < 0.4) al.push(['w', 'המשקל וחיישן ' + (k === 'S' ? 'מצע דרום' : 'מצע צפון') + ' לא זזים יחד (r ' + fmt(mt[k], 2) + ')']); });
   // plant
-  const SA = SD.A;
-  if (SA && SA.dry != null) { const tg = SD.d.tgt, b = SA.phase === 'P3' || SA.phase === 'P0' ? tg.p3 : tg.p2; out.push(k2('ייבוש ' + SA.phase, fmt(SA.dry, 1), '%', 'יעד ' + b[0] + '–' + b[1] + ' · מההשקיה האחרונה', SA.dry > b[1] + 3 ? 'bad' : SA.dry > b[1] ? 'warn' : 'good', COL.w)); }
+  const SN = SD.D ? steerNow(SD.D) : null;
+  if (SN) out.push(k2('ייבוש מההשקיה האחרונה', fmt(SN.dry, 1), '%', 'יעד ' + SN.band[0] + '–' + SN.band[1] + ' (' + SN.phase + ')' + (SN.full != null ? ' · מהמלא ' + fmt(SN.full, 1) + '%' : ''), SN.cls, COL.w));
   else out.push(k2('ייבוש', P && P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P && P.db != null && ph ? (P.db > ph.db[1] + 3 ? 'bad' : P.db > ph.db[1] ? 'warn' : 'good') : 'off', COL.w));
   // irrigation (Eldar)
   const S = M.ev.filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((x, y) => x - y), last = S[S.length - 1], d0 = new Date().setHours(0, 0, 0, 0);
