@@ -99,7 +99,11 @@ function draw() {
   ((M.st && M.st.stations) || []).filter((s) => !s.hidden && (!ROOM || String(s.room || '') === ROOM)).forEach((s) => { if (!s.last || Date.now() - Date.parse(s.last) > 20 * 60000) al.push(['w', (s.name || s.id) + ' לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : '')]); });
   (typeof ELDAR_AL !== 'undefined' ? ELDAR_AL : []).filter((x) => f && Math.abs(x.t - f.t) < 60000 && Date.now() - x.t < 12 * 3600000).forEach((x) => x.items.filter((i) => i.lvl === 'bad').slice(0, 2).forEach((i) => al.push(['', '🧪 ' + i.msg])));
   if (M.hb && Date.now() - Date.parse(M.hb.at) > 3 * 3600000) al.push(['', '🔌 אין נתונים מאלדר ' + ago(Date.parse(M.hb.at))]);
-  else { const le = Math.max(0, ...M.ev.map((e) => Date.parse(e.at) || 0)); if (le && Date.now() - le > 3 * 3600000) al.push(['', '🔌 יומן האירועים של אלדר (1303) לא ירד ' + ago(le)]); }
+  else {
+    // no irrigation at all in the 3 hours after the lights went on (the night has none – that is normal)
+    const Lt = lightsOf(), L0 = new Date().setHours(0, 0, 0, 0) + hm2min(Lt.on) * 60000, L1 = new Date().setHours(0, 0, 0, 0) + hm2min(Lt.off) * 60000, le = Math.max(0, ...M.ev.map((e) => Date.parse(e.at) || 0));
+    if (Date.now() > L0 + 3 * 3600000 && Date.now() < L1 && le < L0) al.push(['', '🔌 אין אף השקיה מאלדר מאז הדלקת האורות – לבדוק שהבקר משקה ושה-MyField מוריד נתונים']);
+  }
   $('al').innerHTML = al.length ? al.slice(0, 6).map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') : '<span class="ok">✓ הכול תקין</span>';
   $('up').textContent = 'עודכן ' + hm(Date.now());
 }
