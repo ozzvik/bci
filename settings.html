@@ -247,7 +247,7 @@ $('save').onclick = async () => {
   try {
     const firstMgr = !hasUsers() && D.users.find((u) => u.role === 'manager');
     const r = await apiPost({ action: 'saveappsettings', pin, recipe: { stages: D.stages, subs }, look: D.look, layout: D.layout, fert: D.fert, users: D.users.map((u) => ({ id: u.id, name: u.name.trim(), role: u.role, pin: u.pin || '' })), workerPages: D.workerPages });
-    SET = r; store.set('appset', r); PIN = pin; $('pin').value = '';
+    SET = r; store.set('appset', r); PIN = pin; $('pin').value = ''; store.set('feedplan', null);   // the dosing plan is sent again from the next room page
     if (firstMgr) { USER = { id: firstMgr.id, name: firstMgr.name.trim(), role: 'manager' }; store.set('user', USER); }   // the one who created the first manager stays signed in here
     D.users = clone(r.users || []); dirty = false; $('dirty').textContent = ''; $('pin').hidden = !hasUsers();
     applyLook(); renderAccess(); say('ההגדרות נשמרו ✓ – הן חלות בכל המכשירים (בטלפונים אחרים אחרי רענון)');
