@@ -121,7 +121,7 @@ async function photos() {
 async function load() {
   await Promise.all([
     api('action=stations').then((j) => { M.st = j; }).catch(() => {}),
-    api('action=grow&days=1').then((j) => { M.grow = j; }).catch(() => {}),
+    api('action=grow&days=1').then((j) => { M.grow = j; if (!M.fp) { M.fp = 1; feedPlanPush(j.cycle); } }).catch(() => {}),
     api('action=eldar&days=9').then((j) => { M.ev = j.events || []; if (j.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, j.irr); store.set('irrcfg', IRR); } }).catch(() => {}),
     (Date.now() - SD.at > 5 * 60000 ? Promise.all([api('action=plantweight&days=9'), ...['S', 'N'].map((k) => seyKeys(SEY_DRAIN[k], 'soilMoisture', 9).then((x) => x.soilMoisture || []).catch(() => []))]).then(([p, sS, sN]) => { SD.pw = p.points || []; SD.subs = { S: sS, N: sN }; SD.at = Date.now(); }) : Promise.resolve()).catch(() => {}),
     Promise.all([seyIn1(1, 't'), seyIn1(1, 'h')]).then(([t, h]) => { const a = t.filter((p) => p[1] != null).pop(), b = h.filter((p) => p[1] != null).pop(); M.sey = a && b ? { t: Math.max(a[0], b[0]), temp: +a[1], rh: +b[1], vpd: vpdOf(+a[1], +b[1]) } : null; }).catch(() => {}),
