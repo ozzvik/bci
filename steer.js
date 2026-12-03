@@ -27,7 +27,8 @@ function steerDays(events, points, nDays, subs) {
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
   // a step of the scale: within 12 minutes, with no irrigation then, the weight moves more than an irrigation can move it
   // (the pot lifted or moved, the scale zeroed, water poured by hand). From that point the readings are shifted back by the
-  // step, so the dryback keeps its meaning; the day is marked.
+  // step, so the dryback keeps its meaning; the day is marked. The readings BEFORE the step are moved, so the newest ones stay
+  // exactly what the scale shows now.
   const steps = [], nearShot = (a, b) => S.some((t) => t >= a - 5 * 60000 && t <= b + 2 * 60000), SM = subs || {};
   // did the substrate sensors get water then too? (then the jump is real water – poured by hand – not the scale)
   const subRise = (a, b) => ['S', 'N'].some((k) => { const L = (SM[k] || []).filter((p) => p[0] >= a - 10 * 60000 && p[0] <= b + 20 * 60000); if (L.length < 2) return false;
@@ -37,7 +38,7 @@ function steerDays(events, points, nDays, subs) {
     const dw = P[j].w - P[i].w;
     if (Math.abs(dw) > Math.max(150, P[i].w * 0.06) && !nearShot(P[i].t, P[j].t)) {
       if (dw > 0 && subRise(P[i].t, P[j].t)) { steps.push({ t: P[j].t, dw, water: true }); break; }   // real water: kept as it is
-      steps.push({ t: P[j].t, dw, checked: subSeen(P[i].t, P[j].t) }); for (let k = j; k < P.length; k++) P[k].w -= dw; P.splice(i + 1, j - i - 1); break;
+      steps.push({ t: P[j].t, dw, checked: subSeen(P[i].t, P[j].t) }); for (let k = 0; k <= i; k++) P[k].w += dw; P.splice(i + 1, j - i - 1); break;
     }
   }
   const Lt = lightsOf(), on = hm2min(Lt.on), off = hm2min(Lt.off), out = [];
@@ -143,7 +144,11 @@ function steerChart(el, d, adv, o) {
   const dry = (w) => (fc - w) / fc * 100, lastRef = d.lastPeak || fc;
   const p3a = dry(lastRef * (1 - tg.p3[0] / 100)), p3b = dry(lastRef * (1 - tg.p3[1] / 100));
   const pv = d.pts.filter((p) => p.t >= t0 && p.t <= t1).map((p) => dry(p.w));
-  const sv = []; Object.values(d.sub || {}).forEach((x) => x.pts.forEach((p) => { if (p[0] >= t0 && p[0] <= t1) sv.push(p[1]); }));
+  // the substrate sensors move in their own units: each one is scaled to the scale's dryback of that day (least squares through 0)
+  const near = (t) => { let b = null; for (const p of d.pts) if (Math.abs(p.t - t) < 8 * 60000 && (!b || Math.abs(p.t - t) < Math.abs(b.t - t))) b = p; return b; }, sc = {};
+  Object.keys(d.sub || {}).forEach((k) => { let xy = 0, yy = 0, n = 0; d.sub[k].pts.forEach((p) => { if (p[0] < t0 || p[0] > t1) return; const q = near(p[0]); if (!q) return; xy += dry(q.w) * p[1]; yy += p[1] * p[1]; n++; });
+    sc[k] = n >= 10 && yy > 0 ? Math.max(0.05, Math.min(2, xy / yy)) : 1; });
+  const sv = []; Object.keys(d.sub || {}).forEach((k) => d.sub[k].pts.forEach((p) => { if (p[0] >= t0 && p[0] <= t1) sv.push(p[1] * sc[k]); }));
   const top = Math.min(-1, ...pv), bot = Math.min(40, Math.max(tg.p2[1] + 2, Math.min(p3b + 1, 30), ...pv, ...sv)) + 1;
   const X = (t) => L + (Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0) * (W - L - Rr), Y = (v) => T + (v - top) / (bot - top) * (H - T - B);
   const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
@@ -177,7 +182,7 @@ function steerChart(el, d, adv, o) {
   // the irrigations: blue drops at the top
   d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#3b8cff" stroke-width="1" opacity=".35"/><text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
   // the substrate sensors (thin): % below their highest reading of the day
-  Object.keys(d.sub || {}).forEach((k) => { let q = ''; d.sub[k].pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.min(bot, p[1])).toFixed(1); });
+  Object.keys(d.sub || {}).forEach((k) => { let q = ''; d.sub[k].pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.min(bot, p[1] * sc[k])).toFixed(1); });
     if (q) s += '<path d="' + q + '" fill="none" stroke="' + SUB_COL[k] + '" stroke-width="1.4" stroke-linejoin="round" opacity=".85"/>'; });
   // the pot
   let path = ''; d.pts.forEach((p, i) => { if (p.t < t0 || p.t > t1) return; path += (path && p.t - d.pts[i - 1].t < 30 * 60000 ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(dry(p.w)).toFixed(1); });
@@ -197,7 +202,7 @@ function steerChart(el, d, adv, o) {
       '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">עכשיו ' + f1(Math.max(0, vn)) + '%</text>';
   }
   s += '</svg>';
-  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (0% = מלא, ' + fmt(fc) + ' גרם' + (d.fcRef ? ' – לפי הימים הקודמים' : '') + '; למטה = יבש יותר) ' + Object.keys(d.sub || {}).map((k) => ' · <span style="color:' + SUB_COL[k] + '">━ ' + SUB_NAME[k] + '</span>').join('') + ' · 💧 = השקיה · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
+  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (0% = מלא, ' + fmt(fc) + ' גרם' + (d.fcRef ? ' – לפי הימים הקודמים' : '') + '; למטה = יבש יותר) ' + Object.keys(d.sub || {}).map((k) => ' · <span style="color:' + SUB_COL[k] + '">━ ' + SUB_NAME[k] + '</span>').join('') + (Object.keys(d.sub || {}).length ? ' (חיישני המצע מותאמים לסקאלה של המשקל – רואים אם הם הולכים יחד)' : '') + ' · 💧 = השקיה · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
   if (o.noChips) { el.innerHTML = s; return; }
   if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; return; }
   const live = today && adv && adv.phase !== 'P3';
