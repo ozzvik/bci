@@ -165,6 +165,7 @@ function rubrics() {
     sy('moistS', 'מצע ונקז', 'לחות מצע דרום', '%', 1, 'Seymour');
     sy('moistN', 'מצע ונקז', 'לחות מצע צפון', '%', 1, 'Seymour');
     ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי'));
+    sy('ppm_NH4', 'דישון', 'NH4', 'ppm', 1, 'חלק מה-N · מילוי');
     sy('ec_fill', 'דישון', 'EC מילוי', 'mS/cm', 2, 'אלדר · אחרי ערבוב');
     sy('ph_fill', 'דישון', 'pH מילוי', '', 2, 'אלדר · אחרי ערבוב');
     // irrigation: how much of what Eldar gave stayed in the pot on the scale
@@ -237,7 +238,7 @@ $('selGo').onclick = () => { openMulti(SEL.keys.map((k) => ({ key: k, meta: SEL.
 let VALS_AT = 0;
 async function loadVals() {
   if (!isGrowRoom() || Date.now() - VALS_AT < 4 * 60000) return; VALS_AT = Date.now();
-  const keys = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'drainPhS', 'drainPhN', 'moistS', 'moistN', 'ppm_N', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
+  const keys = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'drainPhS', 'drainPhN', 'moistS', 'moistN', 'ppm_N', 'ppm_NH4', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
   fertReady().then(() => render());
   api('action=batch').then((b) => { BATCH_FERT = (b && b.fert) || null; BATCH_ID = b && b.id; store.set('batchFert', BATCH_FERT); render(); feedSuggest(); }).catch(() => {});
   await Promise.all(keys.map(async (k) => {
