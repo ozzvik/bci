@@ -300,6 +300,13 @@ let SET = store.get('appset') || {};
   if (Array.isArray(r.stages)) r.stages.forEach((x) => { const i = STAGES.findIndex((s) => s.id === x.id); if (i >= 0) STAGES[i] = Object.assign({}, STAGES[i], x); });
   if (Array.isArray(r.subs) && r.subs.length) RECIPE.splice(0, RECIPE.length, ...r.subs);
 })();
+/** the VPD target is not set by hand – it follows the temperature and humidity targets of the stage:
+    from the coolest + most humid corner (lowest VPD) to the warmest + driest one (highest VPD) */
+function vpdBand(o) {
+  const ok = o && o.temp && o.rh && [o.temp[0], o.temp[1], o.rh[0], o.rh[1]].every((v) => v != null && v !== '' && isFinite(v));
+  return ok ? [Math.round(vpdOf(+o.temp[0], +o.rh[1]) * 100) / 100, Math.round(vpdOf(+o.temp[1], +o.rh[0]) * 100) / 100] : (o && o.vpd) || null;
+}
+STAGES.concat(RECIPE).forEach((s) => { const b = vpdBand(s); if (b) s.vpd = b; });
 const stageById = (id) => STAGES.find((s) => s.id === id) || RECIPE.find((s) => s.id === id) || null;
 /** the start day of every stage of a cycle (flowering = cycle.start) */
 const stageDates = (c) => Object.assign({ root: '', grow: '', flower: '', dry: '' }, (c && c.stages) || {}, c && c.start ? { flower: c.start } : {});
