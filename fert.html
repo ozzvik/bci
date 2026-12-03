@@ -113,7 +113,7 @@
         <div class="card">
           <h2>יעדי ppm ותוצאה <span class="r">הקלד יעד לכל יסוד</span></h2>
           <div class="elem" id="elements"></div>
-          <div class="links" style="margin-top:10px"><button class="btn fert" id="solve2">⚖️ חשב הזרקה מהיעדים</button><span class="muted small" id="fitMsg" style="align-self:center"></span></div>
+          <div class="links" style="margin-top:10px"><button class="btn fert" id="solve2">⚖️ חשב הזרקה מהיעדים</button><button class="btn" id="tgFromInj" title="היעדים של התוכנית = מה שהמינונים שלה נותנים">🎯 יעדים מהמינונים</button><span class="muted small" id="fitMsg" style="align-self:center"></span></div>
         </div>
         <div class="card">
           <h2>כמות דשנים <span class="r">גרם לקוב מי השקיה</span></h2>
@@ -401,6 +401,9 @@ async function init() {
 }
 $('refresh').onclick = init;
 init();
+
+// the targets of the program = what its doses give (so the dosing alerts check the doses against themselves, not old numbers)
+if ($('tgFromInj')) $('tgFromInj').onclick = () => { const r = forward(STOCKS, inj); cur.targets = {}; ELEMS.forEach((e) => { const v = r.ppm[e]; if (v > 0) cur.targets[e] = v < 10 ? Math.round(v * 100) / 100 : Math.round(v); }); renderElems(); recalc(); $('fitMsg').textContent = 'היעדים עודכנו לפי המינונים – לשמור את התוכנית'; };
 </script>
 </body>
 </html>
