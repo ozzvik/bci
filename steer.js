@@ -23,7 +23,7 @@ const SUB_NAME = { S: 'מצע דרום · קוקוס', N: 'מצע צפון · צ
 function steerDays(events, points, nDays, subs) {
   const dev = ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', c = (R.grow && R.grow.cycle) || store.get('cycle') || {};
   const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, c).points : mine;
-  const P = C.filter((p) => p.w != null && isFinite(+p.w) && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w })).sort((a, b) => a.t - b.t);   // 0 = the scale was zeroed / lifted
+  const P = C.filter((p) => p.w != null && isFinite(+p.w) && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w, hasT: p.wRaw != null })).sort((a, b) => a.t - b.t);   // 0 = the scale was zeroed / lifted
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
   // a step of the scale: within 12 minutes, with no irrigation then, the weight moves more than an irrigation can move it
   // (the pot lifted or moved, the scale zeroed, water poured by hand). From that point the readings are shifted back by the
@@ -34,12 +34,24 @@ function steerDays(events, points, nDays, subs) {
   const subRise = (a, b) => ['S', 'N'].some((k) => { const L = (SM[k] || []).filter((p) => p[0] >= a - 10 * 60000 && p[0] <= b + 20 * 60000); if (L.length < 2) return false;
     const pre = L.filter((p) => p[0] <= a), v0 = pre.length ? pre[pre.length - 1][1] : L[0][1]; return Math.max(...L.map((p) => p[1])) - v0 > 0.5; });
   const subSeen = (a, b) => ['S', 'N'].some((k) => (SM[k] || []).some((p) => p[0] >= a - 10 * 60000 && p[0] <= b + 20 * 60000));
-  for (let i = 0; i < P.length - 1; i++) for (let j = i + 1; j < P.length && P[j].t - P[i].t <= 12 * 60000; j++) {
-    const dw = P[j].w - P[i].w;
-    if (Math.abs(dw) > Math.max(150, P[i].w * 0.06) && !nearShot(P[i].t, P[j].t)) {
-      if (dw > 0 && subRise(P[i].t, P[j].t)) { steps.push({ t: P[j].t, dw, water: true }); break; }   // real water: kept as it is
-      steps.push({ t: P[j].t, dw, checked: subSeen(P[i].t, P[j].t) }); for (let k = 0; k <= i; k++) P[k].w += dw; P.splice(i + 1, j - i - 1); break;
-    }
+  // the level before (median of 3 readings) against the level after (median of the next 3): a single odd reading does not count.
+  // How big a step must be: 70 g normally (more than an irrigation adds to this pot); 40 g across a gap in the readings or where
+  // the air sensor drops out / comes back (a restart, a touched station); 150 g in the hour after the lights go on / off (the
+  // temperature moves the load cell then). Not a step: an irrigation then, or the water running out in the 45 min after one.
+  const medW = (a) => { const v = a.map((p) => p.w).sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; };
+  const Lq = lightsOf(), sw = [hm2min(Lq.on), hm2min(Lq.off)], lightHour = (t) => { const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(); return sw.some((x) => { const q = (m - x + 1440) % 1440; return q < 60 || q > 1430; }); };
+  for (let i = 1; i < P.length - 1; i++) {
+    const a = P[i], b = P[i + 1], gap = b.t - a.t > 8 * 60000, tChange = a.hasT !== b.hasT;
+    if (b.t - a.t > 3 * 3600000) continue;                     // a long outage: no telling what happened
+    const before = medW(P.slice(Math.max(0, i - 2), i + 1)), after = medW(P.slice(i + 1, i + 4)), dw = after - before;
+    const thr = gap || tChange ? 40 : lightHour(b.t) ? 150 : 70;
+    if (Math.abs(dw) <= thr || nearShot(a.t - 5 * 60000, b.t + 5 * 60000)) continue;
+    if (dw < 0 && S.some((t) => t <= b.t && t > b.t - 45 * 60000)) continue;
+    if (dw > 0 && subRise(a.t, b.t)) { steps.push({ t: b.t, dw, water: true }); continue; }   // real water (by hand): kept
+    steps.push({ t: b.t, dw, checked: subSeen(a.t, b.t), gap: gap || tChange });
+    for (let k = 0; k <= i; k++) P[k].w += dw;
+    // a reading half-way between the two levels (the step took two readings) is dropped
+    if (P[i + 2] && Math.abs(P[i + 1].w - after) > thr / 2 && Math.abs(P[i + 2].w - after) <= thr / 2) P.splice(i + 1, 1);
   }
   const Lt = lightsOf(), on = hm2min(Lt.on), off = hm2min(Lt.off), out = [];
   const wIn = (a, b) => P.filter((p) => p.t >= a && p.t <= b), mx = (L) => L.length ? Math.max(...L.map((p) => p.w)) : null, mn = (L) => L.length ? Math.min(...L.map((p) => p.w)) : null;
@@ -126,7 +138,7 @@ function steerAdvice(D) {
   A.tips.push('השקיה אחרונה: לפי היעד של השלב <b>' + hm(d.L1 - t.last * 3600000) + '</b> (' + t.last + ' ש׳ לפני כיבוי) · לפי קצב הייבוש שנמדד <b>' + hm(A.lastAt) + '</b> – כדי שהלילה יגיע ל-' + fmt(p3mid, 1) + '% (קצב לילה ' + fmt(rn, 2) + '%/ש׳, יום ' + fmt(rd, 2) + '%/ש׳)' + (lastShot && lastShot > A.lastAt + 20 * 60000 ? ' · <span style="color:var(--amber)">היום כבר הושקה ב-' + hm(lastShot) + ' – מאוחר יותר</span>' : ''));
   if (A.phase === 'P3') A.tips.push('P3 – בלי השקיות עד מחר ב-<b>' + hm(now < d.L0 ? A.firstAt : A.nextFirstAt) + '</b> · צפוי ייבוש לילה ~' + fmt(Math.min(40, (d.p3 ? d.p3.pct : A.dry || 0) + rn * Math.max(0, (d.N0 - Math.max(now, d.L1)) / 3600000)), 1) + '%');
   (D[0].steps || []).forEach((x) => A.tips.push('<span style="color:var(--amber)">ב-' + hm(x.t) + ' המשקל ' + (x.dw > 0 ? 'עלה' : 'ירד') + ' בבת אחת ב-' + fmt(Math.abs(x.dw)) + ' גרם בלי השקיה מאלדר' +
-    (x.water ? ' – וגם חיישני המצע עלו: כנראה השקיה ידנית, נשאר בחישוב' : (x.checked ? ' וחיישני המצע לא זזו – נגיעה במשקל או הזזת העציץ' : ' (העציץ הוזז, המשקל אופס, או השקיה ידנית?)') + ' – תוקן אוטומטית, החישוב ממשיך מהמשקל שלפני הקפיצה') + '</span>'));
+    (x.gap ? ' (בזמן הפסקה בנתונים / ריסט של התחנה)' : '') + (x.water ? ' – וגם חיישני המצע עלו: כנראה השקיה ידנית, נשאר בחישוב' : (x.checked ? ' וחיישני המצע לא זזו – נגיעה במשקל או הזזת העציץ' : ' (העציץ הוזז, המשקל אופס, או השקיה ידנית?)') + ' – תוקן אוטומטית, החישוב ממשיך מהמשקל שלפני הקפיצה') + '</span>'));
   const jd = D.slice(D[0].steps && D[0].steps.length ? 1 : 0, 3).find((x) => x.jump); if (jd) A.tips.push('<span style="color:var(--amber)">ב-' + dm(jd.L0) + ' המשקל קפץ באמצע היום (הראה 0 או הוזז) – המספרים של אותו יום פחות אמינים</span>');
   const pr = D.find((x) => x.p3 && !x.p3.ongoing);
   if (pr) { const p3 = pr.p3.pct; if (p3 < t.p3[0]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מתחת ליעד: להקדים את ההשקיה האחרונה או להוריד פתיחה בסוף היום'); else if (p3 > t.p3[1]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מעל היעד: לאחר את ההשקיה האחרונה או להגדיל אותה'); }
@@ -228,4 +240,14 @@ function steerMatch(D) {
     out[k] = sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
   });
   return out;
+}
+
+/** the dryback to irrigate by – the same number on every screen: from the weight right after the last irrigation (Eldar's
+    irrigations, the scale's jumps taken out), the target of the phase now, and how far below today's full weight the pot is */
+function steerNow(D) {
+  const A = D && D.length ? steerAdvice(D) : null, d = D && D[0]; if (!A || A.dry == null) return null;
+  const tg = d.tgt, b = A.phase === 'P3' || A.phase === 'P0' ? tg.p3 : tg.p2, prev = D.find((x, i) => i && x.shots.length);
+  const last = d.shots.length ? d.shots[d.shots.length - 1] : prev ? prev.shots[prev.shots.length - 1] : null;
+  return { A, dry: A.dry, full: d.fc ? Math.max(0, (d.fc - A.wNow) / d.fc * 100) : null, phase: A.phase, band: b, last,
+    cls: A.dry > b[1] + 3 ? 'bad' : A.dry > b[1] ? 'warn' : 'good', steps: (d.steps || []).filter((x) => !x.water).length };
 }
