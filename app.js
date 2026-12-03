@@ -626,11 +626,11 @@ function openMetric(key, ph, meta) {
   $('mxGo').onclick = () => { const f = Date.parse($('mxF').value + 'T00:00'), t = Date.parse($('mxT').value + 'T23:59:59'); if (!isFinite(f) || !isFinite(t) || t <= f) return; from = f; to = Math.min(t, Date.now()); seg(); load(); };
   const draw = () => {
     const [t0, t1] = range(), P2 = pts.filter((p) => p[0] >= t0 && p[0] <= t1 && p[1] != null && isFinite(p[1])), v = P2.map((p) => p[1]);
+    notesBox($('mxN'), key, t0, t1, draw);
     if (!v.length) { $('mxC').innerHTML = ''; $('mxV').textContent = 'אין נתונים בטווח הזה'; $('mxS').innerHTML = ''; return; }
     const mn = arrMin(v), mx = arrMax(v), avg = v.reduce((a, b) => a + b, 0) / v.length, pad = (mx - mn) * 0.1 || Math.abs(mx) * 0.05 || 1, b = ph && M.band && ph[M.band];
     const lo = Math.min(mn, b ? b[0] : mn) - pad, hi = Math.max(mx, b ? b[1] : mx) + pad, last = P2[P2.length - 1];
     $('mxV').innerHTML = '<b>' + fmt(last[1], M.d) + '</b> ' + esc(M.unit) + ' <span class="muted small">' + dm(last[0]) + ' ' + hm(last[0]) + (from == null && Date.now() - last[0] > 30 * 60000 && !M.dots ? ' · ⚠ ' + ago(last[0]) : '') + '</span>';
-    notesBox($('mxN'), key, t0, t1, draw);
     chart($('mxC'), { t0, t1, notes: notesIn(t0, t1, key), height: Math.min(360, Math.max(220, window.innerHeight * 0.4)), tip: false, yl: { min: lo, max: hi, fmt: (x) => fmt(x, M.d) }, bands: b ? [[b[0], b[1], 'color-mix(in srgb, var(--green) 14%, transparent)']] : [],
       series: [{ pts: P2, color: M.color, gap: M.dots ? 4 * DAY : 40 * 60000, width: 2 }],
       markers: M.dots ? P2.map((p) => ({ t: p[0], color: M.color })) : undefined,
