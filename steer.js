@@ -136,7 +136,7 @@ function steerChart(el, d, adv, o) {
     if (!live1 && p3from > p1end) ph.push(['P2', '#3ddc97', p1end, adv && adv.phase === 'P2' ? nowT : p3from, 'בין השקיות']);
     if (!adv || adv.phase === 'P3') ph.push(['P3', '#9d8cff', p3from, today ? nowT : (d.nextFirst || d.N0), 'ייבוש לילה']);
   }
-  const yS = H - SB - 2;
+  const yS = H - B + 3;
   ph.forEach(([n, c, a, b, he]) => { if (!(b > a)) return; const x = X(a), w = X(b) - x; s += '<rect x="' + x.toFixed(1) + '" y="' + yS + '" width="' + Math.max(1, w).toFixed(1) + '" height="' + (SB - 3) + '" rx="3" fill="' + c + '" opacity=".85"/>' +
     (w > 22 ? '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (yS + SB - 6) + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + n + (w > 90 ? ' · ' + he : '') + '</text>' : ''); });
   // the targets: green = how dry between the day's irrigations, purple = how dry by the next morning
@@ -148,7 +148,7 @@ function steerChart(el, d, adv, o) {
   band(last && last > lastAt ? last : lastAt, today ? t1 : d.N0, p3a, p3b, '#9d8cff', 'יעד הלילה ' + tg.p3[0] + '–' + tg.p3[1] + '%');
   // the axis: 0 = full
   niceTicks(Math.max(0, top), bot, 4).forEach((v) => { const y = Y(v); s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--grid,#ffffff14)"/><text x="' + (L - 4) + '" y="' + y.toFixed(1) + '" dy="3.5" text-anchor="end" style="fill:var(--muted);font-size:10px">' + v + '%</text>'; });
-  s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="var(--ink,#e8eef7)" opacity=".7"/><text x="' + (L + 3) + '" y="' + (Y(0) - 3).toFixed(1) + '" style="fill:var(--ink,#e8eef7);font-size:10px;font-weight:700">מלא · ' + fmt(fc) + ' g' + (d.fcRef ? ' (לפי הימים הקודמים)' : '') + '</text>';
+  s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="var(--ink,#e8eef7)" opacity=".7"/><text x="' + (L + 3) + '" y="' + (Y(0) - 3).toFixed(1) + '" style="fill:var(--ink,#e8eef7);font-size:10px;font-weight:700">מלא</text>';
   for (let t = Math.ceil(t0 / 7200000) * 7200000; t <= t1; t += (today ? 2 : 3) * 3600000) s += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + hm(t) + '</text>';
   // the irrigations: blue drops at the top
   d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#3b8cff" stroke-width="1" opacity=".35"/><text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
@@ -164,13 +164,13 @@ function steerChart(el, d, adv, o) {
     if (adv.phase === 'P0' && adv.firstAt > adv.nowT) marks.push([adv.firstAt, '#f5b942', 'ראשונה ' + hm(adv.firstAt)]);
     if (adv.phase === 'P2' && adv.nextAt) marks.push([adv.nextAt, '#f5b942', 'הבאה ' + hm(adv.nextAt)]);
     if (adv.phase !== 'P3') marks.push([adv.lastAt, '#e879f9', 'אחרונה ' + hm(adv.lastAt)]);
-    marks.forEach(([t, col, lab]) => { if (t < t0 || t > t1) return; const x = X(t); s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (H - B - 17) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + (H - B - 6) + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
+    marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = H - B - 6 - mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
     const right = xn < W * 0.6;
     s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +
-      '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">עכשיו ' + f1(Math.max(0, vn)) + '% · ' + fmt(adv.wNow) + ' g</text>';
+      '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">עכשיו ' + f1(Math.max(0, vn)) + '%</text>';
   }
   s += '</svg>';
-  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (למעלה = מלא, למטה = יבש) · 💧 = השקיה · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
+  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (0% = מלא, ' + fmt(fc) + ' גרם' + (d.fcRef ? ' – לפי הימים הקודמים' : '') + '; למטה = יבש יותר) · 💧 = השקיה · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
   if (o.noChips) { el.innerHTML = s; return; }
   if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; return; }
   const live = today && adv && adv.phase !== 'P3';
