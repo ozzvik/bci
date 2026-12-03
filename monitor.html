@@ -45,7 +45,7 @@
 <div class="mon">
   <div class="mh"><span class="rn" id="rn">מוניטור</span><span class="bt" id="bt"></span><span class="up" id="up"></span><button id="fs">⛶ מסך מלא</button><span class="ck" id="ck"></span></div>
   <div class="ph"><div class="p" id="c0"><div class="em">טוען תמונה…</div></div><div class="p" id="c1"><div class="em">טוען תמונה…</div></div></div>
-  <div class="kt" id="kt"></div>
+  <div class="kt" id="kt"><div class="k2 off"><div class="l">טוען נתונים…</div><div class="v">—</div></div></div>
   <div class="al" id="al"></div>
 </div>
 <script src="app.js"></script>
@@ -87,7 +87,7 @@ function draw() {
   $('kt').innerHTML = out.join('');
   // alerts: stations that stopped, dosing problems of the last day, the Eldar link
   ((M.st && M.st.stations) || []).filter((s) => !s.hidden && (!ROOM || String(s.room || '') === ROOM)).forEach((s) => { if (!s.last || Date.now() - Date.parse(s.last) > 20 * 60000) al.push(['w', (s.name || s.id) + ' לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : '')]); });
-  (typeof ELDAR_AL !== 'undefined' ? ELDAR_AL : []).filter((x) => Date.now() - x.t < DAY).forEach((x) => x.items.filter((i) => i.lvl === 'bad').slice(0, 2).forEach((i) => al.push(['', '🧪 ' + i.msg])));
+  (typeof ELDAR_AL !== 'undefined' ? ELDAR_AL : []).filter((x) => f && Math.abs(x.t - f.t) < 60000 && Date.now() - x.t < DAY).forEach((x) => x.items.filter((i) => i.lvl === 'bad').slice(0, 2).forEach((i) => al.push(['', '🧪 ' + i.msg])));
   if (M.hb && Date.now() - Date.parse(M.hb.at) > 3 * 3600000) al.push(['', '🔌 אין נתונים מאלדר ' + ago(Date.parse(M.hb.at))]);
   $('al').innerHTML = al.length ? al.slice(0, 6).map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') : '<span class="ok">✓ הכול תקין</span>';
   $('up').textContent = 'עודכן ' + hm(Date.now());
