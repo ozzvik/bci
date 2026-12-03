@@ -97,7 +97,7 @@ function draw() {
   $('kt').innerHTML = out.join('');
   // alerts: stations that stopped, dosing problems of the last day, the Eldar link
   ((M.st && M.st.stations) || []).filter((s) => !s.hidden && (!ROOM || String(s.room || '') === ROOM)).forEach((s) => { if (!s.last || Date.now() - Date.parse(s.last) > 20 * 60000) al.push(['w', (s.name || s.id) + ' לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : '')]); });
-  (typeof ELDAR_AL !== 'undefined' ? ELDAR_AL : []).filter((x) => f && Math.abs(x.t - f.t) < 60000 && Date.now() - x.t < DAY).forEach((x) => x.items.filter((i) => i.lvl === 'bad').slice(0, 2).forEach((i) => al.push(['', '🧪 ' + i.msg])));
+  (typeof ELDAR_AL !== 'undefined' ? ELDAR_AL : []).filter((x) => f && Math.abs(x.t - f.t) < 60000 && Date.now() - x.t < 12 * 3600000).forEach((x) => x.items.filter((i) => i.lvl === 'bad').slice(0, 2).forEach((i) => al.push(['', '🧪 ' + i.msg])));
   if (M.hb && Date.now() - Date.parse(M.hb.at) > 3 * 3600000) al.push(['', '🔌 אין נתונים מאלדר ' + ago(Date.parse(M.hb.at))]);
   else { const le = Math.max(0, ...M.ev.map((e) => Date.parse(e.at) || 0)); if (le && Date.now() - le > 3 * 3600000) al.push(['', '🔌 יומן האירועים של אלדר (1303) לא ירד ' + ago(le)]); }
   $('al').innerHTML = al.length ? al.slice(0, 6).map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') : '<span class="ok">✓ הכול תקין</span>';
@@ -130,7 +130,7 @@ function steer() {
 }
 function drawSteer() {
   const el = $('stc'), A = SD.A, d = SD.d; if (!d) { $('sth').innerHTML = '<span class="ph">🌱 Crop steering</span><span>אין נתוני משקל</span>'; return; }
-  steerChart(el, d, A, { h: el.clientHeight || 200, zoom: Math.max(1, Math.min(2.2, innerHeight / 480)), noChips: true });
+  steerChart(el, d, A, { h: el.clientHeight || 200, zoom: Math.max(1, Math.min(2.2, innerHeight / 480, innerWidth / 700)), noChips: true });
   const t = d.tgt, last = d.shots.length ? d.shots[d.shots.length - 1] : null, pr = (SD.D || []).find((x) => x.p3 && !x.p3.ongoing);
   $('sth').innerHTML = '<span class="ph">🌱 ' + (A ? A.phase : '') + '</span>' + (A && A.dry != null ? '<span>עכשיו <b>' + fmt(A.dry, 1) + '%</b></span>' : '') +
     (d.p2 && d.p2.max != null ? '<span>P2 <b>' + fmt(d.p2.max, 1) + '%</b> (' + t.p2[0] + '–' + t.p2[1] + ')</span>' : '') +
