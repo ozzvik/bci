@@ -146,8 +146,21 @@
 
 <script src="app.js"></script>
 <script src="cf.js"></script>
+<script src="steer.js"></script>
 <script>
 $('refresh').innerHTML = ICON.refresh; $('back').innerHTML = ICON.back;
+/* the dryback to irrigate by: the same calculation as the crop steering of the room (steer.js) */
+const R = { grow: null }; let IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, store.get('irrcfg') || {});
+const BS = { D: null, at: 0 };
+async function loadSteerB() {
+  if (!G || Date.now() - BS.at < 5 * 60000) return; BS.at = Date.now();
+  try {
+    const sub = (k) => mxGet('sm' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture', 9)).then((x) => x.soilMoisture || []).catch(() => []);
+    const [e, p, sS, sN] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9')), sub('S'), sub('N')]);
+    if (e.irr) IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr);
+    R.grow = G; BS.D = steerDays(e.events, p.points, 8, { S: sS, N: sN }); render();
+  } catch (err) { BS.at = 0; }
+}
 let G = null, F = null, GP = null, T = null;      // grow data (sensors), fertigation programs, photos, the batch shown (fields + tasks, notes, fert, link)
 let LIST = null, BID = new URLSearchParams(location.search).get('b') || store.get('batch.cur') || '', ARCH = false;   // all the batches; the one shown; archive view
 let PH = null, VIEW = null;                        // the phase the batch is in now, and the phase whose notes/tasks/fertigation are shown
@@ -221,7 +234,9 @@ function render() {
     ktile('VPD', COL.vpd, fresh ? fmt(a.vpd, 2) : '—', 'kPa', ph.vpd[0] + '–' + ph.vpd[1], air.map((p) => p.vpd), fresh ? band(a.vpd, ph.vpd, .15) : 'off', fresh ? '' : 'החיישן לא מדווח', 'vpd'),
     ktile('טמפ׳', COL.temp, fresh ? fmt(a.temp, 1) : '—', '°C', ph.temp[0] + '–' + ph.temp[1], air.map((p) => p.temp), fresh ? band(a.temp, ph.temp, 1.5) : 'off', '', 'temp'),
     ktile('לחות', COL.rh, fresh ? fmt(a.rh) : '—', '%', ph.rh[0] + '–' + ph.rh[1], air.map((p) => p.rh), fresh ? band(a.rh, ph.rh, 5) : 'off', '', 'rh'),
-    ktile('ייבוש', COL.w, P.db != null ? fmt(P.db, 1) : '—', '%', ph.db[0] + '–' + ph.db[1], wp.map((p) => p.db), P.db == null ? 'off' : P.db > ph.db[1] ? 'bad' : '', eta, 'db'),
+    (() => { const SN = BS.D ? steerNow(BS.D) : null; loadSteerB();
+      return SN ? ktile('ייבוש מההשקיה האחרונה', COL.w, fmt(SN.dry, 1), '%', SN.band[0] + '–' + SN.band[1] + ' (' + SN.phase + ')', wp.map((p) => p.db), SN.cls === 'good' ? '' : SN.cls, SN.full != null ? 'מהמלא ' + fmt(SN.full, 1) + '%' + (SN.last ? ' · השקיה ' + hm(SN.last) : '') : '', 'db')
+        : ktile('ייבוש', COL.w, P.db != null ? fmt(P.db, 1) : '—', '%', ph.db[0] + '–' + ph.db[1], wp.map((p) => p.db), P.db == null ? 'off' : P.db > ph.db[1] ? 'bad' : '', eta, 'db'); })(),
     ktile('DLI', COL_DLI, DLI.today != null ? fmt(DLI.today, 1) : '…', 'mol/m²', '24 שע׳ אחרונות', (DLI.days || []).map((x) => x[1]), DLI.today != null ? '' : 'off', DLI.dev ? '' : 'אין חיישן PAR', DLI.dev ? 'dli|' + DLI.dev + '|1' : ''),
     ktile('משקל', COL.w, P.w != null ? fmt(P.w) : '—', 'g', P.full ? 'מלא ' + fmt(P.full) : '', wp.map((p) => p.w), P.w != null ? '' : 'off', P.speed != null ? fmt(P.speed) + ' g/h' : '', 'w'),
   ].join(''); metricTiles($('live'), ph);
