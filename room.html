@@ -172,6 +172,7 @@ function rubrics() {
     const I = R.irr, done = I ? I.rows.filter((x) => x.ret != null && !x.unsure) : [], last = done[done.length - 1], d0 = new Date().setHours(0, 0, 0, 0), today = I ? I.rows.filter((x) => x.t >= d0) : [];
     add('השקיה', 'irr_ret', 'נשאר במצע', last ? fmt(last.ret) : I ? '—' : '…', '%', last ? 'השקיה ' + hm(last.t) + ' · ' + fmt(Math.max(0, last.gain)) + ' מתוך ' + fmt(last.exp) + ' מ״ל' + (I.rows.length && I.rows[I.rows.length - 1].unsure ? ' · האחרונה לא נמדדה (טמפ׳ השתנתה)' : '') : I && I.rows.length ? 'השקיות היום לא נמדדו – הטמפ׳ השתנתה מהר' : 'השקיה אחרונה', last && last.ret < IRR_LOW ? 'bad' : '');
     add('השקיה', 'irr_drain', 'נקז משוער', last ? fmt(Math.max(0, 100 - last.ret)) : I ? '—' : '…', '%', 'מה שלא נשאר במצע · ' + (last ? hm(last.t) : ''), '');
+    steerRubrics(add);
     add('השקיה', 'irr_day', 'השקיות היום', I ? String(today.length) : '…', '', I ? fmt(today.reduce((a, x) => a + x.exp, 0) / 1000, 2) + ' ל׳ לעציץ · אלדר' : '', '');
     // electrical noise of the scale: the jitter between readings that follow each other (g) and the broken readings (spikes)
     const np = ((R.grow && R.grow.points) || []).filter((p) => p.device === (c.scale || 'M5-grow') && p.j != null), nl = np[np.length - 1];
@@ -229,7 +230,8 @@ $('rub').addEventListener('contextmenu', (e) => { if (e.target.closest('[data-ch
 $('rub').addEventListener('click', (e) => {                // runs before the app-wide "tile → its chart" click
   const el = e.target.closest('[data-chart]'); if (!el) return;
   if (SEL.fired) { SEL.fired = false; e.stopPropagation(); e.preventDefault(); return; }
-  if (SEL.on) { e.stopPropagation(); e.preventDefault(); selToggle(el); }
+  if (SEL.on) { e.stopPropagation(); e.preventDefault(); selToggle(el); return; }
+  if (/^steer\|/.test(el.dataset.chart)) { e.stopPropagation(); e.preventDefault(); const d = $('dSteer'); if (d) { d.open = true; steerCard(); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
 });
 $('selX').onclick = () => { SEL.on = false; SEL.keys = []; selUpdate(); };
 $('selGo').onclick = () => { openMulti(SEL.keys.map((k) => ({ key: k, meta: SEL.meta[k] })), window.PH_NOW || null); track('multi', SEL.keys.length); };
@@ -345,9 +347,154 @@ async function irrTable() {
       const pots = Math.round(+$('irrPots').value), progs = $('irrProgs').value.split(/[^\d]+/).map(Number).filter((x) => x > 0);
       if (!(pots > 0) || !progs.length) return $('irrMsg').textContent = 'בדוק את המספרים';
       $('irrMsg').textContent = 'שומר…';
-      try { await apiPost({ action: 'irrcfg', pots, progs }); IRR = { pots, progs }; store.set('irrcfg', IRR); delete MXC.eldar1; delete MXC.eldar3; IRR_AT = 0; loadIrr(); irrTable(); } catch (e) { $('irrMsg').textContent = 'לא נשמר – ' + e.message; }
+      try { await apiPost({ action: 'irrcfg', pots, progs, lights: IRR.lights, steer: IRR.steer }); IRR = Object.assign({}, IRR, { pots, progs }); store.set('irrcfg', IRR); delete MXC.eldar1; delete MXC.eldar3; IRR_AT = 0; loadIrr(); irrTable(); } catch (e) { $('irrMsg').textContent = 'לא נשמר – ' + e.message; }
     };
   } catch (e) { box.textContent = e.message; }
+}
+/* ---------- crop steering: every irrigation day split into its phases, from the scale and Eldar's irrigations ----------
+   P0 = lights on → the first irrigation (the morning dryback goes on) · P1 = the first irrigations until the pot is full again
+   (the weight stops rising after a shot) · P2 = the rest of the day's irrigations, the dryback between them · P3 = the last irrigation
+   → the first one next day (the night dryback). Every % is of the full weight of that day (field capacity = the highest weight after a shot).
+   The targets per stage (generative = bigger dryback, earlier last shot; vegetative = smaller) can be changed below the chart. */
+const STEER_DEF = {
+  root: { p2: [2, 4], p3: [5, 8], first: 60, last: 1 },
+  grow: { p2: [3, 5], p3: [8, 12], first: 60, last: 2 },
+  veg: { p2: [4, 8], p3: [12, 18], first: 75, last: 3.5 },         // first weeks of flowering (stretch): generative
+  stretch: { p2: [4, 8], p3: [12, 18], first: 75, last: 3.5 },
+  bulking: { p2: [2, 4], p3: [8, 12], first: 45, last: 1.75 },     // building the flowers: vegetative
+  ripening: { p2: [4, 8], p3: [15, 20], first: 75, last: 3.5 },
+  flush: { p2: [4, 8], p3: [15, 20], first: 75, last: 3.5 },
+};
+const STEER_NAME = { root: 'השרשה', grow: 'צימוח' };
+const lightsOf = () => Object.assign({ on: '06:00', off: '18:00' }, IRR.lights || {});
+const hm2min = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : 0; };
+function steerTarget(id) { return Object.assign({}, STEER_DEF[id] || STEER_DEF.grow, (IRR.steer || {})[id] || {}); }
+/** the days (newest first): {L0, L1, shots, p1, fc, p2, p3, low, first, last, tgt, phase, ongoing} */
+function steerDays(events, points, nDays) {
+  const dev = ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', c = (R.grow && R.grow.cycle) || store.get('cycle') || {};
+  const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, c).points : mine;
+  const P = C.filter((p) => p.w != null && isFinite(+p.w)).map((p) => ({ t: Date.parse(p.at), w: +p.w })).sort((a, b) => a.t - b.t);
+  const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
+  const Lt = lightsOf(), on = hm2min(Lt.on), off = hm2min(Lt.off), out = [];
+  const wIn = (a, b) => P.filter((p) => p.t >= a && p.t <= b), mx = (L) => L.length ? Math.max(...L.map((p) => p.w)) : null, mn = (L) => L.length ? Math.min(...L.map((p) => p.w)) : null;
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  for (let k = 0; k < nDays; k++) {
+    const day = d0.getTime() - k * DAY, L0 = day + on * 60000, L1 = day + off * 60000 + (off <= on ? DAY : 0), N0 = L0 + DAY;
+    const shots = S.filter((t) => t >= L0 - 2 * 3600000 && t < N0 - 2 * 3600000);
+    const ph = (phaseOf(c, L0 + 6 * 3600000) || {}).ph || null, pid = ph ? ph.id : 'grow';
+    const D = { L0, L1, N0, shots, phase: ph ? ph.name : '', pid, tgt: steerTarget(pid) };
+    if (!shots.length || L0 > Date.now()) { out.push(D); continue; }
+    // the weight after each shot (until the next one, 40 min at most) and just before it
+    const peak = shots.map((t, i) => mx(wIn(t - 2 * 60000, Math.min(t + 40 * 60000, (shots[i + 1] || Infinity) - 60000)))), pre = shots.map((t) => mn(wIn(t - 20 * 60000, t + 2 * 60000)));
+    let k1 = 0; for (let i = 1; i < shots.length; i++) { if (peak[i] != null && peak[k1] != null && peak[i] - peak[k1] > Math.max(15, peak[k1] * 0.006)) k1 = i; else if (i > k1) break; }
+    const fc = Math.max(...peak.filter((v) => v != null)); if (!isFinite(fc)) { out.push(D); continue; }
+    D.fc = fc; D.p1 = { shots: k1 + 1, from: shots[0], to: shots[k1] };
+    const dr = []; for (let i = k1 + 1; i < shots.length; i++) if (pre[i] != null) dr.push((fc - pre[i]) / fc * 100);
+    D.p2 = dr.length ? { max: Math.max(...dr), avg: dr.reduce((a, b) => a + b, 0) / dr.length, shots: shots.length - k1 - 1 } : { max: null, avg: null, shots: shots.length - k1 - 1 };
+    // the night: from the last shot to the first one next morning (or to now)
+    const last = shots[shots.length - 1], nextFirst = S.find((t) => t >= N0 - 2 * 3600000 && t < N0 + 12 * 3600000);
+    const end = nextFirst ? mn(wIn(nextFirst - 20 * 60000, nextFirst + 2 * 60000)) : mn(wIn(last + 40 * 60000, Date.now()));
+    D.p3 = end != null ? { pct: (fc - end) / fc * 100, ongoing: !nextFirst } : null;
+    D.first = (shots[0] - L0) / 60000; D.last = (L1 - last) / 3600000; D.nextFirst = nextFirst || null;
+    D.low = mn(wIn(L0, Math.min(N0, Date.now())));
+    D.pts = wIn(L0 - 3600000, Math.min(N0 + 3600000, Date.now()));
+    out.push(D);
+  }
+  return out;
+}
+const STEER = { days: null, sel: 0, at: 0 };
+async function loadSteer(force) {
+  if (!isGrowRoom() || (!force && Date.now() - STEER.at < 5 * 60000)) return; STEER.at = Date.now();
+  try {
+    const [e, p] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9'))]);
+    if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
+    STEER.days = steerDays(e.events, p.points, 8);
+  } catch (err) { STEER.at = 0; }
+  if (!SEL.on) render(); if ($('dSteer') && $('dSteer').open) steerCard();
+}
+const inBand = (v, b, soft) => v == null ? '' : v >= b[0] && v <= b[1] ? 'good' : v >= b[0] - soft && v <= b[1] + soft ? 'warn' : 'bad';
+/** the rubrics of the group "השקיה" */
+function steerRubrics(add) {
+  const D = STEER.days; if (!D) { add('השקיה', 'steer|p3', 'ייבוש לילה P3', '…', '%', 'crop steering', ''); return; }
+  const today = D[0], night = D.find((d) => d.p3 && !d.p3.ongoing) || null, t = today.tgt;
+  add('השקיה', 'steer|p3', 'ייבוש לילה P3', night ? fmt(night.p3.pct, 1) : '—', '%', night ? 'יעד ' + night.tgt.p3[0] + '–' + night.tgt.p3[1] + ' · הלילה של ' + dm(night.L0) : 'יעד ' + t.p3[0] + '–' + t.p3[1] + ' · אין עדיין לילה מלא', night ? inBand(night.p3.pct, night.tgt.p3, 2) : '');
+  add('השקיה', 'steer|p2', 'ייבוש P2', today.p2 && today.p2.max != null ? fmt(today.p2.max, 1) : '—', '%', 'יעד ' + t.p2[0] + '–' + t.p2[1] + ' · היום, בין השקיות', today.p2 && today.p2.max != null ? inBand(today.p2.max, t.p2, 1) : '');
+  add('השקיה', 'steer|p1', 'P1 עד רוויה', today.p1 ? String(today.p1.shots) : '—', today.p1 ? 'השקיות' : '', today.p1 ? hm(today.p1.from) + '–' + hm(today.p1.to) + ' · ראשונה ' + Math.round(today.first) + ' דק׳ אחרי הדלקה (יעד ' + t.first + ')' : 'עוד לא היו השקיות היום', '');
+  add('השקיה', 'steer|last', 'השקיה אחרונה', today.shots.length ? hm(today.shots[today.shots.length - 1]) : '—', '', today.shots.length ? fmt(today.last, 1) + ' ש׳ לפני כיבוי · יעד ' + t.last : '', today.shots.length && today.last != null ? (Math.abs(today.last - t.last) <= 0.5 ? 'good' : Math.abs(today.last - t.last) <= 1.5 ? 'warn' : 'bad') : '');
+}
+/** the card: the chart of the day chosen, the table of the days, the targets */
+function steerCard() {
+  const box = $('steerBox'), D = STEER.days; if (!box) return;
+  if (!D) { box.innerHTML = '<div class="msg">טוען…</div>'; loadSteer(true); return; }
+  const d = D[Math.min(STEER.sel, D.length - 1)];
+  const chips = '<div class="seg" style="flex-wrap:wrap;margin-bottom:8px">' + D.map((x, i) => '<button data-sd="' + i + '" class="' + (i === STEER.sel ? 'on' : '') + '">' + (i ? dm(x.L0) : 'היום') + '</button>').join('') + '</div>';
+  box.innerHTML = chips + '<div id="steerChart"></div>' + steerTable(D) + steerSettings();
+  box.querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { STEER.sel = +b.dataset.sd; steerCard(); });
+  steerChart($('steerChart'), d); steerWire();
+}
+function steerTable(D) {
+  const c = (v, b, s) => '<td class="num ' + (v == null ? 'muted' : '') + '" style="color:var(--' + ({ good: 'green', warn: 'amber', bad: 'red' }[inBand(v, b, s)] || 'ink') + ')">' + (v == null ? '—' : fmt(v, 1) + '%') + '</td>';
+  return '<div style="overflow-x:auto;margin-top:10px"><table class="ftab"><thead><tr><th>יום</th><th>שלב</th><th>ראשונה</th><th>P1</th><th>P2 מקס׳</th><th>אחרונה</th><th>P3 לילה</th><th>משקל מלא</th></tr></thead><tbody>' +
+    D.map((d) => !d.shots.length ? '<tr><td>' + dm(d.L0) + '</td><td colspan="7" class="muted">אין השקיות</td></tr>' :
+      '<tr><td>' + dm(d.L0) + '</td><td class="small">' + esc(d.phase || '') + '</td><td class="num">' + hm(d.shots[0]) + '</td><td class="num">' + (d.p1 ? d.p1.shots + ' השק׳' : '—') + '</td>' + c(d.p2 && d.p2.max, d.tgt.p2, 1) +
+      '<td class="num">' + hm(d.shots[d.shots.length - 1]) + ' <small class="muted">(' + fmt(d.last, 1) + ' ש׳)</small></td>' + c(d.p3 && d.p3.pct, d.tgt.p3, 2).replace('%</td>', '%' + (d.p3 && d.p3.ongoing ? ' <small class="muted">עכשיו</small>' : '') + '</td>') + '<td class="num">' + fmt(d.fc) + ' g</td></tr>').join('') +
+    '</tbody></table></div><p class="muted small" style="margin:6px 2px 0">ירוק = ביעד של השלב, כתום = קרוב, אדום = רחוק. ייבוש = כמה אחוז ירד מהמשקל המלא של אותו יום. המשקל מתוקן לטמפרטורה; ביום של קפיצות טמפרטורה גדולות (הדלקת אורות) הדיוק כ-±1%.</p>';
+}
+function steerChart(el, d) {
+  if (!d.pts || d.pts.length < 3) { el.innerHTML = '<p class="muted small" style="padding:20px 0;text-align:center">אין מספיק נתוני משקל ליום הזה</p>'; return; }
+  const W = el.clientWidth || 360, H = 250, L = 42, Rr = 10, T = 18, B = 20, t0 = d.L0 - 3600000, t1 = Math.max(d.N0 + 3600000, t0 + 6 * 3600000);
+  const X = (t) => L + (t - t0) / (t1 - t0) * (W - L - Rr), tg = d.tgt;
+  const lo = Math.min(...d.pts.map((p) => p.w), d.fc * (1 - tg.p3[1] / 100)) - 10, hi = Math.max(...d.pts.map((p) => p.w), d.fc) + 10, Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" style="direction:ltr;display:block;width:100%">';
+  const zone = (a, b, col, lab) => { a = Math.max(t0, a); b = Math.min(t1, b); if (b <= a) return; s += '<rect x="' + X(a).toFixed(1) + '" y="' + T + '" width="' + (X(b) - X(a)).toFixed(1) + '" height="' + (H - T - B) + '" fill="' + col + '" opacity=".13"/><text x="' + ((X(a) + X(b)) / 2).toFixed(1) + '" y="' + (T - 5) + '" text-anchor="middle" style="fill:' + col + ';font-weight:800;font-size:11px">' + lab + '</text>'; };
+  const last = d.shots[d.shots.length - 1];
+  zone(d.L0, d.shots[0], '#94a3b8', 'P0'); if (d.p1) zone(d.p1.from, d.p1.to + 20 * 60000, '#3b8cff', 'P1'); if (d.p1) zone(d.p1.to + 20 * 60000, last + 20 * 60000, '#3ddc97', 'P2'); zone(last + 20 * 60000, d.nextFirst || Math.min(d.N0, Date.now()), '#9d8cff', 'P3');
+  const off = d.L1; if (off > t0 && off < t1) s += '<rect x="' + X(off).toFixed(1) + '" y="' + (H - B - 4) + '" width="' + (X(Math.min(t1, d.N0)) - X(off)).toFixed(1) + '" height="4" fill="#0006"/>';
+  // the full weight and the targets: P2 = the lowest allowed between the day's irrigations, P3 = the band for the morning
+  const hl = (v, col, lab, dash) => { const y = Y(v).toFixed(1); s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y + '" y2="' + y + '" stroke="' + col + '" stroke-dasharray="' + (dash || '') + '" opacity=".8"/><text x="' + (L + 3) + '" y="' + (+y - 3) + '" style="fill:' + col + ';font-size:10px">' + lab + '</text>'; };
+  hl(d.fc, 'var(--ink)', 'מלא ' + fmt(d.fc) + ' g', '');
+  hl(d.fc * (1 - tg.p2[1] / 100), '#3ddc97', 'P2 עד ' + tg.p2[1] + '%', '5 4');
+  const y3a = Y(d.fc * (1 - tg.p3[0] / 100)), y3b = Y(d.fc * (1 - tg.p3[1] / 100)), xs = X(Math.max(t0, last));
+  s += '<rect x="' + xs.toFixed(1) + '" y="' + y3a.toFixed(1) + '" width="' + (W - Rr - xs).toFixed(1) + '" height="' + (y3b - y3a).toFixed(1) + '" fill="#9d8cff" opacity=".22"/><text x="' + (W - Rr - 3) + '" y="' + (y3b + 11).toFixed(1) + '" text-anchor="end" style="fill:#9d8cff;font-size:10px">יעד P3 ' + tg.p3[0] + '–' + tg.p3[1] + '%</text>';
+  niceTicks(lo, hi, 4).forEach((v) => { const y = Y(v); if (y < T || y > H - B) return; s += '<text x="' + (L - 4) + '" y="' + y.toFixed(1) + '" dy="3.5" text-anchor="end" style="fill:var(--muted);font-size:10px">' + fmt(v) + '</text>'; });
+  for (let t = d.L0; t <= t1; t += 3 * 3600000) s += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + hm(t) + '</text>';
+  let path = ''; d.pts.forEach((p, i) => { path += (i && p.t - d.pts[i - 1].t < 30 * 60000 ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(p.w).toFixed(1); });
+  s += '<path d="' + path + '" fill="none" stroke="' + COL.w + '" stroke-width="2" stroke-linejoin="round"/>';
+  d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; s += '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + (H - B) + '" y2="' + (H - B - 8) + '" stroke="' + COL.irr + '" stroke-width="2"/>'; });
+  s += '</svg>';
+  const t = d.tgt;
+  el.innerHTML = s + '<div class="chips" style="margin-top:6px">' +
+    '<span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span>' +
+    '<span class="chip"><span>ראשונה</span>' + hm(d.shots[0]) + ' · ' + Math.round(d.first) + ' דק׳ (יעד ' + t.first + ')</span>' +
+    (d.p1 ? '<span class="chip"><span>P1</span>' + d.p1.shots + ' השקיות עד רוויה</span>' : '') +
+    '<span class="chip"><span>P2</span>' + (d.p2 && d.p2.max != null ? fmt(d.p2.max, 1) + '% (יעד ' + t.p2[0] + '–' + t.p2[1] + ')' : '—') + '</span>' +
+    '<span class="chip"><span>אחרונה</span>' + hm(last) + ' · ' + fmt(d.last, 1) + ' ש׳ לפני כיבוי (יעד ' + t.last + ')</span>' +
+    '<span class="chip"><span>P3</span>' + (d.p3 ? fmt(d.p3.pct, 1) + '%' + (d.p3.ongoing ? ' עד עכשיו' : '') + ' (יעד ' + t.p3[0] + '–' + t.p3[1] + ')' : '—') + '</span></div>';
+}
+function steerSettings() {
+  if (!isManager()) return '';
+  const Lt = lightsOf(), ids = ['root', 'grow'].concat(RECIPE.map((p) => p.id));
+  const nm = (id) => STEER_NAME[id] || ((RECIPE.find((p) => p.id === id) || {}).name) || id;
+  return '<details style="margin-top:12px"><summary class="small" style="cursor:pointer;font-weight:700">⚙️ שעות תאורה ויעדים לכל שלב</summary>' +
+    '<div class="tlf" style="margin:8px 0"><label>הדלקה<input type="time" id="stOn" value="' + Lt.on + '"></label><label>כיבוי<input type="time" id="stOff" value="' + Lt.off + '"></label></div>' +
+    '<div style="overflow-x:auto"><table class="ftab" id="stTab"><thead><tr><th>שלב</th><th>P2 %</th><th>P3 לילה %</th><th>ראשונה (דק׳ אחרי הדלקה)</th><th>אחרונה (ש׳ לפני כיבוי)</th></tr></thead><tbody>' +
+    ids.map((id) => { const t = steerTarget(id), n = (k, v, st) => '<input type="number" step="' + st + '" data-id="' + id + '" data-k="' + k + '" value="' + v + '" style="width:58px">';
+      return '<tr><td>' + esc(nm(id)) + '</td><td>' + n('p2a', t.p2[0], 0.5) + '–' + n('p2b', t.p2[1], 0.5) + '</td><td>' + n('p3a', t.p3[0], 0.5) + '–' + n('p3b', t.p3[1], 0.5) + '</td><td>' + n('first', t.first, 5) + '</td><td>' + n('last', t.last, 0.25) + '</td></tr>'; }).join('') +
+    '</tbody></table></div><div class="links" style="margin-top:8px"><button class="btn primary" id="stSave">שמור</button><button class="btn" id="stReset">ברירת מחדל</button><span class="muted small" id="stMsg"></span></div>' +
+    '<p class="muted small">ברירת המחדל: גנרטיבי (ייבוש גדול, השקיה אחרונה מוקדמת) בהשרשת הפריחה, במתיחה ובהבשלה; וגטטיבי (ייבוש קטן) בצימוח ובבניית התפרחת.</p></details>';
+}
+function steerWire() {
+  const sv = $('stSave'); if (!sv) return;
+  const save = async (steer) => {
+    $('stMsg').textContent = 'שומר…';
+    try { const lights = { on: $('stOn').value || '06:00', off: $('stOff').value || '18:00' };
+      await apiPost({ action: 'irrcfg', pots: IRR.pots, progs: IRR.progs, lights, steer });
+      IRR = Object.assign({}, IRR, { lights, steer }); store.set('irrcfg', IRR); delete MXC.eldar9; $('stMsg').textContent = '✓ נשמר'; STEER.at = 0; loadSteer(true);
+    } catch (e) { $('stMsg').textContent = 'לא נשמר – ' + e.message; }
+  };
+  sv.onclick = () => { const st = {}; $('stTab').querySelectorAll('input').forEach((i) => { const o = st[i.dataset.id] || (st[i.dataset.id] = { p2: [0, 0], p3: [0, 0] }), v = +i.value;
+    if (i.dataset.k === 'p2a') o.p2[0] = v; else if (i.dataset.k === 'p2b') o.p2[1] = v; else if (i.dataset.k === 'p3a') o.p3[0] = v; else if (i.dataset.k === 'p3b') o.p3[1] = v; else o[i.dataset.k] = v; }); save(st); };
+  $('stReset').onclick = () => save({});
 }
 /* ---------- DLI of every PPFD sensor of the room: the last 24 hours ---------- */
 let DLI_AT = 0;
@@ -409,9 +556,10 @@ $('tGo').onclick = () => {
 /* ---------- details under the rubrics: every tank fill, and the days ---------- */
 function more() {
   if (!isGrowRoom() || !R.grow) { $('more').innerHTML = ''; return; }
-  if (!$('more').innerHTML) $('more').innerHTML = '<details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details><details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
+  if (!$('more').innerHTML) $('more').innerHTML = '<details class="dt card" id="dSteer"><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details><details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
     '<details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
   $('dIrr').ontoggle = () => { if ($('dIrr').open) irrTable(); };
+  $('dSteer').ontoggle = () => { if ($('dSteer').open) steerCard(); };
   $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
   $('dDays').ontoggle = () => { if ($('dDays').open) cached('grow7', 'action=grow&days=7', (j) => days(j), () => {}); };
 }
@@ -445,7 +593,7 @@ async function loadAll() {
   ]);
   loadDli();
   if (isGrowRoom()) {
-    cams(); more(); loadVals(); loadIrr();
+    cams(); more(); loadVals(); loadIrr(); loadSteer();
     const sc = store.get('stitchAt');                       // the cameras' alignment changes rarely – asked once a day (that answer carries photos, it is slow)
     if (sc && Date.now() - sc.t < DAY) { R.gp = { stitch: sc.stitch }; camLoad(); }
     else api('action=growphotos&days=1').then((j) => { R.gp = { stitch: j.stitch || null }; store.set('stitchAt', { t: Date.now(), stitch: j.stitch || null }); camLoad(); }).catch(() => camLoad());
