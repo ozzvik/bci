@@ -47,8 +47,10 @@
   <a class="icon-btn" href="start.html" aria-label="חזרה" id="back"></a>
   <div class="t"><h1><span id="title">חדר</span> <button class="linkbtn" id="ren" aria-label="שינוי שם החדר" style="background:none;border:0;cursor:pointer;font-size:15px">✏️</button></h1><div class="sub" id="sub">טוען…</div>
     <div id="renF" hidden style="display:flex;gap:6px;margin-top:6px"><input id="renI" style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;width:150px"><button class="btn primary" id="renOk">שמור</button><button class="btn" id="renX">ביטול</button></div></div>
+  <button class="icon-btn" id="monBtn" aria-label="מסך מוניטור" title="מסך מוניטור – לפתוח בחלון נפרד ולגרור למסך השני" style="font-size:18px">🖥</button>
   <button class="icon-btn" id="refresh" aria-label="רענון"></button>
 </header>
+<script>document.getElementById('monBtn').onclick = () => { const w = window.open('monitor.html?r=' + encodeURIComponent(new URLSearchParams(location.search).get('r') || ''), 'bcimon', 'popup,width=1280,height=720'); if (!w) location.href = 'monitor.html?r=' + encodeURIComponent(new URLSearchParams(location.search).get('r') || ''); };</script>
 <main class="wrap">
   <div id="stChips" style="margin:2px 0 8px"></div>
   <div id="irrAl"></div>
