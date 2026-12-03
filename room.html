@@ -386,8 +386,11 @@ function steerDays(events, points, nDays) {
     if (!shots.length || L0 > Date.now()) { out.push(D); continue; }
     // the weight after each shot (until the next one, 40 min at most) and just before it
     const peak = shots.map((t, i) => mx(wIn(t - 2 * 60000, Math.min(t + 40 * 60000, (shots[i + 1] || Infinity) - 60000)))), pre = shots.map((t) => mn(wIn(t - 20 * 60000, t + 2 * 60000)));
-    let k1 = 0; for (let i = 1; i < shots.length; i++) { if (peak[i] != null && peak[k1] != null && peak[i] - peak[k1] > Math.max(15, peak[k1] * 0.006)) k1 = i; else if (i > k1) break; }
-    const fc = Math.max(...peak.filter((v) => v != null)); if (!isFinite(fc)) { out.push(D); continue; }
+    // full weight = the middle of the 3 highest weights after a shot (one odd reading does not move it);
+    // P1 ends at the first shot after which the pot is (almost) full again – 98% of that
+    const pk = peak.filter((v) => v != null).sort((x, y) => y - x); if (!pk.length) { out.push(D); continue; }
+    const fc = pk[Math.min(1, pk.length - 1)] != null && pk.length >= 3 ? pk[1] : pk[0];
+    let k1 = peak.findIndex((v) => v != null && v >= fc * 0.98); if (k1 < 0) k1 = shots.length - 1;
     D.fc = fc; D.p1 = { shots: k1 + 1, from: shots[0], to: shots[k1] };
     const dr = []; for (let i = k1 + 1; i < shots.length; i++) if (pre[i] != null) dr.push((fc - pre[i]) / fc * 100);
     D.p2 = dr.length ? { max: Math.max(...dr), avg: dr.reduce((a, b) => a + b, 0) / dr.length, shots: shots.length - k1 - 1 } : { max: null, avg: null, shots: shots.length - k1 - 1 };
