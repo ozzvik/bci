@@ -16,7 +16,9 @@ const STEER_DEF = {
 const STEER_NAME = { root: 'השרשה', grow: 'צימוח' };
 const lightsOf = () => Object.assign({ on: '06:00', off: '18:00' }, IRR.lights || {});
 const hm2min = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : 0; };
-function steerTarget(id) { return Object.assign({}, STEER_DEF[id] || STEER_DEF.grow, (IRR.steer || {})[id] || {}); }
+// a sub-phase added in the settings (its own id) takes the targets of the standard phase of the same weeks of flowering
+const STEER_WEEK = (w) => w <= 3 ? 'stretch' : w <= 6 ? 'bulking' : 'ripening';
+function steerTarget(id, ph) { const base = STEER_DEF[id] || (ph && ph.from ? STEER_DEF[STEER_WEEK(ph.from)] : STEER_DEF.grow); return Object.assign({ guess: !STEER_DEF[id] }, base, (IRR.steer || {})[id] || {}); }
 /** the days (newest first): {L0, L1, shots, p1, fc, p2, p3, low, first, last, tgt, phase, ongoing} */
 /** subs (optional) = the substrate moisture sensors of Seymour: { S: [[t, %]], N: [[t, %]] } (S = south / coco, N = north / rockwool) */
 const SUB_NAME = { S: 'מצע דרום · קוקוס', N: 'מצע צפון · צמר סלעים' }, SUB_COL = { S: '#d89a5b', N: '#22c3e6' };
@@ -60,7 +62,7 @@ function steerDays(events, points, nDays, subs) {
     const day = d0.getTime() - k * DAY, L0 = day + on * 60000, L1 = day + off * 60000 + (off <= on ? DAY : 0), N0 = L0 + DAY;
     const shots = S.filter((t) => t >= L0 - 2 * 3600000 && t < N0 - 2 * 3600000);
     const ph = (phaseOf(c, L0 + 6 * 3600000) || {}).ph || null, pid = ph ? ph.id : 'grow';
-    const D = { L0, L1, N0, shots, phase: ph ? ph.name : '', pid, tgt: steerTarget(pid), pts: wIn(L0 - 3600000, Math.min(N0 + 3600000, Date.now())) };
+    const D = { L0, L1, N0, shots, phase: ph ? ph.name : '', pid, tgt: steerTarget(pid, ph), pts: wIn(L0 - 3600000, Math.min(N0 + 3600000, Date.now())) };
     if (!shots.length || L0 > Date.now()) { out.unshift(D); continue; }
     // the weight after each shot (until the next one, 40 min at most) and just before it
     const peak = shots.map((t, i) => mx(wIn(t - 2 * 60000, Math.min(t + 40 * 60000, (shots[i + 1] || Infinity) - 60000)))), pre = shots.map((t) => mn(wIn(t - 20 * 60000, t + 2 * 60000)));
