@@ -7,8 +7,10 @@
 const STEER_DEF = {
   root: { p2: [2, 4], p3: [5, 8], first: 60, last: 1 },
   grow: { p2: [3, 5], p3: [8, 12], first: 60, last: 2 },
-  veg: { p2: [4, 8], p3: [12, 18], first: 75, last: 3.5 },         // first weeks of flowering (stretch): generative
-  stretch: { p2: [4, 8], p3: [12, 18], first: 75, last: 3.5 },
+  // first weeks of flowering (stretch) in coco: the old generative targets (P2 4–8%, P3 12–18%, last 3.5 h before off) dried the coco
+  // too much (4.12: yellow new growth, taco leaves, no drain till late, drain EC ×2) – conservative now
+  veg: { p2: [1, 3], p3: [5, 8], first: 45, last: 2 },
+  stretch: { p2: [1, 3], p3: [5, 8], first: 45, last: 2 },
   bulking: { p2: [2, 4], p3: [8, 12], first: 45, last: 1.75 },     // building the flowers: vegetative
   ripening: { p2: [4, 8], p3: [15, 20], first: 75, last: 3.5 },
   flush: { p2: [4, 8], p3: [15, 20], first: 75, last: 3.5 },
@@ -121,7 +123,7 @@ function steerAdvice(D) {
   const A = { fc, ref, rd, rn, now, wNow, nowT: lastPt ? lastPt.t : now, dry: wNow != null ? Math.max(0, (ref - wNow) / ref * 100) : null, tips: [], inJump };
   const p2mid = (t.p2[0] + t.p2[1]) / 2, p3mid = (t.p3[0] + t.p3[1]) / 2, darkH = (d.N0 - d.L1) / 3600000, firstH = t.first / 60;
   A.interval = Math.round(p2mid / rd * 60);                                             // minutes between P2 irrigations for the P2 target
-  const hOff = Math.max(0, Math.min(8, (p3mid - rn * darkH - rd * firstH) / rd));         // hours before lights off for the P3 target
+  const hOff = Math.max(0, Math.min(t.last, 8, (p3mid - rn * darkH - rd * firstH) / rd));   // hours before lights off for the P3 target – never earlier than the stage's last irrigation
   A.lastAt = d.L1 - hOff * 3600000; A.hOff = hOff; A.firstAt = d.L0 + t.first * 60000;
   A.nextFirstAt = d.N0 + t.first * 60000;
   A.p3proj = rd * hOff + rn * darkH + rd * firstH;
