@@ -107,6 +107,8 @@ function draw() {
     const Lt = lightsOf(), L0 = new Date().setHours(0, 0, 0, 0) + hm2min(Lt.on) * 60000, L1 = new Date().setHours(0, 0, 0, 0) + hm2min(Lt.off) * 60000, le = Math.max(0, ...M.ev.map((e) => Date.parse(e.at) || 0));
     if (Date.now() > L0 + 3 * 3600000 && Date.now() < L1 && le < L0) al.push(['', '🔌 אין אף השקיה מאלדר מאז הדלקת האורות – לבדוק שהבקר משקה ושה-MyField מוריד נתונים']);
   }
+  // the server's irrigation safety watch (no drain, drain EC, the coco overnight) – the same alerts go to Telegram
+  if (M.sw && Date.now() - M.sw.at < 40 * 60000) (M.sw.issues || []).forEach((i) => al.unshift([i.lvl === 'bad' ? '' : 'w', i.msg]));
   $('al').innerHTML = al.length ? al.slice(0, 6).map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') : '<span class="ok">✓ הכול תקין</span>';
   $('up').textContent = 'עודכן ' + hm(Date.now());
 }
@@ -126,7 +128,7 @@ async function load() {
     (Date.now() - SD.at > 5 * 60000 ? Promise.all([api('action=plantweight&days=9'), ...['S', 'N'].map((k) => seyKeys(SEY_DRAIN[k], 'soilMoisture', 9).then((x) => x.soilMoisture || []).catch(() => []))]).then(([p, sS, sN]) => { SD.pw = p.points || []; SD.subs = { S: sS, N: sN }; SD.at = Date.now(); }) : Promise.resolve()).catch(() => {}),
     Promise.all([seyIn1(1, 't'), seyIn1(1, 'h')]).then(([t, h]) => { const a = t.filter((p) => p[1] != null).pop(), b = h.filter((p) => p[1] != null).pop(); M.sey = a && b ? { t: Math.max(a[0], b[0]), temp: +a[1], rh: +b[1], vpd: vpdOf(+a[1], +b[1]) } : null; }).catch(() => {}),
     eldarLoad(4).then((B) => { M.fills = B; }).catch(() => {}),
-    api('action=feedalerts').then((j) => { M.hb = j.eldar || null; }).catch(() => {}),
+    api('action=feedalerts').then((j) => { M.hb = j.eldar || null; M.sw = j.sw || null; }).catch(() => {}),
     notesLoad().catch(() => {}),
   ]);
   try { const s = ((M.st && M.st.stations) || []).find((x) => !x.hidden && x.sensors && x.sensors[1] && (!ROOM || String(x.room || '') === ROOM)); if (s) { const pts = (await stSensor(s.id, 1, 0, 2)).filter((p) => p[1] != null && isFinite(p[1])); M.dli = pts.length ? dliSum(pts, Date.now() - DAY, Date.now()) : null; } } catch (e) {}
