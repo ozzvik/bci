@@ -158,7 +158,7 @@ async function loadSteerB() {
     const sub = (k) => mxGet('sm' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture', 9)).then((x) => x.soilMoisture || []).catch(() => []);
     const [e, p, sS, sN] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9')), sub('S'), sub('N')]);
     if (e.irr) IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr);
-    R.grow = G; BS.D = steerDays(e.events, p.points, 8, { S: sS, N: sN }); render();
+    await notesLoad(); R.grow = G; BS.D = steerDays(e.events, p.points, 8, { S: sS, N: sN }); render();
   } catch (err) { BS.at = 0; }
 }
 let G = null, F = null, GP = null, T = null;      // grow data (sensors), fertigation programs, photos, the batch shown (fields + tasks, notes, fert, link)
