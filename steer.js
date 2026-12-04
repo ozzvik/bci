@@ -26,6 +26,9 @@ function steerDays(events, points, nDays, subs) {
   const dev = ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', c = (R.grow && R.grow.cycle) || store.get('cycle') || {};
   const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, c).points : mine;
   const P = C.filter((p) => p.w != null && isFinite(+p.w) && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w, hasT: p.wRaw != null })).sort((a, b) => a.t - b.t);   // 0 = the scale was zeroed / lifted
+  // a note "restart of the scale" (the plant on it was replaced / the pot moved): nothing measured before it counts
+  const resetT = (typeof NOTES !== 'undefined' && NOTES.list ? NOTES.list : []).filter((n) => n.reset && n.t <= Date.now()).reduce((m, n) => Math.max(m, n.t), 0);
+  if (resetT) for (let i = P.length - 1; i >= 0; i--) if (P[i].t < resetT) P.splice(i, 1);
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
   // a step of the scale: within 12 minutes, with no irrigation then, the weight moves more than an irrigation can move it
   // (the pot lifted or moved, the scale zeroed, water poured by hand). From that point the readings are shifted back by the
