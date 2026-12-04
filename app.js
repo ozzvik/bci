@@ -594,19 +594,19 @@ const notesIn = (t0, t1, key) => (NOTES.list || []).filter((n) => n.t >= t0 && n
 /** the list of the notes of a chart + "add a note" (box = an element; key = this chart; redraw = draws the chart again) */
 function notesBox(box, key, t0, t1, redraw) {
   const L = notesIn(t0, t1, key), pad = (n) => String(n).padStart(2, '0'), nowLocal = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-  box.innerHTML = (L.length ? '<div class="small" style="margin:6px 0 4px">' + L.map((n, k) => '<div style="display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid var(--line)"><b style="color:#f5b942">📝' + (k + 1) + '</b><span class="muted">' + dm(n.t) + ' ' + hm(n.t) + '</span><span style="flex:1">' + esc(n.text) + (n.keys && n.keys.length ? ' <span class="muted">(רק בגרף הזה)</span>' : '') + (n.by ? ' <span class="muted">· ' + esc(n.by) + '</span>' : '') + '</span>' +
+  box.innerHTML = (L.length ? '<div class="small" style="margin:6px 0 4px">' + L.map((n, k) => '<div style="display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid var(--line)"><b style="color:#f5b942">📝' + (k + 1) + '</b><span class="muted">' + dm(n.t) + ' ' + hm(n.t) + '</span><span style="flex:1">' + (n.reset ? '⚖️ ' : '') + esc(n.text) + (n.keys && n.keys.length ? ' <span class="muted">(רק בגרף הזה)</span>' : '') + (n.by ? ' <span class="muted">· ' + esc(n.by) + '</span>' : '') + '</span>' +
     ((isManager() || (USER && n.by === USER.name)) ? '<button class="linkbtn" data-ndel="' + esc(n.id) + '" style="background:none;border:0;color:var(--muted);cursor:pointer" aria-label="מחק הערה">✕</button>' : '') + '</div>').join('') + '</div>' : '') +
     '<button class="btn" data-nadd style="margin-top:4px">📝 הוסף הערה לגרף</button><div data-nform hidden style="margin-top:6px;display:grid;gap:6px">' +
     '<input type="datetime-local" data-nt style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px">' +
     '<textarea data-ntx rows="2" maxlength="300" placeholder="מה קרה? למשל: הוכנסו 2 יבשנים גדולים לחדר" style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px"></textarea>' +
-    '<label class="small"><input type="checkbox" data-nonly> רק בגרף הזה (בלי סימון – יופיע בכל הגרפים של החדר)</label><div style="display:flex;gap:6px"><button class="btn primary" data-nsave>שמור</button><button class="btn" data-ncancel>ביטול</button><span class="muted small" data-nmsg></span></div></div>';
+    '<label class="small"><input type="checkbox" data-nonly> רק בגרף הזה (בלי סימון – יופיע בכל הגרפים של החדר)</label><label class="small"><input type="checkbox" data-nreset> ⚖️ התחלה מחדש של המשקל (הוחלף הצמח / הוזז העציץ) – מה שנמדד לפני הרגע הזה לא נכנס לחישובי הייבוש</label><div style="display:flex;gap:6px"><button class="btn primary" data-nsave>שמור</button><button class="btn" data-ncancel>ביטול</button><span class="muted small" data-nmsg></span></div></div>';
   const q = (a) => box.querySelector('[' + a + ']');
   q('data-nadd').onclick = () => { q('data-nform').hidden = false; q('data-nadd').hidden = true; q('data-nt').value = nowLocal(); q('data-ntx').focus(); };
   q('data-ncancel').onclick = () => { q('data-nform').hidden = true; q('data-nadd').hidden = false; };
   q('data-nsave').onclick = async () => {
     const t = Date.parse(q('data-nt').value), text = q('data-ntx').value.trim(); if (!isFinite(t) || !text) { q('data-nmsg').textContent = 'צריך זמן וטקסט'; return; }
     q('data-nmsg').textContent = 'שומר…';
-    try { await apiPost({ action: 'chartnote', room: noteRoom(), t, text, keys: q('data-nonly').checked ? [key] : [], by: USER ? USER.name : '' }); track('note', key); await notesLoad(true); redraw(); }
+    try { await apiPost({ action: 'chartnote', room: noteRoom(), t, text, keys: q('data-nonly').checked ? [key] : [], reset: q('data-nreset').checked, by: USER ? USER.name : '' }); track('note', key); await notesLoad(true); redraw(); }
     catch (e) { q('data-nmsg').textContent = 'לא נשמר – ' + e.message; }
   };
   box.querySelectorAll('[data-ndel]').forEach((b) => b.onclick = async () => { if (!confirm('למחוק את ההערה?')) return; try { await apiPost({ action: 'chartnote', del: b.dataset.ndel }); await notesLoad(true); redraw(); } catch (e) { alert(e.message); } });
