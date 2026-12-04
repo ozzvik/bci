@@ -178,7 +178,9 @@ function rubrics() {
     add('השקיה', 'irr_ret', 'נשאר במצע', last ? fmt(last.ret) : I ? '—' : '…', '%', last ? 'השקיה ' + hm(last.t) + ' · ' + fmt(Math.max(0, last.gain)) + ' מתוך ' + fmt(last.exp) + ' מ״ל' + (I.rows.length && I.rows[I.rows.length - 1].unsure ? ' · האחרונה לא נמדדה (טמפ׳ השתנתה)' : '') : I && I.rows.length ? 'השקיות היום לא נמדדו – הטמפ׳ השתנתה מהר' : 'השקיה אחרונה', last && last.ret < IRR_LOW ? 'bad' : '');
     add('השקיה', 'irr_drain', 'נקז משוער', last ? fmt(Math.max(0, 100 - last.ret)) : I ? '—' : '…', '%', 'מה שלא נשאר במצע · ' + (last ? hm(last.t) : ''), '');
     { const dr = I ? drainStart(I.rows) : null, flowOk = IRR.flow && IRR.flow.scale > 0 && IRR.flow.avg > 0;
-      add('השקיה', 'irr_first', 'נקז ראשון היום (משוער)', !dr ? '…' : dr.t ? hm(dr.t) : dr.n ? 'עוד לא' : '—', '', !dr ? '' : (dr.t ? 'נשאר ' + fmt(dr.ret) + '% בהשקיה הזו · ' + dr.k + ' השקיות קלטו כמעט הכול לפניה' : dr.n ? dr.n + ' השקיות היום – העציץ קלט כמעט הכול' : 'עוד לא היו השקיות היום') + (flowOk ? '' : ' · ⚠ ספיקת העציץ שעל המשקל לא הוזנה'), !dr || !dr.n ? '' : dr.t ? 'good' : 'warn'); }
+      // without the measured flow of the pot on the scale the "expected" water is the average pot's – then no time is shown (it would mislead)
+      if (!flowOk) add('השקיה', 'irr_first', 'נקז ראשון היום (משוער)', '—', '', 'צריך להזין את הספיקה של העציץ שעל המשקל ושל עציץ רגיל (טבלת ההשקיות, למטה)', '');
+      else add('השקיה', 'irr_first', 'נקז ראשון היום (משוער)', !dr ? '…' : dr.t ? hm(dr.t) : dr.n ? 'עוד לא' : '—', '', !dr ? '' : dr.t ? 'נשאר ' + fmt(dr.ret) + '% בהשקיה הזו · ' + dr.k + ' השקיות קלטו כמעט הכול לפניה' : dr.n ? dr.n + ' השקיות היום – העציץ קלט כמעט הכול' : 'עוד לא היו השקיות היום', !dr || !dr.n ? '' : dr.t ? 'good' : 'warn'); }
     steerRubrics(add);
     add('השקיה', 'irr_day', 'השקיות היום', I ? String(today.length) : '…', '', I ? fmt(today.reduce((a, x) => a + x.exp, 0) / 1000, 2) + ' ל׳ לעציץ · אלדר' : '', '');
     // electrical noise of the scale: the jitter between readings that follow each other (g) and the broken readings (spikes)
