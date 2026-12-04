@@ -177,6 +177,8 @@ function rubrics() {
     const I = R.irr, done = I ? I.rows.filter((x) => x.ret != null && !x.unsure) : [], last = done[done.length - 1], d0 = new Date().setHours(0, 0, 0, 0), today = I ? I.rows.filter((x) => x.t >= d0) : [];
     add('השקיה', 'irr_ret', 'נשאר במצע', last ? fmt(last.ret) : I ? '—' : '…', '%', last ? 'השקיה ' + hm(last.t) + ' · ' + fmt(Math.max(0, last.gain)) + ' מתוך ' + fmt(last.exp) + ' מ״ל' + (I.rows.length && I.rows[I.rows.length - 1].unsure ? ' · האחרונה לא נמדדה (טמפ׳ השתנתה)' : '') : I && I.rows.length ? 'השקיות היום לא נמדדו – הטמפ׳ השתנתה מהר' : 'השקיה אחרונה', last && last.ret < IRR_LOW ? 'bad' : '');
     add('השקיה', 'irr_drain', 'נקז משוער', last ? fmt(Math.max(0, 100 - last.ret)) : I ? '—' : '…', '%', 'מה שלא נשאר במצע · ' + (last ? hm(last.t) : ''), '');
+    { const dr = I ? drainStart(I.rows) : null, flowOk = IRR.flow && IRR.flow.scale > 0 && IRR.flow.avg > 0;
+      add('השקיה', 'irr_first', 'נקז ראשון היום (משוער)', !dr ? '…' : dr.t ? hm(dr.t) : dr.n ? 'עוד לא' : '—', '', !dr ? '' : (dr.t ? 'נשאר ' + fmt(dr.ret) + '% בהשקיה הזו · ' + dr.k + ' השקיות קלטו כמעט הכול לפניה' : dr.n ? dr.n + ' השקיות היום – העציץ קלט כמעט הכול' : 'עוד לא היו השקיות היום') + (flowOk ? '' : ' · ⚠ ספיקת העציץ שעל המשקל לא הוזנה'), !dr || !dr.n ? '' : dr.t ? 'good' : 'warn'); }
     steerRubrics(add);
     add('השקיה', 'irr_day', 'השקיות היום', I ? String(today.length) : '…', '', I ? fmt(today.reduce((a, x) => a + x.exp, 0) / 1000, 2) + ' ל׳ לעציץ · אלדר' : '', '');
     // electrical noise of the scale: the jitter between readings that follow each other (g) and the broken readings (spikes)
@@ -311,23 +313,39 @@ function irrCalc(events, points, dev) {
   const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, (R.grow && R.grow.cycle) || {}).points : mine;
   const P = C.filter((p) => p.w != null && isFinite(+p.w)).map((p) => ({ t: Date.parse(p.at), w: +p.w, T: p.t != null ? +p.t : NaN })).sort((a, b) => a.t - b.t);
   const E = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => ({ t: Date.parse(e.at), prog: +e.prog, water: +e.water })).sort((a, b) => a.t - b.t);
+  // the pot on the scale may get more or less than the average pot: its drippers measured (ml / min) against a regular pot's
+  const fl = IRR.flow || {}, fac = fl.scale > 0 && fl.avg > 0 ? fl.scale / fl.avg : 1;
+  // a "restart of the scale" note (another plant on it): the weights before it are not compared with the ones after
+  const resetT = (typeof NOTES !== 'undefined' && NOTES.list ? NOTES.list : []).filter((n) => n.reset && n.t <= Date.now()).reduce((m, n) => Math.max(m, n.t), 0);
   return E.map((e, i) => {
-    const prev = i ? E[i - 1].t : -Infinity, next = i < E.length - 1 ? E[i + 1].t : Infinity, exp = e.water * 1e6 / (IRR.pots || 1);          // water is in m³ → ml per pot
+    const prev = i ? E[i - 1].t : -Infinity, next = i < E.length - 1 ? E[i + 1].t : Infinity, exp = e.water * 1e6 / (IRR.pots || 1), expS = exp * fac;   // water is in m³ → ml per pot
+    if (resetT && e.t - 20 * 60000 < resetT) return Object.assign(e, { exp, expS, gain: null, ret: null });
     const b = P.filter((p) => p.t >= Math.max(prev + 5 * 60000, e.t - 20 * 60000) && p.t <= e.t + 2 * 60000), a = P.filter((p) => p.t >= e.t - 5 * 60000 && p.t <= Math.min(e.t + 25 * 60000, next + 2 * 60000));
     const pend = next === Infinity && Date.now() - e.t < 25 * 60000;
-    if (pend || !b.length || !a.length) return Object.assign(e, { exp, gain: null, ret: null, pend });
+    if (pend || !b.length || !a.length) return Object.assign(e, { exp, expS, gain: null, ret: null, pend });
     const gain = Math.max(...a.map((p) => p.w)) - Math.min(...b.map((p) => p.w)), TT = b.concat(a).map((p) => p.T).filter(isFinite);
     const dT = TT.length ? Math.max(...TT) - Math.min(...TT) : 0;             // over ~1 °C in the window: the drift is as big as the water – not reliable
-    return Object.assign(e, { exp, gain, ret: Math.max(0, gain / exp * 100), dT, unsure: dT > 1 });
+    return Object.assign(e, { exp, expS, gain, ret: Math.max(0, gain / expS * 100), dT, unsure: dT > 1 });
   });
 }
 async function irrData(days) {
   const [e, p] = await Promise.all([mxGet('eldar' + days, () => api('action=eldar&days=' + days)), mxGet('pw' + days, () => api('action=plantweight&days=' + days))]);
   if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
+  await notesLoad();
   return irrCalc(e.events, p.points, ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow');
+}
+/** the first irrigation of the day after which the pot on the scale kept less than 85% of its water = the drain started then */
+const DRAIN_RET = 85;
+function drainStart(rows) {
+  const Lt = typeof lightsOf === 'function' ? lightsOf() : { on: '06:00' }, d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const L0 = d0.getTime() + (typeof hm2min === 'function' ? hm2min(Lt.on) : 360) * 60000;
+  const ok = (rows || []).filter((x) => x.t >= L0 - 2 * 3600000 && x.ret != null && !x.unsure).sort((a, b) => a.t - b.t);
+  const k = ok.findIndex((x) => x.ret < DRAIN_RET);
+  return k < 0 ? { n: ok.length } : { t: ok[k].t, ret: ok[k].ret, k, n: ok.length };
 }
 METRICS.irr_ret = { name: 'נשאר במצע אחרי השקיה (משקל ÷ אלדר)', unit: '%', color: COL.w, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null && !x.unsure).map((x) => [x.t, x.ret]) };
 METRICS.irr_drain = { name: 'נקז משוער (100% פחות מה שנשאר)', unit: '%', color: COL.rh, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null && !x.unsure).map((x) => [x.t, Math.max(0, 100 - x.ret)]) };
+METRICS.irr_first = Object.assign({}, METRICS.irr_ret || {}, { name: 'נשאר במצע בכל השקיה – כשיורד מתחת ל-' + DRAIN_RET + '% מתחיל נקז' });
 METRICS.irr_day = { name: 'מים לעציץ ביום (אלדר)', unit: 'ל׳', color: COL.rh, d: 2, dots: true, load: async (d) => { const D = {}; (await irrData(d)).forEach((x) => { const k = new Date(x.t).setHours(12, 0, 0, 0); D[k] = (D[k] || 0) + x.exp / 1000; }); return Object.keys(D).map(Number).sort().map((k) => [k, D[k]]); } };
 METRICS.noise = { name: 'רעש חשמלי במשקל (קפיצה בין קריאות)', unit: 'g', color: '#94a3b8', d: 1, load: (d) => plantW(((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', d, 'j') };
 let IRR_AT = 0;
@@ -345,14 +363,15 @@ async function irrTable() {
   const box = $('irrList');
   try {
     const rows = (await irrData(3)).slice().reverse();
-    const cfg = isManager() ? '<div class="tlf" style="margin-bottom:8px"><label>עציצים בקו<input id="irrPots" type="number" min="1" style="width:80px" value="' + IRR.pots + '"></label><label>תוכניות השקיה<input id="irrProgs" style="width:90px" value="' + IRR.progs.join(',') + '"></label><button class="btn" id="irrSave">שמור</button><span class="muted small" id="irrMsg"></span></div>' : '';
-    box.className = ''; box.innerHTML = cfg + '<p class="muted small" style="margin:0 2px 8px">צפוי = מים בקו ÷ ' + IRR.pots + ' עציצים. נשאר = כמה עלה המשקל. הנקז מתחיל קצת אחרי ההשקיה, לכן במצע רטוב נשאר פחות. ~ = לא אמין: הטמפ׳ השתנתה ביותר ממעלה סביב ההשקיה, והמשקל זז איתה.</p>' + (rows.length ? '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>ליטר בקו</th><th>צפוי לעציץ</th><th>עלה במשקל</th><th>נשאר</th><th>נקז משוער</th><th>שינוי טמפ׳</th></tr></thead><tbody>' +
-      rows.map((x) => '<tr><td>' + (x.ret != null && x.ret < IRR_LOW && !x.unsure ? '🔴' : '') + dm(x.t) + ' ' + hm(x.t) + '</td><td class="num">' + x.prog + '</td><td class="num">' + fmt(x.water * 1000) + '</td><td class="num">' + fmt(x.exp) + ' מ״ל</td><td class="num">' + (x.gain != null ? fmt(Math.max(0, x.gain)) + ' g' : x.pend ? 'ממתין…' : '—') + '</td><td class="num' + (x.unsure ? ' muted' : '') + '">' + (x.ret != null ? (x.unsure ? '~' : '') + fmt(x.ret) + '%' : '—') + '</td><td class="num' + (x.unsure ? ' muted' : '') + '">' + (x.ret != null ? (x.unsure ? '~' : '') + fmt(Math.max(0, 100 - x.ret)) + '%' : '—') + '</td><td class="num muted">' + (x.dT != null ? fmt(x.dT, 1) + '°' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">אין השקיות מאלדר ב-3 הימים האחרונים</p>');
+    const cfg = isManager() ? '<div class="tlf" style="margin-bottom:8px"><label>עציצים בקו<input id="irrPots" type="number" min="1" style="width:80px" value="' + IRR.pots + '"></label><label>תוכניות השקיה<input id="irrProgs" style="width:90px" value="' + IRR.progs.join(',') + '"></label><label title="מדידה של דקה עם כוס מדידה – שני הדוקרנים של העציץ יחד">ספיקה – העציץ על המשקל (מ״ל/דקה)<input id="irrFs" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).scale || '') + '"></label><label title="ממוצע של כמה עציצים רגילים – שני הדוקרנים יחד">ספיקה – עציץ רגיל (מ״ל/דקה)<input id="irrFa" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).avg || '') + '"></label><button class="btn" id="irrSave">שמור</button><span class="muted small" id="irrMsg"></span></div>' : '';
+    box.className = ''; box.innerHTML = cfg + '<p class="muted small" style="margin:0 2px 8px">צפוי = מים בקו ÷ ' + IRR.pots + ' עציצים' + (IRR.flow && IRR.flow.scale > 0 && IRR.flow.avg > 0 ? ' × ' + fmt(IRR.flow.scale / IRR.flow.avg, 2) + ' (הספיקה של העציץ שעל המשקל מול עציץ רגיל)' : '') + '. נשאר = כמה עלה המשקל. הנקז מתחיל קצת אחרי ההשקיה, לכן במצע רטוב נשאר פחות. ~ = לא אמין: הטמפ׳ השתנתה ביותר ממעלה סביב ההשקיה, והמשקל זז איתה.</p>' + (rows.length ? '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>ליטר בקו</th><th>צפוי לעציץ</th><th>עלה במשקל</th><th>נשאר</th><th>נקז משוער</th><th>שינוי טמפ׳</th></tr></thead><tbody>' +
+      rows.map((x) => '<tr><td>' + (x.ret != null && x.ret < IRR_LOW && !x.unsure ? '🔴' : '') + dm(x.t) + ' ' + hm(x.t) + '</td><td class="num">' + x.prog + '</td><td class="num">' + fmt(x.water * 1000) + '</td><td class="num">' + fmt(x.expS != null ? x.expS : x.exp) + ' מ״ל</td><td class="num">' + (x.gain != null ? fmt(Math.max(0, x.gain)) + ' g' : x.pend ? 'ממתין…' : '—') + '</td><td class="num' + (x.unsure ? ' muted' : '') + '">' + (x.ret != null ? (x.unsure ? '~' : '') + fmt(x.ret) + '%' : '—') + '</td><td class="num' + (x.unsure ? ' muted' : '') + '">' + (x.ret != null ? (x.unsure ? '~' : '') + fmt(Math.max(0, 100 - x.ret)) + '%' : '—') + '</td><td class="num muted">' + (x.dT != null ? fmt(x.dT, 1) + '°' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">אין השקיות מאלדר ב-3 הימים האחרונים</p>');
     if (cfg) $('irrSave').onclick = async () => {
       const pots = Math.round(+$('irrPots').value), progs = $('irrProgs').value.split(/[^\d]+/).map(Number).filter((x) => x > 0);
       if (!(pots > 0) || !progs.length) return $('irrMsg').textContent = 'בדוק את המספרים';
       $('irrMsg').textContent = 'שומר…';
-      try { await apiPost({ action: 'irrcfg', pots, progs, lights: IRR.lights, steer: IRR.steer }); IRR = Object.assign({}, IRR, { pots, progs }); store.set('irrcfg', IRR); delete MXC.eldar1; delete MXC.eldar3; IRR_AT = 0; loadIrr(); irrTable(); } catch (e) { $('irrMsg').textContent = 'לא נשמר – ' + e.message; }
+      const fs = +$('irrFs').value, fa = +$('irrFa').value, flow = fs > 0 && fa > 0 ? { scale: fs, avg: fa } : null;
+      try { await apiPost({ action: 'irrcfg', pots, progs, lights: IRR.lights, steer: IRR.steer, flow }); IRR = Object.assign({}, IRR, { pots, progs, flow }); store.set('irrcfg', IRR); delete MXC.eldar1; delete MXC.eldar3; IRR_AT = 0; loadIrr(); irrTable(); } catch (e) { $('irrMsg').textContent = 'לא נשמר – ' + e.message; }
     };
   } catch (e) { box.textContent = e.message; }
 }
