@@ -79,7 +79,9 @@ function steerDays(events, points, nDays, subs) {
     // last days (without a jump of the scale) is the reference, so P1 goes on until the pot really is full again
     const prevFc = out.filter((x) => x.fc && !x.jump).slice(0, 3).map((x) => x.fcOwn).sort((a, b) => a - b), ref0 = prevFc.length ? prevFc[Math.floor(prevFc.length / 2)] : null;
     D.fcOwn = fc; if (k === 0 && ref0 && ref0 > fc) { fc = ref0; D.fcRef = true; }
-    let k1 = peak.findIndex((v) => v != null && v >= fc * 0.98); if (k1 < 0) k1 = shots.length - 1;
+    // …or, when the pot never gets that full (a reference from a hand-soaked pot), at the end of the morning's quick series (shots ≤ 35 min apart)
+    let k1 = peak.findIndex((v) => v != null && v >= fc * 0.98);
+    if (k1 < 0) { k1 = 0; while (k1 < shots.length - 1 && shots[k1 + 1] - shots[k1] <= 35 * 60000) k1++; }
     D.fc = fc; D.p1 = { shots: k1 + 1, from: shots[0], to: shots[k1] };
     const dr = []; for (let i = k1 + 1; i < shots.length; i++) if (pre[i] != null && peak[i - 1] != null) dr.push(Math.max(0, (peak[i - 1] - pre[i]) / peak[i - 1] * 100));
     D.p2 = dr.length ? { max: Math.max(...dr), avg: dr.reduce((a, b) => a + b, 0) / dr.length, shots: shots.length - k1 - 1 } : { max: null, avg: null, shots: shots.length - k1 - 1 };
@@ -123,7 +125,8 @@ function steerAdvice(D) {
   const A = { fc, ref, rd, rn, now, wNow, nowT: lastPt ? lastPt.t : now, dry: wNow != null ? Math.max(0, (ref - wNow) / ref * 100) : null, tips: [], inJump };
   const p2mid = (t.p2[0] + t.p2[1]) / 2, p3mid = (t.p3[0] + t.p3[1]) / 2, darkH = (d.N0 - d.L1) / 3600000, firstH = t.first / 60;
   A.interval = Math.round(p2mid / rd * 60);                                             // minutes between P2 irrigations for the P2 target
-  const hOff = Math.max(0, Math.min(t.last, 8, (p3mid - rn * darkH - rd * firstH) / rd));   // hours before lights off for the P3 target – never earlier than the stage's last irrigation
+  // the last irrigation = the stage's target (hours before lights off); the measured drying speed gives a second opinion (only in the tips)
+  const hCalc = Math.max(0, Math.min(8, (p3mid - rn * darkH - rd * firstH) / rd)), hOff = t.last; A.lastCalc = d.L1 - hCalc * 3600000;
   A.lastAt = d.L1 - hOff * 3600000; A.hOff = hOff; A.firstAt = d.L0 + t.first * 60000;
   A.nextFirstAt = d.N0 + t.first * 60000;
   A.p3proj = rd * hOff + rn * darkH + rd * firstH;
@@ -142,7 +145,7 @@ function steerAdvice(D) {
     : 'ההשקיה הראשונה תוכננה ל-' + hm(A.firstAt) + ' – <b>עוד לא הגיעה בנתונים מאלדר</b>. MyField מוריד את הנתונים מהבקר באיחור של עד כחצי שעה; אם עד ' + hm(A.firstAt + 40 * 60000) + ' לא תופיע – לבדוק בבקר שתוכנית 15 רצה');
   if (inJump) A.tips.push('<span class="muted">בשעה הראשונה אחרי הדלקת האורות הטמפרטורה קופצת והמשקל זז איתה – "עכשיו" מחושב מהמשקל של חצי השעה לפני ההדלקה</span>');
   if (A.phase === 'P1') A.tips.push('P1 – להמשיך כל 15–20 דק׳ עד שהמשקל מגיע ל-' + fmt(fc) + ' g (עכשיו ' + fmt(wNow) + ')');
-  A.tips.push('השקיה אחרונה: לפי היעד של השלב <b>' + hm(d.L1 - t.last * 3600000) + '</b> (' + t.last + ' ש׳ לפני כיבוי) · לפי קצב הייבוש שנמדד <b>' + hm(A.lastAt) + '</b> – כדי שהלילה יגיע ל-' + fmt(p3mid, 1) + '% (קצב לילה ' + fmt(rn, 2) + '%/ש׳, יום ' + fmt(rd, 2) + '%/ש׳)' + (lastShot && lastShot > A.lastAt + 20 * 60000 ? ' · <span style="color:var(--amber)">היום כבר הושקה ב-' + hm(lastShot) + ' – מאוחר יותר</span>' : ''));
+  A.tips.push('השקיה אחרונה: לפי היעד של השלב <b>' + hm(d.L1 - t.last * 3600000) + '</b> (' + t.last + ' ש׳ לפני כיבוי) · לפי קצב הייבוש שנמדד <b>' + hm(A.lastCalc) + '</b> – כדי שהלילה יגיע ל-' + fmt(p3mid, 1) + '% (קצב לילה ' + fmt(rn, 2) + '%/ש׳, יום ' + fmt(rd, 2) + '%/ש׳)' + (lastShot && lastShot > A.lastAt + 20 * 60000 ? ' · <span style="color:var(--amber)">היום כבר הושקה ב-' + hm(lastShot) + ' – מאוחר יותר</span>' : ''));
   if (A.phase === 'P3') A.tips.push('P3 – בלי השקיות עד מחר ב-<b>' + hm(now < d.L0 ? A.firstAt : A.nextFirstAt) + '</b> · צפוי ייבוש לילה ~' + fmt(Math.min(40, (d.p3 ? d.p3.pct : A.dry || 0) + rn * Math.max(0, (d.N0 - Math.max(now, d.L1)) / 3600000)), 1) + '%');
   (D[0].steps || []).forEach((x) => A.tips.push('<span style="color:var(--amber)">ב-' + hm(x.t) + ' המשקל ' + (x.dw > 0 ? 'עלה' : 'ירד') + ' בבת אחת ב-' + fmt(Math.abs(x.dw)) + ' גרם בלי השקיה מאלדר' +
     (x.gap ? ' (בזמן הפסקה בנתונים / ריסט של התחנה)' : '') + (x.water ? ' – וגם חיישני המצע עלו: כנראה השקיה ידנית, נשאר בחישוב' : (x.checked ? ' וחיישני המצע לא זזו – נגיעה במשקל או הזזת העציץ' : ' (העציץ הוזז, המשקל אופס, או השקיה ידנית?)') + ' – תוקן אוטומטית, החישוב ממשיך מהמשקל שלפני הקפיצה') + '</span>'));
