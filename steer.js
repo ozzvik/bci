@@ -106,7 +106,7 @@ function steerDays(events, points, nDays, subs) {
     // the substrate sensors of that day: % below their highest reading of the day (the same idea as the dryback of the scale)
     D.sub = {}; ['S', 'N'].forEach((k) => { const L = (SM[k] || []).filter((p) => p[0] >= L0 - 3600000 && p[0] <= Math.min(N0 + 3600000, Date.now()) && p[1] > 0); if (L.length < 5) return;
       const top = Math.max(...L.filter((p) => p[0] >= L0 && p[0] <= N0).map((p) => p[1]).concat([0])) || Math.max(...L.map((p) => p[1])); D.sub[k] = { top, raw: L, pts: L.map((p) => [p[0], (top - p[1]) / top * 100]) }; });
-    D.jump = D.steps.some((x) => !x.water) || P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 40 * 60000 && Math.abs(p.w - P[i - 1].w) > Math.max(120, ref * 0.05));
+    D.jump = D.steps.some((x) => !x.water) || P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 40 * 60000 && Math.abs(p.w - P[i - 1].w) > Math.max(120, ref * 0.05) && !S.some((t) => t > P[i - 1].t - 5 * 60000 && t < p.t));   // a gap in the data with irrigations in it is water, not a jump
     D.low = mn(wIn(L0, Math.min(N0, Date.now())));
     out.unshift(D);
   }
