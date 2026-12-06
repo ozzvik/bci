@@ -33,6 +33,12 @@
   .k2 .v { font-size: 5vh; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; direction: ltr; text-align: right; white-space: nowrap; }
   .k2 .v small { font-size: 2vh; color: #9fb0c8; font-weight: 600; margin-inline-start: .3vw; }
   .k2 .s { font-size: 1.6vh; color: #6f819c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .k2 { position: relative; cursor: default; }
+  .k2 .tip { display: none; position: absolute; z-index: 20; top: calc(100% + .6vh); inset-inline-start: 0; min-width: 26vw; background: #111a29; border: 1px solid #2a3a52; border-radius: 1vh; padding: 1vh .9vw; box-shadow: 0 1.2vh 3vh #0009; font-size: 1.7vh; color: #c9d6e8; }
+  .k2:hover .tip, .k2.tipon .tip { display: block; animation: lbIn .15s ease; }
+  .k2 .tip b { display: block; margin-bottom: .6vh; color: #e8eef7; }
+  .k2 .tip div { display: flex; justify-content: space-between; gap: 1.2vw; padding: .3vh 0; } .k2 .tip i { color: #f5b942; font-style: normal; }
+  .k2 .tip .tip-d { border-top: 1px solid #22314a; margin-top: .5vh; padding-top: .6vh; color: #9fb0c8; }
   .k2.good .v { color: #3ddc97; } .k2.warn .v { color: #f5b942; } .k2.bad { background: #2a0d12; border-color: #ff5d6c; } .k2.bad .v { color: #ff5d6c; } .k2.off .v { color: #4b5a70; }
   .stw { background: #0d1420; border: 1px solid #1c2636; border-radius: 1.2vh; padding: .6vh .8vw; display: flex; flex-direction: column; min-height: 0; }
   .stw .sh { display: flex; gap: 1.2vw; align-items: baseline; font-size: 1.9vh; color: #9fb0c8; white-space: nowrap; overflow: hidden; }
@@ -72,16 +78,24 @@ let WL = null; async function wake() { try { if ('wakeLock' in navigator && !WL)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); }); wake();
 
 const k2 = (label, value, unit, sub, cls, col) => '<div class="k2 ' + (cls || '') + '" style="--c:' + (col || '#2a3547') + '"><div class="l">' + label + '</div><div class="v">' + value + (unit ? '<small>' + unit + '</small>' : '') + '</div><div class="s">' + (sub || '&nbsp;') + '</div></div>';
+document.addEventListener('click', (e) => { const k = e.target.closest && e.target.closest('.k2'); document.querySelectorAll('.k2.tipon').forEach((x) => { if (x !== k) x.classList.remove('tipon'); }); if (k && k.querySelector('.tip')) k.classList.toggle('tipon'); });
 function draw() {
   const c = (M.grow && M.grow.cycle) || {}, po = phaseOf(c), ph = po && po.ph, out = [], al = [];
   $('bt').textContent = [c.name, po ? phaseLabel(po) : '', ph && ph.name !== (po && po.stage.name) ? ph.name : ''].filter(Boolean).join(' · ');
   const P = M.grow ? plantNow(M.grow.points || [], c) : null, a0 = P && P.airNow, fresh0 = a0 && Date.now() - a0.t < 30 * 60000;
-  // the station's own air sensor stopped: Seymour's air sensor in the room instead
-  const useSey = !fresh0 && M.sey && Date.now() - M.sey.t < 30 * 60000, a = useSey ? M.sey : a0, fresh = fresh0 || useSey;
+  // the air = the AVERAGE of the room's air sensors that report now (ours on the scale station + Seymour's, which the climate
+  // controller works by); hovering (or tapping) a tile lists every sensor. One stopped → the other alone.
+  const seyFresh = M.sey && Date.now() - M.sey.t < 30 * 60000, useSey = !fresh0 && seyFresh;
+  const SENS = [{ n: 'תחנת המשקל (שלנו)', x: a0, ok: fresh0 }, { n: 'Seymour – אינדור 1 (לפיו הבקר עובד)', x: M.sey, ok: seyFresh }], live = SENS.filter((q) => q.ok);
+  const avg = (k) => live.reduce((t, q) => t + q.x[k], 0) / live.length;
+  const a = live.length > 1 ? { t: Math.max(...live.map((q) => q.x.t)), temp: avg('temp'), rh: avg('rh'), vpd: vpdOf(avg('temp'), avg('rh')) } : live.length ? live[0].x : a0, fresh = live.length > 0;
+  const src = live.length > 1 ? ' · ממוצע ' + live.length + ' חיישנים' : useSey ? ' · Seymour' : '';
+  const tip = (k, d, u) => '<div class="tip"><b>' + (live.length > 1 ? 'ממוצע של ' + live.length + ' חיישנים' : 'חיישן אחד') + '</b>' + SENS.map((q) => '<div><span>' + q.n + '</span><span>' + (q.x ? fmt(k === 'vpd' ? q.x.vpd : q.x[k], d) + u + (q.ok ? '' : ' <i>(לא מדווח מאז ' + hm(q.x.t) + ')</i>') : '—') + '</span></div>').join('') +
+    (live.length > 1 ? '<div class="tip-d">הפרש בין החיישנים: ' + fmt(Math.abs(live[0].x[k] - live[1].x[k]), d) + u + '</div>' : '') + '</div>';
   // air
-  out.push(k2('VPD', fresh ? fmt(a.vpd, 2) : '—', 'kPa', (ph ? 'יעד ' + ph.vpd[0] + '–' + ph.vpd[1] : '') + (useSey ? ' · Seymour' : ''), fresh && ph ? band(a.vpd, ph.vpd, .15) || 'good' : 'off', COL.vpd));
-  out.push(k2('טמפרטורה', fresh ? fmt(a.temp, 1) : '—', '°C', (ph ? 'יעד ' + ph.temp[0] + '–' + ph.temp[1] : '') + (useSey ? ' · Seymour' : ''), fresh && ph ? band(a.temp, ph.temp, 1.5) || 'good' : 'off', COL.temp));
-  out.push(k2('לחות', fresh ? fmt(a.rh) : '—', '%', (ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '') + (useSey ? ' · Seymour' : ''), fresh && ph ? band(a.rh, ph.rh, 5) || 'good' : 'off', COL.rh));
+  out.push(k2('VPD', fresh ? fmt(a.vpd, 2) : '—', 'kPa', (ph ? 'יעד ' + ph.vpd[0] + '–' + ph.vpd[1] : '') + src, fresh && ph ? band(a.vpd, ph.vpd, .15) || 'good' : 'off', COL.vpd).replace(/<\/div>$/, tip('vpd', 2, '') + '</div>'));
+  out.push(k2('טמפרטורה', fresh ? fmt(a.temp, 1) : '—', '°C', (ph ? 'יעד ' + ph.temp[0] + '–' + ph.temp[1] : '') + src, fresh && ph ? band(a.temp, ph.temp, 1.5) || 'good' : 'off', COL.temp).replace(/<\/div>$/, tip('temp', 1, '°') + '</div>'));
+  out.push(k2('לחות', fresh ? fmt(a.rh) : '—', '%', (ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '') + src, fresh && ph ? band(a.rh, ph.rh, 5) || 'good' : 'off', COL.rh).replace(/<\/div>$/, tip('rh', 0, '%') + '</div>'));
   if (fresh && ph) [['VPD', a.vpd, ph.vpd, .15, 2], ['טמפרטורה', a.temp, ph.temp, 1.5, 1], ['לחות', a.rh, ph.rh, 5, 0]].forEach(([n, v, b, s, d]) => { if (band(v, b, s) === 'bad') al.push(['', n + ' ' + fmt(v, d) + ' – מחוץ ליעד']); });
   if (!fresh0) al.push([useSey ? 'w' : '', 'חיישן האוויר של התחנה לא מדווח' + (a0 ? ' מאז ' + hm(a0.t) : '') + (useSey ? ' – מוצג חיישן Seymour' : '')]);
   const mt = SD.D ? steerMatch(SD.D) : {}; ['S', 'N'].forEach((k) => { if (mt[k] != null && mt[k] < 0.4) al.push(['w', 'המשקל וחיישן ' + (k === 'S' ? 'מצע דרום' : 'מצע צפון') + ' לא זזים יחד (r ' + fmt(mt[k], 2) + ')']); });
@@ -126,7 +140,8 @@ async function load() {
     api('action=grow&days=1').then((j) => { M.grow = j; if (!M.fp) { M.fp = 1; feedPlanPush(j.cycle); } }).catch(() => {}),
     api('action=eldar&days=9').then((j) => { M.ev = j.events || []; if (j.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, j.irr); store.set('irrcfg', IRR); } }).catch(() => {}),
     (Date.now() - SD.at > 5 * 60000 ? Promise.all([api('action=plantweight&days=9'), ...['S', 'N'].map((k) => seyKeys(SEY_DRAIN[k], 'soilMoisture', 9).then((x) => x.soilMoisture || []).catch(() => []))]).then(([p, sS, sN]) => { SD.pw = p.points || []; SD.subs = { S: sS, N: sN }; SD.at = Date.now(); }) : Promise.resolve()).catch(() => {}),
-    Promise.all([seyIn1(1, 't'), seyIn1(1, 'h')]).then(([t, h]) => { const a = t.filter((p) => p[1] != null).pop(), b = h.filter((p) => p[1] != null).pop(); M.sey = a && b ? { t: Math.max(a[0], b[0]), temp: +a[1], rh: +b[1], vpd: vpdOf(+a[1], +b[1]) } : null; }).catch(() => {}),
+    // Seymour's air sensor in the room (Climate2 / AirSEN1009 – the one the climate controller works by), 5-min averages
+    api('action=seyraw&id=' + SEY_CLIM + '&keys=airTemperature,airHumidity&days=1&iv=5').then((j) => { const d = j.data || {}, a = (d.airTemperature || []).filter((p) => p[1] != null).pop(), b = (d.airHumidity || []).filter((p) => p[1] != null).pop(); M.sey = a && b ? { t: Math.max(a[0], b[0]), temp: +a[1], rh: +b[1], vpd: vpdOf(+a[1], +b[1]) } : null; }).catch(() => {}),
     eldarLoad(4).then((B) => { M.fills = B; }).catch(() => {}),
     api('action=feedalerts').then((j) => { M.hb = j.eldar || null; M.sw = j.sw || null; }).catch(() => {}),
     notesLoad().catch(() => {}),
