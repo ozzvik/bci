@@ -115,7 +115,7 @@ function draw() {
   const f = M.fills[M.fills.length - 1];
   out.push(k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
   out.push(k2('pH מילוי', f && f.ph != null ? fmt(f.ph, 2) : '—', '', f ? (f.reqph ? 'יעד ' + fmt(f.reqph, 1) : '') + ' · ' + dm(f.t) : '', f && f.ph != null && f.reqph ? (Math.abs(f.ph - f.reqph) > 0.5 ? 'bad' : Math.abs(f.ph - f.reqph) > 0.25 ? 'warn' : 'good') : 'off', '#e879f9'));
-  out.push(k2('DLI', M.dli != null ? fmt(M.dli, 1) : '—', 'mol', swLight ? esc(swLight.msg.split('→')[0]) : '24 שע׳ אחרונות', swLight ? 'bad' : M.dli != null ? '' : 'off', '#f5c400'));
+  out.push(k2('DLI', M.dli != null ? fmt(M.dli, 1) : '—', 'mol', swLight ? esc(swLight.msg.split('→')[0]) : '24 שע׳' + (M.ppfd != null ? ' · עכשיו ' + fmt(M.ppfd) + ' µmol' : '') + (M.dliSrc ? ' · ' + M.dliSrc : ''), swLight ? 'bad' : M.dli != null ? '' : 'off', '#f5c400'));
   $('kt').innerHTML = out.join('');
   // alerts: stations that stopped, dosing problems of the last day, the Eldar link
   ((M.st && M.st.stations) || []).filter((s) => !s.hidden && (!ROOM || String(s.room || '') === ROOM)).forEach((s) => { if (!s.last || Date.now() - Date.parse(s.last) > 20 * 60000) al.push(['w', (s.name || s.id) + ' לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : '')]); });
@@ -151,7 +151,10 @@ async function load() {
     api('action=feedalerts').then((j) => { M.hb = j.eldar || null; M.sw = j.sw || null; }).catch(() => {}),
     notesLoad().catch(() => {}),
   ]);
-  try { const s = ((M.st && M.st.stations) || []).find((x) => !x.hidden && x.sensors && x.sensors[1] && (!ROOM || String(x.room || '') === ROOM)); if (s) { const pts = (await stSensor(s.id, 1, 0, 2)).filter((p) => p[1] != null && isFinite(p[1])); M.dli = pts.length ? dliSum(pts, Date.now() - DAY, Date.now()) : null; } } catch (e) {}
+  // the light: our light sensor while it reports (last reading < 30 min), otherwise Seymour's (Climate2 – PAR)
+  M.dli = null; M.ppfd = null; M.dliSrc = '';
+  try { const s = ((M.st && M.st.stations) || []).find((x) => !x.hidden && x.sensors && x.sensors[1] && (!ROOM || String(x.room || '') === ROOM)); if (s) { const pts = (await stSensor(s.id, 1, 0, 2)).filter((p) => p[1] != null && isFinite(p[1])), lp = pts[pts.length - 1]; if (lp && Date.now() - lp[0] < 30 * 60000) { M.dli = dliSum(pts, Date.now() - DAY, Date.now()); M.ppfd = lp[1]; M.dliSrc = 'החיישן שלנו'; } } } catch (e) {}
+  if (M.dli == null) try { const pts = ((await seyKeys(SEY_CLIM, 'PAR', 2)).PAR || []).filter((p) => p[1] != null && isFinite(p[1])), lp = pts[pts.length - 1]; if (lp) { M.dli = dliSum(pts, Date.now() - DAY, Date.now()); M.ppfd = Date.now() - lp[0] < 30 * 60000 ? lp[1] : null; M.dliSrc = 'Seymour'; } } catch (e) {}
   steer(); draw(); drawSteer();
 }
 /* crop steering of today: the phases, the full weight, the targets, now, and the suggested irrigation times */
