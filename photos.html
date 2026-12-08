@@ -134,12 +134,37 @@ async function items(cam, from, to, hour) {
   const [A, B] = await Promise.all([camList(S.cams[0], from, to, hour), camList(S.cams[1], from, to, hour)]);
   return pairUp(A, B);
 }
+/* the photos loaded are also kept in this phone (IndexedDB): leaving the app in the middle and coming back (or reopening it)
+   goes on from where it stopped – only the photos still missing are downloaded. Older than 21 days are cleared. */
+const FDB = { db: null };
+function fdb() {
+  if (FDB.db) return FDB.db;
+  FDB.db = new Promise((ok) => { try { const r = indexedDB.open('bci-frames', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch (e) { ok(null); } });
+  return FDB.db;
+}
+async function fdbGet(keys) {
+  const db = await fdb(); if (!db) return {};
+  return new Promise((ok) => { const out = {}; try { const st = db.transaction('f').objectStore('f'); let n = keys.length; if (!n) return ok(out);
+    keys.forEach((k) => { const q = st.get(k); q.onsuccess = () => { if (q.result) out[k] = q.result.v; if (!--n) ok(out); }; q.onerror = () => { if (!--n) ok(out); }; }); } catch (e) { ok(out); } });
+}
+async function fdbPut(obj) {
+  const db = await fdb(); if (!db) return;
+  try { const tx = db.transaction('f', 'readwrite'), st = tx.objectStore('f'), now = Date.now(); Object.keys(obj).forEach((k) => st.put({ v: obj[k], at: now }, k)); } catch (e) {}
+}
+async function fdbPrune() {
+  const db = await fdb(); if (!db) return;
+  try { const st = db.transaction('f', 'readwrite').objectStore('f'), old = Date.now() - 21 * DAY; st.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; if (!c.value || c.value.at < old) c.delete(); c.continue(); }; } catch (e) {}
+}
+setTimeout(fdbPrune, 20000);
 async function frames(ids, w, onProgress) {
-  const need = [...new Set(ids)].filter((id) => !S.frames[w + id]);
+  let need = [...new Set(ids)].filter((id) => !S.frames[w + id]);
+  if (need.length) { const got = await fdbGet(need.map((id) => w + id)); Object.keys(got).forEach((k) => { S.frames[k] = got[k]; }); need = need.filter((id) => !S.frames[w + id]); }
+  const total = [...new Set(ids)].length, had = total - need.length;
   for (let i = 0; i < need.length; i += 20) {
-    const j = await apiPost({ action: 'tlframes', w, items: need.slice(i, i + 20).map((id) => ({ id })) });
-    (j.frames || []).forEach((f) => { if (f.b64) S.frames[w + f.id] = 'data:image/jpeg;base64,' + f.b64; });
-    if (onProgress) onProgress(Math.min(need.length, i + 20), need.length);
+    const j = await apiPost({ action: 'tlframes', w, items: need.slice(i, i + 20).map((id) => ({ id })) }), put = {};
+    (j.frames || []).forEach((f) => { if (f.b64) { S.frames[w + f.id] = put[w + f.id] = 'data:image/jpeg;base64,' + f.b64; } });
+    fdbPut(put);
+    if (onProgress) onProgress(had + Math.min(need.length, i + 20), total);
   }
 }
 async function srcOf(p, w) {
@@ -250,6 +275,7 @@ async function darkHours(list) {
 const hoursText = (H) => { if (!H.length) return 'אין'; H = H.slice().sort((a, b) => a - b); const r = []; let a = H[0], b = H[0]; for (let i = 1; i <= H.length; i++) { if (H[i] === b + 1) { b = H[i]; continue; } r.push([a, b + 1]); a = b = H[i]; } if (r.length > 1 && r[0][0] === 0 && r[r.length - 1][1] === 24) { r[0][0] = r.pop()[0]; } const f = (h) => String(h % 24).padStart(2, '0') + ':00'; return r.map((x) => f(x[0]) + '–' + f(x[1])).join(', '); };
 async function loadTl() {
   stop(); $('msg').textContent = '';
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   const from = $('tFrom').value, to = $('tTo').value, hour = $('tMode').value === 'hour' ? +$('tHour').value : null, all = hour == null;
   if (!from || !to || from > to) { $('tMsg').textContent = 'בדוק את התאריכים'; return; }
   $('tMsg').textContent = 'מחפש תמונות…'; $('tCtl').hidden = true;
@@ -271,6 +297,7 @@ async function loadTl() {
     }
     if (list.length > MAXF) { const step = list.length / MAXF; list = Array.from({ length: MAXF }, (_, i) => list[Math.floor(i * step)]); note.push('נבחרו ' + MAXF + ' תמונות מפוזרות על הטווח'); }
     const ids = list.flatMap((p) => p.id2 ? [p.id, p.id2] : [p.id]);
+    store.set('tlPending', { at: Date.now(), cam: $('tCam').value, from: $('tFrom').value, to: $('tTo').value, mode: $('tMode').value, hour: $('tHour').value, h0: $('tH0').value, h1: $('tH1').value });
     await frames(ids, 640, (a, n) => { $('tMsg').textContent = 'טוען תמונות ' + a + ' / ' + n; });
     $('tMsg').textContent = 'מכין…';
     S.tl = []; let dropped = 0;
@@ -290,7 +317,9 @@ async function loadTl() {
     const cv = $('tCv'); cv.width = S.tl[0].im.width; cv.height = S.tl[0].im.height;
     $('tEmpty').style.display = 'none'; $('tCtl').hidden = false; $('tSeek').max = S.tl.length - 1;
     $('tMsg').textContent = S.tl.length + ' תמונות · ' + dm(S.tl[0].p.t) + ' – ' + dm(S.tl[S.tl.length - 1].p.t) + ' · ' + (S.tl.length / +$('tFps').value).toFixed(1) + ' שניות' + (note.length ? ' · ' + note.join(' · ') : '');
-    S.k = 0; drawTl(); play();
+    S.k = 0; drawTl(); play(); store.set('tlPending', null);
+    // finished while the app was in the background: a notification (tapping it opens the app)
+    if (document.hidden) try { if (window.Notification && Notification.permission === 'granted') { const n = new Notification('🎞 הטיימלאפס מוכן', { body: S.tl.length + ' תמונות · ' + dm(S.tl[0].p.t) + ' – ' + dm(S.tl[S.tl.length - 1].p.t), icon: 'icon-192.png', tag: 'tl' }); n.onclick = () => { window.focus(); n.close(); }; } } catch (e) {}
   } catch (e) { err(e); $('tMsg').textContent = ''; }
 }
 const rr = (x, a, b, w, h, r) => { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); };
@@ -605,6 +634,14 @@ async function init() {
       if (q.get('from')) $('tFrom').value = q.get('from'); if (q.get('to')) $('tTo').value = q.get('to');
       if (q.get('cam') && [...$('tCam').options].some((o) => o.value === q.get('cam'))) $('tCam').value = q.get('cam');
       $('tMode').value = 'all'; if (q.get('h0')) $('tH0').value = q.get('h0'); if (q.get('h1')) $('tH1').value = q.get('h1'); $('tMode').onchange();
+      loadTl(); return;
+    }
+    // a time-lapse that was loading when the app was closed (in the last 6 hours): go on with it – the photos already loaded come from the phone
+    const pd = store.get('tlPending');
+    if (pd && Date.now() - pd.at < 6 * 3600000) {
+      $('tabs').querySelector('[data-t="tl"]').click();
+      if ([...$('tCam').options].some((o) => o.value === pd.cam)) $('tCam').value = pd.cam; $('tCam').onchange();
+      $('tFrom').value = pd.from; $('tTo').value = pd.to; $('tMode').value = pd.mode; if (pd.hour) $('tHour').value = pd.hour; $('tH0').value = pd.h0; $('tH1').value = pd.h1; $('tMode').onchange();
       loadTl(); return;
     }
     showAt();
