@@ -26,7 +26,10 @@
   .tags { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
   .tg { font: inherit; font-size: 15px; font-weight: 700; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 14px 4px; cursor: pointer; line-height: 1.25; }
   .tg i { display: block; font-style: normal; font-size: 24px; margin-bottom: 3px; }
-  .tg.g { border-color: #1f9e68; } .tg.b { border-color: #c2414e; } .tg.done { background: #0b2219; }
+  .tg.g { border-color: #1f9e68; } .tg.b { border-color: #c2414e; } .tg.on { background: #12324a; outline: 3px solid #3b8cff; outline-offset: -3px; }
+  .sbar { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); margin: 12px -14px 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  .sbar .btn { flex: 1; justify-content: center; font-size: 17px; padding: 13px; } .sbar .btn:disabled { opacity: .4; }
+  .tl .n .del { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 4px; margin-inline-start: auto; }
   .tsec { margin: 14px 2px 0; color: var(--muted); font-size: 13px; font-weight: 700; }
   .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
   .acts .tg { font-size: 16px; padding: 16px 4px; }
@@ -70,13 +73,13 @@
 let LANG = store.get('lang') || 'he';
 const TX = {
   he: { title: 'צמחי אם', mom: '🌿 חדר אמהות', grow: '🌸 חדר גידול', rank: '🏆 דירוג', search: 'חיפוש אמא (שם / זן)…', add: '+ אמא חדשה', addAsk: 'שם האמא (למשל D2#7):', strainAsk: 'זן (אפשר להשאיר ריק):',
-    vigor: 'צימוח', flower: 'הפרחה', other: 'עוד', photo: '📷 תמונה', voice: '🎤 הערה קולית', stop: '⏹ סיום הקלטה', saveNote: 'שמור הערה', typed: 'או להקליד כאן…', saved: 'נשמר', undo: 'בטל', undone: 'בוטל',
+    vigor: 'צימוח', stretch: 'מתיחה', flower: 'הפרחה', saveRep: '✓ שמור דיווח', pick: 'בחר ואז שמור', unsaved: 'יש בחירות שלא נשמרו. לשמור אותן?', delQ: 'למחוק את הדיווח הזה?', scSt: 'מתיחה', other: 'עוד', photo: '📷 תמונה', voice: '🎤 הערה קולית', stop: '⏹ סיום הקלטה', saveNote: 'שמור הערה', typed: 'או להקליד כאן…', saved: 'נשמר', undo: 'בטל', undone: 'בוטל',
     last: 'דיווחים אחרונים', none: 'אין עדיין דיווחים', noVoice: 'הקלטה קולית לא נתמכת בדפדפן הזה – אפשר להשתמש במיקרופון של המקלדת', listening: 'מקשיב… דבר עכשיו', uploading: 'מעלה תמונה…',
     ctxGrow: 'הדיווח יישמר עם:', noCycle: 'אין מחזור גידול מוגדר', day: 'יום', week: 'שבוע', rooting: 'השרשה', notes: 'דיווחים', issues: 'תקלות', strain: 'זן', mother: 'אמא',
     scMom: 'צימוח (אמהות)', scGrowV: 'צימוח (גידול)', scFl: 'הפרחה', labels: '🏷 תוויות QR להדפסה', labMom: 'לחדר אמהות', labGrow: 'לשולחן בחדר הגידול', print: 'הדפס', profile: 'כל הדיווחים', allStrains: 'כל הזנים',
     scoreHelp: 'ציון: חזק = +1, רגיל = 0, חלש = −1, ממוצע כל הדיווחים (בסוגריים: כמה דיווחים). השרשה: מתוך מגשי הייחורים.', who: 'מי', back: 'חזרה' },
   en: { title: 'Mother plants', mom: '🌿 Mother room', grow: '🌸 Grow room', rank: '🏆 Ranking', search: 'Search a mother (name / strain)…', add: '+ New mother', addAsk: 'Mother name (e.g. D2#7):', strainAsk: 'Strain (optional):',
-    vigor: 'Vigor', flower: 'Flowering', other: 'More', photo: '📷 Photo', voice: '🎤 Voice note', stop: '⏹ Stop recording', saveNote: 'Save note', typed: 'or type here…', saved: 'Saved', undo: 'Undo', undone: 'Undone',
+    vigor: 'Vigor', stretch: 'Stretch', flower: 'Flowering', saveRep: '✓ Save report', pick: 'Choose, then save', unsaved: 'Some choices were not saved. Save them?', delQ: 'Delete this report?', scSt: 'Stretch', other: 'More', photo: '📷 Photo', voice: '🎤 Voice note', stop: '⏹ Stop recording', saveNote: 'Save note', typed: 'or type here…', saved: 'Saved', undo: 'Undo', undone: 'Undone',
     last: 'Latest reports', none: 'No reports yet', noVoice: 'Voice typing is not supported in this browser – use the keyboard microphone', listening: 'Listening… speak now', uploading: 'Uploading photo…',
     ctxGrow: 'Saved with:', noCycle: 'No grow cycle set', day: 'day', week: 'week', rooting: 'Rooting', notes: 'Reports', issues: 'Issues', strain: 'Strain', mother: 'Mother',
     scMom: 'Vigor (mothers)', scGrowV: 'Vigor (grow)', scFl: 'Flowering', labels: '🏷 QR labels to print', labMom: 'for the mother room', labGrow: 'for a grow-room table', print: 'Print', profile: 'All reports', allStrains: 'All strains',
@@ -88,14 +91,15 @@ const TAGS = {
   v_s: ['💪', 'צימוח חזק', 'Strong growth', 'vig', 1], v_n: ['👌', 'צימוח רגיל', 'Normal growth', 'vig', 0], v_w: ['🥀', 'צימוח חלש', 'Weak growth', 'vig', -1],
   f_s: ['🌸', 'הפרחה חזקה', 'Strong flowering', 'fl', 1], f_n: ['👌', 'הפרחה רגילה', 'Normal flowering', 'fl', 0], f_w: ['🥀', 'הפרחה חלשה', 'Weak flowering', 'fl', -1],
   r_g: ['🌱', 'השרשה טובה', 'Good rooting', 'root', 1], r_b: ['📉', 'השרשה גרועה', 'Poor rooting', 'root', -1],
-  q_s: ['⭐', 'ריח / שרף בולט', 'Strong aroma / resin', 'q', 1], st_h: ['📏', 'מתיחה גבוהה', 'Tall stretch', 'x', 0], uni: ['🎯', 'אחידות טובה', 'Uniform', 'q', 1],
+  q_s: ['⭐', 'ריח / שרף בולט', 'Strong aroma / resin', 'q', 1], st_h: ['📏', 'מתיחה גבוהה', 'Tall stretch', 'st', 1],
+  st_s: ['📏', 'מתיחה חזקה', 'Strong stretch', 'st', 1], st_n: ['🟢', 'מתיחה תואמת לשאר', 'Stretch like the rest', 'st', 0], st_w: ['🔻', 'מתיחה חלשה', 'Weak stretch', 'st', -1], uni: ['🎯', 'אחידות טובה', 'Uniform', 'q', 1],
   pest: ['🐛', 'מזיקים', 'Pests', 'iss', -1], dis: ['🍂', 'מחלה / עובש', 'Disease / mould', 'iss', -1], def: ['🟡', 'חוסר / הצהבה', 'Deficiency / yellowing', 'iss', -1],
   photo: ['📷', 'תמונה', 'Photo', '', 0], note: ['📝', 'הערה', 'Note', '', 0],
 };
 const tagName = (c) => TAGS[c] ? TAGS[c][0] + ' ' + TAGS[c][LANG === 'en' ? 2 : 1] : c;
 const AREA_TAGS = {
   mom: [['vigor', ['v_s', 'v_n', 'v_w']], ['other', ['r_g', 'r_b', 'pest', 'dis', 'def', 'uni']]],
-  grow: [['vigor', ['v_s', 'v_n', 'v_w']], ['flower', ['f_s', 'f_n', 'f_w']], ['other', ['q_s', 'st_h', 'uni', 'pest', 'dis', 'def']]],
+  grow: [['vigor', ['v_s', 'v_n', 'v_w']], ['stretch', ['st_s', 'st_n', 'st_w']], ['flower', ['f_s', 'f_n', 'f_w']], ['other', ['q_s', 'uni', 'pest', 'dis', 'def']]],
 };
 const STRAIN_COL = ['#3ddc97', '#3b8cff', '#f5b942', '#e879f9', '#22c3e6', '#ff8a5b', '#9d8cff', '#a3e635'];
 const D = { mothers: [], notes: [], cycle: null, view: store.get('momView') || 'mom', q: '', sort: 'fl', strain: '', open: null };
@@ -159,26 +163,49 @@ function openMother(id, area) {
     AREA_TAGS[area].map(([sec, L]) => '<div class="tsec">' + T(sec) + '</div><div class="tags">' + L.map((c) => '<button class="tg ' + (TAGS[c][4] > 0 ? 'g' : TAGS[c][4] < 0 ? 'b' : '') + '" data-tag="' + c + '"><i>' + TAGS[c][0] + '</i>' + TAGS[c][LANG === 'en' ? 2 : 1] + '</button>').join('') + '</div>').join('') +
     '<div class="acts"><button class="tg" id="shPh">' + T('photo') + '</button><button class="tg" id="shV">' + T('voice') + '</button></div>' +
     '<input type="file" accept="image/*" capture="environment" id="shFile" hidden>' +
-    '<textarea class="note" id="shT" placeholder="' + T('typed') + '"></textarea><div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn primary" id="shS">' + T('saveNote') + '</button></div>' +
+    '<textarea class="note" id="shT" placeholder="' + T('typed') + '"></textarea>' +
     '<div class="tsec">' + T('last') + '</div><div class="tl" id="shL">' + notesHtml(mine.slice(0, 8)) + '</div>' +
-    (mine.length > 8 ? '<button class="btn" id="shAll" style="margin-top:8px">' + T('profile') + ' (' + mine.length + ')</button>' : '') + '</div>';
+    (mine.length > 8 ? '<button class="btn" id="shAll" style="margin-top:8px">' + T('profile') + ' (' + mine.length + ')</button>' : '') +
+    '<div class="sbar"><button class="btn primary" id="shS" disabled>' + T('pick') + '</button></div></div>';
   document.body.style.overflow = 'hidden';
-  $('shX').onclick = closeSheet;
-  ov.querySelectorAll('[data-tag]').forEach((b) => { b.onclick = () => { b.classList.add('done'); save(m.id, area, { tag: b.dataset.tag }); }; });
+  $('shX').onclick = () => closeSheet();
+  // a tap only marks the choice (a second tap removes it); in vigor / stretch / flowering one choice per group. Nothing is saved until the button.
+  SEL = {}; const grp = (c) => (AREA_TAGS[area].find(([sec, L]) => L.includes(c)) || [''])[0];
+  const upd = () => { const n = Object.keys(SEL).length, t = $('shT').value.trim(); ov.querySelectorAll('[data-tag]').forEach((b) => b.classList.toggle('on', !!SEL[b.dataset.tag]));
+    $('shS').disabled = !n && !t; $('shS').textContent = n || t ? T('saveRep') + (n ? ' (' + n + ')' : '') : T('pick'); };
+  ov.querySelectorAll('[data-tag]').forEach((b) => { b.onclick = () => { const c = b.dataset.tag, g = grp(c);
+    if (SEL[c]) delete SEL[c]; else { if (g !== 'other') Object.keys(SEL).forEach((k) => { if (grp(k) === g) delete SEL[k]; }); SEL[c] = 1; } upd(); }; });
+  $('shT').oninput = upd; SHEET_UPD = upd;
+  $('shS').onclick = () => saveSel(m.id, area);
   $('shPh').onclick = () => $('shFile').click();
   $('shFile').onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) photo(m.id, area, f); e.target.value = ''; };
   $('shV').onclick = () => voice(m.id, area);
-  $('shS').onclick = () => { const t = $('shT').value.trim(); if (t) { save(m.id, area, { tag: 'note', text: t }); $('shT').value = ''; } };
   if ($('shAll')) $('shAll').onclick = () => { $('shL').innerHTML = notesHtml(mine); $('shAll').remove(); thumbs($('shL')); };
   thumbs($('shL'));
 }
-function closeSheet() { const ov = $('sheet'); if (ov) ov.remove(); D.open = null; document.body.style.overflow = ''; stopVoice(); }
+let SEL = {}, SHEET_UPD = null;
+function closeSheet(force) {
+  if (!force && D.open && (Object.keys(SEL).length || ($('shT') && $('shT').value.trim())) && confirm(T('unsaved'))) { saveSel(D.open.m, D.open.area); return; }
+  const ov = $('sheet'); if (ov) ov.remove(); D.open = null; SEL = {}; document.body.style.overflow = ''; stopVoice();
+}
+/* one report = every chosen tag (one row each, the same moment) + the text */
+async function saveSel(mother, area) {
+  const tags = Object.keys(SEL), text = $('shT') ? $('shT').value.trim() : ''; if (!tags.length && !text) return;
+  const items = tags.length ? tags.map((c, i) => ({ tag: c, text: i === 0 ? text : '' })) : [{ tag: 'note', text }];
+  SEL = {}; if ($('shT')) $('shT').value = ''; if (SHEET_UPD) SHEET_UPD();
+  const made = []; for (const o of items) made.push(save(mother, area, o, true));
+  toast(T('saved') + ' · ' + items.map((o) => tagName(o.tag)).join(', '), () => made.forEach((p) => p.then((n) => n && undoLast(n, true))));
+  await Promise.all(made); closeSheet(true);
+}
 function notesHtml(L) {
   if (!L.length) return '<p class="muted small" style="margin:0">' + T('none') + '</p>';
   return L.map((n) => '<div class="n">' + (n.thumb || n.photo ? '<img data-th="' + esc(n.thumb || n.photo) + '" data-full="' + esc(n.photo) + '" alt="">' : '') +
     '<div class="tx"><span class="a">' + (n.area === 'grow' ? '🌸' : '🌿') + '</span>' + (n.tag && n.tag !== 'note' ? '<b>' + esc(tagName(n.tag)) + '</b> ' : '') + esc(n.text || '') +
-    '<div class="w">' + dm(n.t) + ' ' + hm(n.t) + (n.area === 'grow' && (n.phase || n.week != null) ? ' · ' + esc(ctxText(n)) : '') + (n.who ? ' · ' + esc(n.who) : '') + '</div></div></div>').join('');
+    '<div class="w">' + dm(n.t) + ' ' + hm(n.t) + (n.area === 'grow' && (n.phase || n.week != null) ? ' · ' + esc(ctxText(n)) : '') + (n.who ? ' · ' + esc(n.who) : '') + '</div></div>' +
+    (n.id && n.id !== 'tmp' ? '<button class="del" data-del="' + esc(n.id) + '" aria-label="delete">✕</button>' : '') + '</div>').join('');
 }
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-del]'); if (!b || !confirm(T('delQ'))) return;
+  const n = D.notes.find((x) => x.id === b.dataset.del); if (n) undoLast(n); });
 async function thumbs(box) {   // the small photos, loaded when shown; a tap = the big one
   for (const im of box.querySelectorAll('img[data-th]')) {
     if (im.src) continue;
@@ -187,18 +214,19 @@ async function thumbs(box) {   // the small photos, loaded when shown; a tap = t
   }
 }
 let UNDO = null;
-async function save(mother, area, o) {
+async function save(mother, area, o, quiet) {
   const ctx = area === 'grow' ? growCtx() : null;
   const local = Object.assign({ t: Date.now(), who: who(), mother, area, tag: '', text: '', photo: '', thumb: '', id: 'tmp' }, o, ctx || {});
   D.notes.unshift(local); if ($('shL')) $('shL').innerHTML = notesHtml(D.notes.filter((n) => n.mother === mother).slice(0, 8));
-  toast(T('saved') + ' · ' + tagName(o.tag || 'note'), () => undoLast(local));
+  if (!quiet) toast(T('saved') + ' · ' + tagName(o.tag || 'note'), () => undoLast(local));
   try {
     const r = await apiPost(Object.assign({ action: 'mnote', who: who(), mother, area, ctx }, o));
     if (!r.ok) throw new Error(r.error || 'error'); local.id = r.id; local.photo = r.photo || ''; local.thumb = r.thumb || '';
     if ($('shL')) { $('shL').innerHTML = notesHtml(D.notes.filter((n) => n.mother === mother).slice(0, 8)); thumbs($('shL')); }
-  } catch (e) { D.notes = D.notes.filter((n) => n !== local); toast('⚠ ' + e.message); }
+    return local;
+  } catch (e) { D.notes = D.notes.filter((n) => n !== local); toast('⚠ ' + e.message); return null; }
 }
-async function undoLast(n) {
+async function undoLast(n, quiet) {
   D.notes = D.notes.filter((x) => x !== n); if ($('shL')) $('shL').innerHTML = notesHtml(D.notes.filter((x) => x.mother === n.mother).slice(0, 8));
   for (let i = 0; i < 20 && n.id === 'tmp'; i++) await new Promise((r) => setTimeout(r, 300));   // still being saved
   if (n.id !== 'tmp') apiPost({ action: 'mnotedel', id: n.id }).catch(() => {});
@@ -215,7 +243,7 @@ async function photo(mother, area, file) {
   toast(T('uploading'));
   const im = await new Promise((ok) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; }); if (!im) return toast('⚠');
   const shrink = (max, q) => { const s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q).split(',')[1]; };
-  const text = $('shT') ? $('shT').value.trim() : ''; if ($('shT')) $('shT').value = '';
+  const text = '';
   save(mother, area, { tag: 'photo', text, img: shrink(1280, 0.8), thumb: shrink(320, 0.7) });
 }
 /* dictation: Chrome's speech recognition in the language of the page; when it stops the text is saved as a note */
@@ -228,7 +256,7 @@ function voice(mother, area) {
   const b = $('shV'), base = $('shT').value ? $('shT').value + ' ' : ''; let fin = '';
   b.classList.add('rec'); b.textContent = T('stop'); toast(T('listening'));
   r.onresult = (e) => { let inter = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript + ' '; else inter += e.results[i][0].transcript; } if ($('shT')) $('shT').value = base + fin + inter; };
-  r.onerror = () => {}; r.onend = () => { REC = null; if (b.isConnected) { b.classList.remove('rec'); b.textContent = T('voice'); } const t = $('shT') ? $('shT').value.trim() : ''; if (t && fin.trim()) { save(mother, area, { tag: 'note', text: t }); $('shT').value = ''; } };
+  r.onerror = () => {}; r.onend = () => { REC = null; if (b.isConnected) { b.classList.remove('rec'); b.textContent = T('voice'); } if (SHEET_UPD) SHEET_UPD(); };
   r.start();
 }
 function stopVoice() { if (REC) { try { REC.abort(); } catch (e) {} REC = null; } }
@@ -237,19 +265,19 @@ function stopVoice() { if (REC) { try { REC.abort(); } catch (e) {} REC = null; 
 function scores() {
   const S = {}; D.mothers.forEach((m) => { S[m.id.toLowerCase()] = { m, mom: [], gv: [], fl: [], iss: 0, n: 0, q: 0, last: null }; });
   D.notes.forEach((n) => { const s = S[n.mother.toLowerCase()]; if (!s) return; s.n++; const t = TAGS[n.tag]; if (!s.last && (n.thumb || n.photo)) s.last = n;
-    if (!t) return; if (t[3] === 'vig') (n.area === 'grow' ? s.gv : s.mom).push(t[4]); if (t[3] === 'fl') s.fl.push(t[4]); if (t[3] === 'iss') s.iss++; if (t[3] === 'q') s.q++; if (t[3] === 'root') s.mom.push(t[4] * 0.5); });
+    if (!t) return; if (t[3] === 'vig') (n.area === 'grow' ? s.gv : s.mom).push(t[4]); if (t[3] === 'fl') s.fl.push(t[4]); if (t[3] === 'st') (s.st = s.st || []).push(t[4]); if (t[3] === 'iss') s.iss++; if (t[3] === 'q') s.q++; if (t[3] === 'root') s.mom.push(t[4] * 0.5); });
   return Object.values(S).filter((s) => !s.m.retired);
 }
 const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const scCell = (a) => { const v = avg(a); return v == null ? '<span class="sc z">—</span>' : '<span class="sc ' + (v > 0.15 ? 'p' : v < -0.15 ? 'm' : 'z') + '">' + (v > 0 ? '+' : '') + v.toFixed(1) + ' <small>(' + a.length + ')</small></span>'; };
 function renderRank() {
   const strains = [...new Set(D.mothers.map((m) => m.strain))].sort();
-  const key = { fl: (s) => avg(s.fl), gv: (s) => avg(s.gv), mom: (s) => avg(s.mom), root: (s) => s.m.rooting ? s.m.rooting.pct : null, iss: (s) => -s.iss, n: (s) => s.n }[D.sort] || ((s) => avg(s.fl));
+  const key = { fl: (s) => avg(s.fl), gv: (s) => avg(s.gv), st: (s) => avg(s.st || []), mom: (s) => avg(s.mom), root: (s) => s.m.rooting ? s.m.rooting.pct : null, iss: (s) => -s.iss, n: (s) => s.n }[D.sort] || ((s) => avg(s.fl));
   const L = scores().filter((s) => !D.strain || s.m.strain === D.strain).sort((a, b) => { const x = key(a), y = key(b); return (y == null ? -99 : y) - (x == null ? -99 : x); });
   const th = (k, l) => '<th data-s="' + k + '">' + l + (D.sort === k ? ' ▾' : '') + '</th>';
   $('view').innerHTML = '<div class="ctx"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select>' +
-    '<button class="btn" id="lbl">' + T('labels') + '</button></div><div class="wrapx"><table class="rk"><thead><tr><th>' + T('mother') + '</th>' + th('fl', T('scFl')) + th('gv', T('scGrowV')) + th('mom', T('scMom')) + th('root', T('rooting')) + th('iss', T('issues')) + th('n', T('notes')) + '</tr></thead><tbody>' +
-    L.map((s) => '<tr data-m="' + esc(s.m.id) + '"><td><span class="nm">' + esc(s.m.id) + '</span><br><small class="muted">' + esc(s.m.strain) + '</small></td><td>' + scCell(s.fl) + '</td><td>' + scCell(s.gv) + '</td><td>' + scCell(s.mom) + '</td><td>' + (s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '—') + '</td><td>' + (s.iss || '—') + '</td><td>' + s.n + '</td></tr>').join('') +
+    '<button class="btn" id="lbl">' + T('labels') + '</button></div><div class="wrapx"><table class="rk"><thead><tr><th>' + T('mother') + '</th>' + th('fl', T('scFl')) + th('gv', T('scGrowV')) + th('st', T('scSt')) + th('mom', T('scMom')) + th('root', T('rooting')) + th('iss', T('issues')) + th('n', T('notes')) + '</tr></thead><tbody>' +
+    L.map((s) => '<tr data-m="' + esc(s.m.id) + '"><td><span class="nm">' + esc(s.m.id) + '</span><br><small class="muted">' + esc(s.m.strain) + '</small></td><td>' + scCell(s.fl) + '</td><td>' + scCell(s.gv) + '</td><td>' + scCell(s.st || []) + '</td><td>' + scCell(s.mom) + '</td><td>' + (s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '—') + '</td><td>' + (s.iss || '—') + '</td><td>' + s.n + '</td></tr>').join('') +
     '</tbody></table></div><p class="muted small">' + T('scoreHelp') + '</p>';
   $('view').querySelectorAll('th[data-s]').forEach((h) => { h.onclick = () => { D.sort = h.dataset.s; renderRank(); }; });
   $('view').querySelectorAll('tr[data-m]').forEach((r) => { r.onclick = () => openMother(r.dataset.m, 'mom'); });
