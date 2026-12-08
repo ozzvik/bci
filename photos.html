@@ -109,7 +109,7 @@ $('back').innerHTML = ICON.back;
 const S = { cams: [], st: null, lists: {}, frames: {}, day: [], i: 0, tl: [], k: 0, timer: null };
 const cycle = store.get('cycle') || {};
 const today = dayKey(Date.now());
-const err = (e) => { $('msg').textContent = e.message || String(e); $('msg').className = 'msg err'; };
+const err = (e) => { const m = e.message || String(e); $('msg').textContent = /failed to fetch|network|load failed/i.test(m) ? 'אין חיבור לשרת (הקליטה נפלה או שהאפליקציה עברה לרקע). מה שנטען שמור – לחץ שוב והטעינה תמשיך' : m; $('msg').className = 'msg err'; };
 
 /* ---------- tabs ---------- */
 $('tabs').querySelectorAll('button').forEach((b) => b.onclick = () => {
@@ -156,12 +156,24 @@ async function fdbPrune() {
   try { const st = db.transaction('f', 'readwrite').objectStore('f'), old = Date.now() - 21 * DAY; st.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; if (!c.value || c.value.at < old) c.delete(); c.continue(); }; } catch (e) {}
 }
 setTimeout(fdbPrune, 20000);
+/* the network dropped (mobile data, the app went to the background): wait and try again – when the app is back in front, at once */
+const tlWaitFront = () => document.hidden ? new Promise((ok) => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); }) : Promise.resolve();
+async function tlTry(fn, say) {
+  const D = [3, 6, 12, 20, 30, 45, 60, 60];
+  for (let k = 0; ; k++) {
+    try { return await fn(); } catch (e) {
+      if (k >= D.length) throw new Error('אין חיבור לשרת – הטעינה נעצרה. מה שכבר נטען שמור בטלפון: לחץ "טען" שוב כשיש קליטה טובה, והיא תמשיך מאותו מקום');
+      say && say('⚠️ החיבור נפל – מנסה שוב בעוד ' + D[k] + ' שנ׳ (' + (k + 1) + '/' + D.length + ')');
+      await tlWaitFront(); await new Promise((ok) => setTimeout(ok, D[k] * 1000));
+    }
+  }
+}
 async function frames(ids, w, onProgress) {
   let need = [...new Set(ids)].filter((id) => !S.frames[w + id]);
   if (need.length) { const got = await fdbGet(need.map((id) => w + id)); Object.keys(got).forEach((k) => { S.frames[k] = got[k]; }); need = need.filter((id) => !S.frames[w + id]); }
   const total = [...new Set(ids)].length, had = total - need.length;
   for (let i = 0; i < need.length; i += 20) {
-    const j = await apiPost({ action: 'tlframes', w, items: need.slice(i, i + 20).map((id) => ({ id })) }), put = {};
+    const j = await tlTry(() => apiPost({ action: 'tlframes', w, items: need.slice(i, i + 20).map((id) => ({ id })) }), (m) => { if (onProgress) $('tMsg').textContent = m + ' · ' + (had + i) + ' / ' + total; }), put = {};
     (j.frames || []).forEach((f) => { if (f.b64) { S.frames[w + f.id] = put[w + f.id] = 'data:image/jpeg;base64,' + f.b64; } });
     fdbPut(put);
     if (onProgress) onProgress(had + Math.min(need.length, i + 20), total);
