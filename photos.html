@@ -168,10 +168,39 @@ async function tlTry(fn, say) {
     }
   }
 }
+/* Background Fetch (Chrome on Android): the photos come down as a download of the phone – it goes on when the app is closed, and
+   the service worker puts them in the phone's store. null = not available here (the usual way is used) */
+async function bgFrames(all, need, w, say) {
+  let reg = null; try { reg = 'serviceWorker' in navigator ? await Promise.race([navigator.serviceWorker.ready, new Promise((ok) => setTimeout(() => ok(null), 3000))]) : null; } catch (e) {}
+  if (!reg || !reg.backgroundFetch) return null;
+  let h = 0; all.slice().sort().join(',').split('').forEach((c) => { h = (h * 31 + c.charCodeAt(0)) | 0; });
+  const id = 'tl-' + w + '-' + all.length + '-' + (h >>> 0).toString(36);
+  let bf = await reg.backgroundFetch.get(id).catch(() => null);
+  if (!bf) { const urls = []; for (let i = 0; i < need.length; i += 12) urls.push(API + '?action=tlframes&w=' + w + '&ids=' + need.slice(i, i + 12).join(','));
+    try { bf = await reg.backgroundFetch.fetch(id, urls, { title: '🎞 טוען טיימלאפס – ' + need.length + ' תמונות', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }); } catch (e) { return null; } }
+  return new Promise((done) => {
+    let last = 0, lastT = Date.now(), over = false;
+    const fin = (r) => { if (over) return; over = true; clearInterval(iv); navigator.serviceWorker.removeEventListener('message', onMsg); setTimeout(() => done(r), 600); };
+    const onMsg = (e) => { if (e.data && e.data.id === id) fin(e.data.tl === 'done'); };
+    navigator.serviceWorker.addEventListener('message', onMsg);
+    const iv = setInterval(async () => {
+      say('⬇ יורד ברקע – אפשר לצאת מהאפליקציה, ההורדה ממשיכה · ' + (bf.downloaded / 1e6).toFixed(1) + ' MB');
+      if (bf.downloaded > last) { last = bf.downloaded; lastT = Date.now(); }
+      // nothing came down in 40 s while the app is in front: this browser does not run it – the usual way
+      if (!document.hidden && last === 0 && Date.now() - lastT > 40000) { try { await bf.abort(); } catch (e) {} fin(null); return; }
+      if (bf.result && !(await reg.backgroundFetch.get(id).catch(() => null))) fin(bf.result === 'success');   // ended and already stored
+    }, 1500);
+  });
+}
 async function frames(ids, w, onProgress) {
   let need = [...new Set(ids)].filter((id) => !S.frames[w + id]);
   if (need.length) { const got = await fdbGet(need.map((id) => w + id)); Object.keys(got).forEach((k) => { S.frames[k] = got[k]; }); need = need.filter((id) => !S.frames[w + id]); }
-  const total = [...new Set(ids)].length, had = total - need.length;
+  let total = [...new Set(ids)].length, had = total - need.length;
+  // many photos: download them in the background (goes on when the app is closed), then whatever is still missing the usual way
+  if (need.length >= 40 && w >= 640 && onProgress) {
+    const ok = await bgFrames([...new Set(ids)], need, w, (m) => { $('tMsg').textContent = m + ' · ' + total + ' ' + 'תמונות'; });
+    if (ok !== null) { const got = await fdbGet(need.map((id) => w + id)); Object.keys(got).forEach((k) => { S.frames[k] = got[k]; }); need = need.filter((id) => !S.frames[w + id]); had = total - need.length; }
+  }
   for (let i = 0; i < need.length; i += 20) {
     const j = await tlTry(() => apiPost({ action: 'tlframes', w, items: need.slice(i, i + 20).map((id) => ({ id })) }), (m) => { if (onProgress) $('tMsg').textContent = m + ' · ' + (had + i) + ' / ' + total; }), put = {};
     (j.frames || []).forEach((f) => { if (f.b64) { S.frames[w + f.id] = put[w + f.id] = 'data:image/jpeg;base64,' + f.b64; } });
