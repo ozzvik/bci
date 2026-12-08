@@ -49,6 +49,20 @@
   .sc.p { background: #0b2219; color: #7ee8b8; } .sc.z { background: var(--card2); color: var(--muted); } .sc.m { background: #2a0d12; color: #ff9aa4; }
   .wrapx { overflow-x: auto; }
   @media print { header, .seg, #view > :not(#labels), .msg { display: none !important; } #labels { display: grid !important; } body { background: #fff; color: #000; } }
+  .tbl { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 12px; }
+  .tbl button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px; cursor: pointer; }
+  .tbl button b { display: block; font-size: 22px; } .tbl button small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; } .tbl button.ok { border-color: #1f9e68; background: #0b2219; }
+  .svst { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+  .svst button { flex: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 99px; padding: 8px 12px; cursor: pointer; }
+  .svst button.on { background: #12324a; border-color: #3b8cff; outline: 2px solid #3b8cff; }
+  .svrow { margin-top: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; } .svrow.act { border-color: #3b8cff; box-shadow: 0 0 0 2px #3b8cff55; }
+  .svrow h4 { margin: 0 0 6px; font-size: 14px; display: flex; gap: 8px; align-items: center; cursor: pointer; } .svrow h4 small { color: var(--muted); font-weight: 600; }
+  .pots { display: flex; flex-wrap: wrap; gap: 4px; direction: ltr; }
+  .pot { width: 44px; height: 40px; border-radius: 8px; border: 2px solid transparent; background: var(--c, #2a3547); color: #0b1220; font-size: 10px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; line-height: 1.05; padding: 0; overflow: hidden; }
+  .pot i { font-style: normal; font-size: 15px; } .pot.x { border-color: #fff; box-shadow: 0 0 0 2px #ff5d6c; }
+  .mq { position: sticky; bottom: 0; z-index: 5; background: var(--bg); border-top: 1px solid var(--line); padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); }
+  .mq .bs { display: flex; flex-wrap: wrap; gap: 6px; } .mq .bs button { font: inherit; font-size: 15px; font-weight: 800; padding: 10px 12px; border-radius: 10px; border: 0; color: #0b1220; background: var(--c); cursor: pointer; direction: ltr; }
+  .mq .bs button.oth { background: var(--card2); color: var(--ink); border: 1px dashed var(--line); }
   #labels { display: none; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
   #labels .lb { border: 1px solid #999; border-radius: 8px; padding: 8px; text-align: center; color: #000; background: #fff; page-break-inside: avoid; }
   #labels .lb b { display: block; font-size: 20px; margin-top: 4px; } #labels .lb small { font-size: 11px; }
@@ -62,7 +76,7 @@
   <button class="icon-btn" id="refresh" aria-label="refresh"></button>
 </header>
 <main class="wrap">
-  <div class="seg" id="tabs" style="margin-top:2px"><button data-v="mom"></button><button data-v="grow"></button><button data-v="rank"></button></div>
+  <div class="seg" id="tabs" style="margin-top:2px"><button data-v="mom"></button><button data-v="grow"></button><button data-v="survey"></button><button data-v="rank"></button></div>
   <div id="view"></div>
   <div id="labels"></div>
   <div class="msg" id="msg"></div>
@@ -72,13 +86,13 @@
 /* ---------- the two languages of this page (the main app follows later) ---------- */
 let LANG = store.get('lang') || 'he';
 const TX = {
-  he: { title: 'צמחי אם', mom: '🌿 חדר אמהות', grow: '🌸 חדר גידול', rank: '🏆 דירוג', search: 'חיפוש אמא (שם / זן)…', add: '+ אמא חדשה', addAsk: 'שם האמא (למשל D2#7):', strainAsk: 'זן (אפשר להשאיר ריק):',
+  he: { title: 'צמחי אם', mom: '🌿 חדר אמהות', grow: '🌸 חדר גידול', rank: '🏆 דירוג', survey: '📋 סקר שולחנות', svTitle: 'שולחן', svRow: 'שורה', svDone: '✓ סיימתי שולחן', svMap: 'מיפוי: לבחור שורה, ואז ללחוץ על האמא של כל עציץ לפי הסדר', svNext: 'הבא', svOther: 'אמא אחרת…', svPlants: 'צמחים', svOdd: 'חריגים', svAgo: 'נסקר', svNever: 'עוד לא נסקר', svStatus: 'מה מסמנים', svN: 'רגיל', svEdit: 'עציץ', svDel: '🗑 מחק עציץ', svIns: '➕ הוסף לפניו', svMother: 'החלף אמא', svSaved: 'השולחן נשמר', svBackQ: 'השולחן לא נשמר. לצאת בלי לשמור?', svHelp: 'כל עציץ שלא סומן נשמר כ"רגיל". לסמן חריג: לבחור למעלה מה לסמן ואז ללחוץ על העציץ.', svCount: 'צמחים בסקר', svStrong: 'חזק', svWeak: 'חלש', svAb: 'חריג', svTables: 'מספר שולחנות', search: 'חיפוש אמא (שם / זן)…', add: '+ אמא חדשה', addAsk: 'שם האמא (למשל D2#7):', strainAsk: 'זן (אפשר להשאיר ריק):',
     vigor: 'צימוח', stretch: 'מתיחה', flower: 'הפרחה', saveRep: '✓ שמור דיווח', needPh: '📷 "מעוות" / "מוזר" – חובה לצרף תמונה. מצלמים ואז הדיווח נשמר', pick: 'בחר ואז שמור', unsaved: 'יש בחירות שלא נשמרו. לשמור אותן?', delQ: 'למחוק את הדיווח הזה?', scSt: 'מתיחה', other: 'עוד', photo: '📷 תמונה', voice: '🎤 הערה קולית', stop: '⏹ סיום הקלטה', saveNote: 'שמור הערה', typed: 'או להקליד כאן…', saved: 'נשמר', undo: 'בטל', undone: 'בוטל',
     last: 'דיווחים אחרונים', none: 'אין עדיין דיווחים', noVoice: 'הקלטה קולית לא נתמכת בדפדפן הזה – אפשר להשתמש במיקרופון של המקלדת', micNo: 'אין גישה למיקרופון – לאשר בהגדרות הדפדפן', srNo: 'המרה לטקסט חסומה – ההקלטה עצמה נשמרת', recOnly: 'מקליט (בלי המרה לטקסט בדפדפן הזה)', recAtt: 'הקלטה מצורפת', noPlay: 'לא ניתן לנגן', play: '▶ הקלטה', listening: 'מקשיב… דבר עכשיו', uploading: 'מעלה תמונה…',
     ctxGrow: 'הדיווח יישמר עם:', noCycle: 'אין מחזור גידול מוגדר', day: 'יום', week: 'שבוע', rooting: 'השרשה', notes: 'דיווחים', issues: 'תקלות', strain: 'זן', mother: 'אמא',
     scMom: 'צימוח (אמהות)', scGrowV: 'צימוח (גידול)', scFl: 'הפרחה', labels: '🏷 תוויות QR להדפסה', labMom: 'לחדר אמהות', labGrow: 'לשולחן בחדר הגידול', print: 'הדפס', profile: 'כל הדיווחים', allStrains: 'כל הזנים',
     scoreHelp: 'ציון: חזק = +1, רגיל = 0, חלש = −1, ממוצע כל הדיווחים (בסוגריים: כמה דיווחים). השרשה: מתוך מגשי הייחורים.', who: 'מי', back: 'חזרה' },
-  en: { title: 'Mother plants', mom: '🌿 Mother room', grow: '🌸 Grow room', rank: '🏆 Ranking', search: 'Search a mother (name / strain)…', add: '+ New mother', addAsk: 'Mother name (e.g. D2#7):', strainAsk: 'Strain (optional):',
+  en: { title: 'Mother plants', mom: '🌿 Mother room', grow: '🌸 Grow room', rank: '🏆 Ranking', survey: '📋 Table survey', svTitle: 'Table', svRow: 'Row', svDone: '✓ Table done', svMap: 'Mapping: pick a row, then tap the mother of each pot in order', svNext: 'Next', svOther: 'Other mother…', svPlants: 'plants', svOdd: 'unusual', svAgo: 'surveyed', svNever: 'not surveyed yet', svStatus: 'Mark as', svN: 'Normal', svEdit: 'Pot', svDel: '🗑 Delete pot', svIns: '➕ Insert before', svMother: 'Change mother', svSaved: 'Table saved', svBackQ: 'The table is not saved. Leave without saving?', svHelp: 'Every pot not marked is saved as "normal". To mark one: choose above what to mark, then tap the pot.', svCount: 'plants in survey', svStrong: 'strong', svWeak: 'weak', svAb: 'unusual', svTables: 'Number of tables', search: 'Search a mother (name / strain)…', add: '+ New mother', addAsk: 'Mother name (e.g. D2#7):', strainAsk: 'Strain (optional):',
     vigor: 'Vigor', stretch: 'Stretch', flower: 'Flowering', saveRep: '✓ Save report', needPh: '📷 "Deformed" / "Odd" need a photo. Take it and the report is saved', pick: 'Choose, then save', unsaved: 'Some choices were not saved. Save them?', delQ: 'Delete this report?', scSt: 'Stretch', other: 'More', photo: '📷 Photo', voice: '🎤 Voice note', stop: '⏹ Stop recording', saveNote: 'Save note', typed: 'or type here…', saved: 'Saved', undo: 'Undo', undone: 'Undone',
     last: 'Latest reports', none: 'No reports yet', noVoice: 'Voice typing is not supported in this browser – use the keyboard microphone', micNo: 'No access to the microphone – allow it in the browser settings', srNo: 'Speech-to-text is blocked – the recording itself is kept', recOnly: 'Recording (no speech-to-text in this browser)', recAtt: 'Recording attached', noPlay: 'Cannot play', play: '▶ Recording', listening: 'Listening… speak now', uploading: 'Uploading photo…',
     ctxGrow: 'Saved with:', noCycle: 'No grow cycle set', day: 'day', week: 'week', rooting: 'Rooting', notes: 'Reports', issues: 'Issues', strain: 'Strain', mother: 'Mother',
@@ -137,6 +151,7 @@ async function load(force) {
 function render() {
   const v = $('view');
   if (D.view === 'rank') return renderRank();
+  if (D.view === 'survey') return renderSurvey();
   const ctx = D.view === 'grow' ? growCtx() : null, q = D.q.toLowerCase();
   // the mothers reported on most recently in this area come first
   const lastIn = {}; D.notes.forEach((n) => { if (n.area === D.view && !lastIn[n.mother]) lastIn[n.mother] = n.t; });
@@ -295,6 +310,90 @@ async function playAudio(id, btn) {
   if (j.b64) { const a = new Audio('data:' + (j.type || 'audio/webm') + ';base64,' + j.b64); a.play().catch(() => toast('⚠ ' + T('noPlay'))); }
 }
 
+/* ---------- the table survey: every plant of the grow room, table by table (4 rows). First round of a cycle = mapping (the
+   mother of each pot from its label, in order); later rounds = tap only the unusual pots. Unmarked = normal. ---------- */
+const SVS = [['n', '✓', 'svN'], ['v_s'], ['v_w'], ['mut'], ['odd'], ['pest'], ['dis'], ['def']];
+const SV = { data: null, table: null, rows: null, row: 0, stat: 'n', dirty: false, at: 0, recent: store.get('svRecent') || [] };
+const svName = (c) => c === 'n' ? T('svN') : (TAGS[c] ? TAGS[c][LANG === 'en' ? 2 : 1] : c);
+const svIcon = (c) => c === 'n' ? '' : (TAGS[c] ? TAGS[c][0] : '•');
+async function svLoad(force) { if (!force && SV.data && Date.now() - SV.at < 60000) return SV.data; SV.data = await api('action=survey'); SV.at = Date.now(); return SV.data; }
+async function renderSurvey() {
+  const v = $('view'); if (SV.table) return svTable();
+  v.innerHTML = '<p class="muted small">…</p>';
+  try { await svLoad(); } catch (e) { v.innerHTML = '<p class="msg">' + esc(e.message) + '</p>'; return; }
+  const n = Number(store.get('svTables')) || 18, ctx = growCtx(), dn = SV.data.done || {};
+  v.innerHTML = '<div class="ctx"><span class="pill">' + (ctx ? esc(ctx.cycle) + ' · ' + esc(ctxText(ctx)) : T('noCycle')) + '</span></div>' +
+    '<div class="tbl">' + Array.from({ length: n }, (_, i) => { const t = String(i + 1), d = dn[t], mp = SV.data.maps[t], cnt = mp ? mp.reduce((a, R) => a + R.length, 0) : 0, fresh = d && Date.now() - d.t < 4 * DAY;
+      return '<button data-t="' + t + '" class="' + (fresh ? 'ok' : '') + '"><b>' + t + '</b><small>' + (cnt ? cnt + ' ' + T('svPlants') : '—') + '</small><small>' + (d ? (fresh ? '✓ ' : '') + dm(d.t) : T('svNever')) + '</small></button>'; }).join('') + '</div>' +
+    '<p class="muted small" style="margin-top:12px">' + T('svHelp') + '</p><label class="muted small">' + T('svTables') + ' <input type="number" id="svN" value="' + n + '" min="1" max="60" style="width:60px"></label>';
+  v.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => svOpen(b.dataset.t); });
+  $('svN').onchange = (e) => { store.set('svTables', Math.max(1, Math.min(60, +e.target.value || 18))); renderSurvey(); };
+}
+function svOpen(t) {
+  const mp = (SV.data.maps || {})[t] || [[], [], [], []];
+  SV.table = t; SV.row = 0; SV.stat = 'n'; SV.dirty = false;
+  SV.rows = [0, 1, 2, 3].map((ri) => (mp[ri] || []).map((m) => ({ m, s: 'n', note: '' })));
+  svTable();
+}
+function svTable() {
+  const v = $('view'), t = SV.table, all = SV.rows.flat(), odd = all.filter((x) => x.s !== 'n').length, ctx = growCtx(), mapped = all.length > 0;
+  // the mothers of this table first (by how many pots), then the search
+  const cnt = {}; all.forEach((x) => { cnt[x.m] = (cnt[x.m] || 0) + 1; }); const quick = [...new Set(Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).concat(SV.recent || []))].slice(0, 16);   // this table's mothers, then the ones used lately
+  const col = (m) => strainCol((D.mothers.find((x) => x.id === m) || {}).strain || m);
+  v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + '</span></div>' +
+    '<div class="svst">' + SVS.map(([c]) => '<button data-s="' + c + '" class="' + (SV.stat === c ? 'on' : '') + '">' + (c === 'n' ? '✓ ' : svIcon(c) + ' ') + svName(c) + '</button>').join('') + '</div>' +
+    (!mapped ? '<p class="muted small">' + T('svMap') + '</p>' : '') +
+    SV.rows.map((R, ri) => '<div class="svrow ' + (ri === SV.row ? 'act' : '') + '" data-r="' + ri + '"><h4>' + T('svRow') + ' ' + (ri + 1) + ' <small>' + R.length + '</small></h4><div class="pots">' +
+      R.map((x, pi) => '<button class="pot ' + (x.s !== 'n' ? 'x' : '') + '" style="--c:' + col(x.m) + '" data-p="' + ri + ',' + pi + '" title="' + esc(x.m) + '">' + (x.s !== 'n' ? '<i>' + svIcon(x.s) + '</i>' : '') + '<span>' + esc(x.m.length > 6 ? x.m.slice(0, 6) : x.m) + '</span></button>').join('') + '</div></div>').join('') +
+    '<div class="mq"><div class="muted small" style="margin-bottom:6px">+ ' + T('svRow') + ' ' + (SV.row + 1) + ':</div><div class="bs">' + quick.map((m) => '<button data-m="' + esc(m) + '" style="--c:' + col(m) + '">' + esc(m) + '</button>').join('') + '<button class="oth" id="svOth">' + T('svOther') + '</button></div>' +
+    '<button class="btn primary" id="svSave" style="width:100%;justify-content:center;margin-top:8px;font-size:17px;padding:12px">' + T('svDone') + ' (' + all.length + ' · ' + odd + ')</button></div>';
+  $('svBack').onclick = () => { if (SV.dirty && !confirm(T('svBackQ'))) return; SV.table = null; renderSurvey(); };
+  v.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { SV.stat = b.dataset.s; svTable(); }; });
+  v.querySelectorAll('.svrow h4').forEach((h) => { h.onclick = () => { SV.row = +h.parentNode.dataset.r; svTable(); }; });
+  v.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => svAdd(b.dataset.m); });
+  $('svOth').onclick = svPick;
+  v.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { const [ri, pi] = b.dataset.p.split(',').map(Number); svTap(ri, pi); }; });
+  $('svSave').onclick = svSave;
+}
+function svAdd(m) { SV.recent = [m].concat((SV.recent || []).filter((x) => x !== m)).slice(0, 12); store.set('svRecent', SV.recent); SV.rows[SV.row].push({ m, s: SV.stat, note: '' }); const p = [SV.row, SV.rows[SV.row].length - 1]; const st = SV.stat; SV.stat = 'n'; SV.dirty = true; svTable(); if (st === 'mut' || st === 'odd') svPhoto(...p); }
+function svPick(cb) {
+  const q = prompt(T('svOther') + ' ' + T('search')); if (!q) return; const L = D.mothers.filter((m) => (m.id + ' ' + m.strain).toLowerCase().includes(q.toLowerCase()));
+  let m = L.find((x) => x.id.toLowerCase() === q.toLowerCase()) || (L.length === 1 ? L[0] : null);
+  if (!m && L.length > 1) { const pick = prompt(L.slice(0, 15).map((x, i) => (i + 1) + '. ' + x.id).join('\n') + '\n#'); m = L[(+pick || 0) - 1]; }
+  const id = m ? m.id : q.trim(); if (typeof cb === 'function') cb(id); else svAdd(id);
+}
+/* a tap on a pot: with a mark chosen above – that mark (a second tap = back to normal); with "normal" – the pot menu */
+function svTap(ri, pi) {
+  const x = SV.rows[ri][pi];
+  if (SV.stat !== 'n') { x.s = x.s === SV.stat ? 'n' : SV.stat; SV.dirty = true; svTable(); if (x.s === 'mut' || x.s === 'odd') svPhoto(ri, pi); return; }
+  const a = prompt(T('svEdit') + ' ' + T('svRow') + ' ' + (ri + 1) + ' #' + (pi + 1) + ' · ' + x.m + ' (' + svName(x.s) + ')\n1 = ' + T('svMother') + '\n2 = ' + T('svIns') + '\n3 = ' + T('svDel') + '\n4 = ' + T('photo') + '\n5 = ' + T('typed').replace('…', ''));
+  if (a === '1') svPick((m) => { x.m = m; SV.dirty = true; svTable(); });
+  else if (a === '2') svPick((m) => { SV.rows[ri].splice(pi, 0, { m, s: 'n', note: '' }); SV.dirty = true; svTable(); });
+  else if (a === '3') { SV.rows[ri].splice(pi, 1); SV.dirty = true; svTable(); }
+  else if (a === '4') svPhoto(ri, pi);
+  else if (a === '5') { const t = prompt(x.m, x.note || ''); if (t != null) { x.note = t.trim(); SV.dirty = true; } }
+}
+/* a photo of one pot: saved with the mother's reports (grow room), with the table / row / pot */
+function svPhoto(ri, pi) {
+  const x = SV.rows[ri][pi]; let f = $('svFile'); if (!f) { f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.capture = 'environment'; f.id = 'svFile'; f.hidden = true; document.body.appendChild(f); }
+  f.onchange = async (e) => { const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file) return; toast(T('uploading'));
+    const im = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = URL.createObjectURL(file); }); if (!im) return;
+    const shrink = (max, q) => { const s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q).split(',')[1]; };
+    save(x.m, 'grow', { tag: x.s !== 'n' ? x.s : 'photo', text: T('svTitle') + ' ' + SV.table + ' · ' + T('svRow') + ' ' + (ri + 1) + ' · #' + (pi + 1) + (x.note ? ' · ' + x.note : ''), img: shrink(1280, 0.8), thumb: shrink(320, 0.7) }); };
+  f.click();
+}
+async function svSave() {
+  const b = $('svSave'); b.disabled = true;
+  try { const r = await apiPost({ action: 'surveytable', who: who(), table: SV.table, rows: SV.rows, ctx: growCtx() }); if (!r.ok) throw new Error(r.error || 'error');
+    toast('✓ ' + T('svSaved') + ' · ' + r.plants + ' ' + T('svPlants')); SV.dirty = false; SV.table = null; SV.at = 0; await svLoad(true); renderSurvey();
+  } catch (e) { toast('⚠ ' + e.message); b.disabled = false; }
+}
+/* the survey per mother (the newest state of every pot of this cycle): plants, % strong / weak / unusual */
+function svByMother() {
+  const o = {}; Object.values((SV.data && SV.data.last) || {}).forEach((x) => { const k = x.m.toLowerCase(); const r = o[k] || (o[k] = { n: 0, s: 0, w: 0, x: 0 }); r.n++; if (x.s === 'v_s') r.s++; else if (x.s === 'v_w') r.w++; else if (x.s !== 'n') r.x++; });
+  return o;
+}
+
 /* ---------- ranking: every mother, its scores from both rooms, its rooting from the trays ---------- */
 function scores() {
   const S = {}; D.mothers.forEach((m) => { S[m.id.toLowerCase()] = { m, mom: [], gv: [], fl: [], iss: 0, n: 0, q: 0, last: null }; });
@@ -306,12 +405,14 @@ const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const scCell = (a) => { const v = avg(a); return v == null ? '<span class="sc z">—</span>' : '<span class="sc ' + (v > 0.15 ? 'p' : v < -0.15 ? 'm' : 'z') + '">' + (v > 0 ? '+' : '') + v.toFixed(1) + ' <small>(' + a.length + ')</small></span>'; };
 function renderRank() {
   const strains = [...new Set(D.mothers.map((m) => m.strain))].sort();
-  const key = { fl: (s) => avg(s.fl), gv: (s) => avg(s.gv), st: (s) => avg(s.st || []), mom: (s) => avg(s.mom), root: (s) => s.m.rooting ? s.m.rooting.pct : null, iss: (s) => -s.iss, n: (s) => s.n }[D.sort] || ((s) => avg(s.fl));
+  if (!SV.data) { svLoad().then(() => { if (D.view === 'rank') renderRank(); }).catch(() => {}); }
+  const SVM = svByMother(), pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  const key = { fl: (s) => avg(s.fl), gv: (s) => avg(s.gv), st: (s) => avg(s.st || []), mom: (s) => avg(s.mom), root: (s) => s.m.rooting ? s.m.rooting.pct : null, iss: (s) => -s.iss, n: (s) => s.n, svn: (s) => { const q = svByMother()[s.m.id.toLowerCase()]; return q ? q.n : null; } }[D.sort] || ((s) => avg(s.fl));
   const L = scores().filter((s) => !D.strain || s.m.strain === D.strain).sort((a, b) => { const x = key(a), y = key(b); return (y == null ? -99 : y) - (x == null ? -99 : x); });
   const th = (k, l) => '<th data-s="' + k + '">' + l + (D.sort === k ? ' ▾' : '') + '</th>';
   $('view').innerHTML = '<div class="ctx"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select>' +
-    '<button class="btn" id="lbl">' + T('labels') + '</button></div><div class="wrapx"><table class="rk"><thead><tr><th>' + T('mother') + '</th>' + th('fl', T('scFl')) + th('gv', T('scGrowV')) + th('st', T('scSt')) + th('mom', T('scMom')) + th('root', T('rooting')) + th('iss', T('issues')) + th('n', T('notes')) + '</tr></thead><tbody>' +
-    L.map((s) => '<tr data-m="' + esc(s.m.id) + '"><td><span class="nm">' + esc(s.m.id) + '</span><br><small class="muted">' + esc(s.m.strain) + '</small></td><td>' + scCell(s.fl) + '</td><td>' + scCell(s.gv) + '</td><td>' + scCell(s.st || []) + '</td><td>' + scCell(s.mom) + '</td><td>' + (s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '—') + '</td><td>' + (s.iss || '—') + '</td><td>' + s.n + '</td></tr>').join('') +
+    '<button class="btn" id="lbl">' + T('labels') + '</button></div><div class="wrapx"><table class="rk"><thead><tr><th>' + T('mother') + '</th>' + th('fl', T('scFl')) + th('gv', T('scGrowV')) + th('st', T('scSt')) + th('mom', T('scMom')) + th('root', T('rooting')) + th('iss', T('issues')) + th('n', T('notes')) + th('svn', '📋 ' + T('svPlants')) + '<th>' + T('svStrong') + '</th><th>' + T('svWeak') + '</th><th>' + T('svAb') + '</th></tr></thead><tbody>' +
+    L.map((s) => '<tr data-m="' + esc(s.m.id) + '"><td><span class="nm">' + esc(s.m.id) + '</span><br><small class="muted">' + esc(s.m.strain) + '</small></td><td>' + scCell(s.fl) + '</td><td>' + scCell(s.gv) + '</td><td>' + scCell(s.st || []) + '</td><td>' + scCell(s.mom) + '</td><td>' + (s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '—') + '</td><td>' + (s.iss || '—') + '</td><td>' + s.n + '</td>' + (() => { const q = SVM[s.m.id.toLowerCase()]; return q ? '<td>' + q.n + '</td><td>' + pc(q.s, q.n) + '</td><td>' + pc(q.w, q.n) + '</td><td>' + pc(q.x, q.n) + '</td>' : '<td>—</td><td></td><td></td><td></td>'; })() + '</tr>').join('') +
     '</tbody></table></div><p class="muted small">' + T('scoreHelp') + '</p>';
   $('view').querySelectorAll('th[data-s]').forEach((h) => { h.onclick = () => { D.sort = h.dataset.s; renderRank(); }; });
   $('view').querySelectorAll('tr[data-m]').forEach((r) => { r.onclick = () => openMother(r.dataset.m, 'mom'); });
