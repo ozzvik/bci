@@ -16,6 +16,24 @@ const STEER_DEF = {
   flush: { p2: [4, 8], p3: [15, 20], first: 75, last: 3.5 },
 };
 const STEER_NAME = { root: 'השרשה', grow: 'צימוח' };
+/* how each stage is steered (shown next to the targets, so the screen says what the numbers are for) */
+const STEER_MODE = {
+  root: ['שורשים', 'מצע לח כל הזמן, ייבוש קטן'],
+  grow: ['וגטטיבי', 'ייבוש קטן, השקיות לאורך כל היום'],
+  veg: ['מעבר לפריחה', 'מתון – לא לייבש את הקוקוס'],
+  stretch: ['גנרטיבי מתון', 'ייבוש בינוני בלילה, ראשונה 45 דק׳ אחרי הדלקה – בלי לייבש את הקוקוס'],
+  bulking: ['וגטטיבי – בניית תפרחת', 'השקיות קטנות ותכופות, ייבוש קטן בין השקיות, אחרונה קרוב לכיבוי, נקז כל יום (EC במצע יציב)'],
+  ripening: ['גנרטיבי', 'ייבוש גדול, אחרונה מוקדמת, ה-EC במצע מותר לעלות'],
+  flush: ['שטיפה', 'מים בלבד, ייבוש גדול'],
+};
+/** the stage in force now and the next one of flowering: { cur: {id, name, mode, note, tgt}, next: {id, name, inDays, tgt} | null } */
+function steerPhaseInfo(cycle) {
+  const po = typeof phaseOf === 'function' ? phaseOf(cycle) : null; if (!po) return null;
+  const ph = po.ph, id = ph.id, M = STEER_MODE[id] || STEER_MODE[STEER_WEEK(ph.from || 1)] || ['', ''], cur = { id, name: ph.name, mode: M[0], note: M[1], tgt: steerTarget(id, ph), week: po.week, day: po.day };
+  let next = null;
+  if (po.stage.id === 'flower') { const i = RECIPE.indexOf(ph), n = RECIPE[i + 1]; if (n && n.from) { const inDays = (n.from - 1) * 7 + 1 - po.day; next = { id: n.id, name: n.name, inDays, mode: (STEER_MODE[n.id] || STEER_MODE[STEER_WEEK(n.from)] || [''])[0], tgt: steerTarget(n.id, n) }; } }
+  return { cur, next };
+}
 const lightsOf = () => Object.assign({ on: '06:00', off: '18:00' }, IRR.lights || {});
 const hm2min = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : 0; };
 // a sub-phase added in the settings (its own id) takes the targets of the standard phase of the same weeks of flowering
@@ -23,10 +41,11 @@ const STEER_WEEK = (w) => w <= 3 ? 'stretch' : w <= 6 ? 'bulking' : 'ripening';
 function steerTarget(id, ph) { const base = STEER_DEF[id] || (ph && ph.from ? STEER_DEF[STEER_WEEK(ph.from)] : STEER_DEF.grow); return Object.assign({ guess: !STEER_DEF[id] }, base, (IRR.steer || {})[id] || {}); }
 /** the days (newest first): {L0, L1, shots, p1, fc, p2, p3, low, first, last, tgt, phase, ongoing} */
 /** subs (optional) = the substrate moisture sensors of Seymour: { S: [[t, %]], N: [[t, %]] } (S = south / coco, N = north / rockwool) */
-const SUB_NAME = { S: 'מצע דרום · קוקוס', N: 'מצע צפון · צמר סלעים' }, SUB_COL = { S: '#d89a5b', N: '#22c3e6' };
+const SUB_NAME = { S: 'חיישן נקז דרום', N: 'חיישן נקז צפון' }, SUB_COL = { S: '#d89a5b', N: '#22c3e6' };
 /* our own substrate EC sensors (the second scale station) and the second scale – shown on the chart, not used in the numbers yet */
 const STEER_EC = { dev: 'M5-scale2', ids: [15, 16, 18, 20], col: ['#a3e635', '#f472b6', '#facc15', '#60a5fa'] };
 STEER_EC.ids.forEach((id, i) => { SUB_NAME['ec' + id] = 'EC מצע ' + id + (id === 16 ? ' (עציץ משקל 2)' : '') + ' · שלנו'; SUB_COL['ec' + id] = STEER_EC.col[i]; });
+SUB_COL.ecAvg = '#a3e635';
 async function steerEcSubs(days) {
   try { const j = await api('action=sensors&days=' + Math.min(60, days) + '&device=' + STEER_EC.dev), o = {};
     (j.points || []).forEach((p) => { if (STEER_EC.ids.indexOf(+p.id) < 0) return; const v = Number(p.v[0]); if (!(v > 0.05)) return; (o['ec' + p.id] = o['ec' + p.id] || []).push([Date.parse(p.at), v]); });
@@ -192,6 +211,10 @@ function steerChart(el, d, adv, o) {
   const near = (t) => { let b = null; for (const p of d.pts) if (Math.abs(p.t - t) < 8 * 60000 && (!b || Math.abs(p.t - t) < Math.abs(b.t - t))) b = p; return b; }, sc = {};
   Object.keys(d.sub || {}).forEach((k) => { let xy = 0, yy = 0, n = 0; d.sub[k].pts.forEach((p) => { if (p[0] < t0 || p[0] > t1) return; const q = near(p[0]); if (!q) return; xy += dry(q.w) * p[1]; yy += p[1] * p[1]; n++; });
     sc[k] = n >= 10 && yy > 0 ? Math.max(0.05, Math.min(2, xy / yy)) : 1; });
+  // lite (the monitor): our 4 EC sensors as one line (their average) – each one is still listed when hovering
+  const SUBS = Object.assign({}, d.sub || {});
+  if (o.lite) { const ek = Object.keys(SUBS).filter((k) => /^ec/.test(k)); if (ek.length > 1) { const B = {}; ek.forEach((k) => SUBS[k].pts.forEach((p) => { const b = Math.round(p[0] / 300000); (B[b] = B[b] || []).push(p[1] * sc[k]); }));
+    SUBS.ecAvg = { pts: Object.keys(B).map(Number).sort((a, b) => a - b).map((b) => [b * 300000, B[b].reduce((x, y) => x + y, 0) / B[b].length]) }; sc.ecAvg = 1; ek.forEach((k) => delete SUBS[k]); } }
   const sv = []; Object.keys(d.sub || {}).forEach((k) => d.sub[k].pts.forEach((p) => { if (p[0] >= t0 && p[0] <= t1) sv.push(p[1] * sc[k]); }));
   const top = Math.min(-1, ...pv), bot = Math.min(40, Math.max(tg.p2[1] + 2, Math.min(p3b + 1, 30), ...pv, ...sv)) + 1;
   const X = (t) => L + (Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0) * (W - L - Rr), Y = (v) => T + (v - top) / (bot - top) * (H - T - B);
@@ -226,13 +249,13 @@ function steerChart(el, d, adv, o) {
   s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="var(--ink,#e8eef7)" opacity=".7"/><text x="' + (L + 3) + '" y="' + (Y(0) - 3).toFixed(1) + '" style="fill:var(--ink,#e8eef7);font-size:10px;font-weight:700">מלא</text>';
   for (let t = Math.ceil(t0 / 7200000) * 7200000; t <= t1; t += (today ? 2 : 3) * 3600000) s += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + hm(t) + '</text>';
   // the first drain of the day (Seymour's trays): a coloured line + the time at the bottom of the chart
-  Object.keys(d.drain || {}).forEach((k, i) => { const t = d.drain[k]; if (t < t0 || t > t1) return; const x = X(t), col = SUB_COL[k], yb = H - B - 6 - i * 17, lab = '🚰 נקז ' + (k === 'S' ? 'קוקוס' : 'צמר') + ' ' + hm(t);
-    s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="2"/><rect x="' + (x - 46).toFixed(1) + '" y="' + (yb - 11) + '" width="92" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
+  Object.keys(d.drain || {}).forEach((k, i) => { const t = d.drain[k]; if (t < t0 || t > t1) return; const x = X(t), col = SUB_COL[k], yb = H - B - 6 - i * 17, lab = '🚰 נקז ' + (k === 'S' ? 'דרום' : 'צפון') + ' ' + hm(t);
+    s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="' + (o.lite ? 1 : 2) + '"' + (o.lite ? ' opacity=".6"' : '') + '/><rect x="' + (x - 46).toFixed(1) + '" y="' + (yb - 11) + '" width="92" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
   // the irrigations: blue drops at the top
-  d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#3b8cff" stroke-width="1" opacity=".35"/><text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
+  d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += (o.lite ? '' : '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#3b8cff" stroke-width="1" opacity=".35"/>') + '<text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
   // the substrate sensors (thin): % below their highest reading of the day
-  Object.keys(d.sub || {}).forEach((k) => { let q = ''; d.sub[k].pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.min(bot, p[1] * sc[k])).toFixed(1); });
-    if (q) s += '<path d="' + q + '" fill="none" stroke="' + (SUB_COL[k] || '#888') + '" stroke-width="1.4" stroke-linejoin="round" opacity=".85"' + (/^ec/.test(k) ? ' stroke-dasharray="2 3"' : '') + '/>'; });
+  Object.keys(SUBS).forEach((k) => { let q = ''; SUBS[k].pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.min(bot, p[1] * sc[k])).toFixed(1); });
+    if (q) s += '<path d="' + q + '" fill="none" stroke="' + (SUB_COL[k] || '#888') + '" stroke-width="' + (o.lite ? 1.6 : 1.4) + '" stroke-linejoin="round" opacity="' + (o.lite ? .6 : .85) + '"' + (/^ec/.test(k) ? ' stroke-dasharray="2 3"' : '') + '/>'; });
   // the second scale (its own % below its full weight of the day)
   if (d.pot2) { let q = ''; d.pot2.pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.max(top, Math.min(bot, p[1]))).toFixed(1); });
     if (q) s += '<path d="' + q + '" fill="none" stroke="var(--ink,#e8eef7)" stroke-width="1.6" stroke-dasharray="6 4" opacity=".55"/>'; }
@@ -253,19 +276,54 @@ function steerChart(el, d, adv, o) {
     s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +
       '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">מתחת למלא ' + f1(Math.max(0, vn)) + '%</text>';
   }
-  s += '</svg>';
+  s += '<line class="stx" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink,#e8eef7)" stroke-width="1" opacity="0" pointer-events="none"/></svg>';
   const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (0% = מלא, ' + fmt(fc) + ' גרם' + (d.fcRef ? ' – לפי הימים הקודמים' : '') + '; למטה = יבש יותר) ' + Object.keys(d.sub || {}).map((k) => ' · <span style="color:' + SUB_COL[k] + '">━ ' + SUB_NAME[k] + '</span>').join('') + (Object.keys(d.sub || {}).length ? ' (חיישני המצע מותאמים לסקאלה של המשקל – רואים אם הם הולכים יחד)' : '') + (d.pot2 ? ' · ┅ משקל 2 (' + esc(d.pot2.dev) + ', לתצוגה בלבד)' : '') + ' · 💧 = השקיה · 🚰 = הנקז הראשון במגשי Seymour · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
-  if (o.noChips) { el.innerHTML = s; return; }
-  if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; return; }
+  el.__st = { d, fc, L, W, Rr, t0, t1, Z, sc };
+  if (o.noChips) { el.innerHTML = s + (o.lite ? steerLegend(d, SUBS) : ''); steerHover(el); return; }
+  if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; steerHover(el); return; }
   const live = today && adv && adv.phase !== 'P3';
   el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px">' +
     '<span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span>' +
     '<span class="chip"><span>ראשונה</span>' + hm(d.shots[0]) + ' · ' + Math.round(d.first) + ' דק׳ אחרי הדלקה (יעד ' + tg.first + ')</span>' +
-    ['S', 'N'].filter((k) => (d.drain || {})[k]).map((k) => '<span class="chip"><span>נקז ראשון ' + (k === 'S' ? 'קוקוס' : 'צמר סלעים') + '</span>' + hm(d.drain[k]) + ' · ' + Math.round((d.drain[k] - d.shots[0]) / 60000) + ' דק׳ אחרי ההשקיה הראשונה</span>').join('') +
+    ['S', 'N'].filter((k) => (d.drain || {})[k]).map((k) => '<span class="chip"><span>נקז ראשון ' + (k === 'S' ? 'דרום' : 'צפון') + '</span>' + hm(d.drain[k]) + ' · ' + Math.round((d.drain[k] - d.shots[0]) / 60000) + ' דק׳ אחרי ההשקיה הראשונה</span>').join('') +
     (d.p1 ? '<span class="chip"><span>P1</span>' + d.p1.shots + ' השקיות' + (adv && adv.phase === 'P1' ? ' עד עכשיו' : ' עד שהתמלא') + '</span>' : '') +
     '<span class="chip"><span>P2</span>' + (d.p2 && d.p2.max != null ? fmt(d.p2.max, 1) + '% (יעד ' + tg.p2[0] + '–' + tg.p2[1] + ')' : 'עוד לא') + '</span>' +
     '<span class="chip"><span>' + (live ? 'אחרונה עד עכשיו' : 'אחרונה') + '</span>' + hm(last) + (live ? '' : ' · ' + fmt(d.last, 1) + ' ש׳ לפני כיבוי (יעד ' + tg.last + ')') + '</span>' +
     '<span class="chip"><span>P3</span>' + (d.p3 ? fmt(d.p3.pct, 1) + '%' + (d.p3.ongoing ? ' עד עכשיו' : '') + ' (יעד ' + tg.p3[0] + '–' + tg.p3[1] + ')' : 'בלילה') + '</span></div>';
+  steerHover(el);
+}
+/* the small legend in the corner of the monitor's chart */
+function steerLegend(d, SUBS) {
+  const it = [['var(--ink,#e8eef7)', 'משקל 1', ''], d.pot2 ? ['var(--ink,#e8eef7)', 'משקל 2', '6 4'] : null].concat(Object.keys(SUBS).map((k) => [SUB_COL[k] || '#888', k === 'ecAvg' ? 'EC מצע שלנו (ממוצע)' : SUB_NAME[k], /^ec/.test(k) ? '2 3' : ''])).filter(Boolean);
+  return '<div class="stlg">' + it.map(([c, n, da]) => '<span><svg width="18" height="6"><line x1="0" x2="18" y1="3" y2="3" stroke="' + c + '" stroke-width="' + (n === 'משקל 1' ? 3 : 2) + '"' + (da ? ' stroke-dasharray="' + da + '"' : '') + '/></svg>' + esc(n) + '</span>').join('') + '<span>💧 השקיה</span><span style="color:#3ddc97">▮ יעד יום</span><span style="color:#9d8cff">▮ יעד לילה</span></div>';
+}
+/* hovering / touching the chart: a line at that time and every value then – the scales in grams and % below full, the drain
+   trays' moisture and our EC sensors in their own units (not the scaled lines) */
+function steerHover(el) {
+  const S = el.__st, svg = el.querySelector('svg'); if (!S || !svg) return;
+  if (!document.getElementById('stcss')) { const st = document.createElement('style'); st.id = 'stcss';
+    st.textContent = '.sttip{position:absolute;z-index:30;pointer-events:none;background:#111a29f2;border:1px solid #2a3a52;border-radius:8px;padding:6px 9px;font-size:12px;color:#c9d6e8;box-shadow:0 6px 18px #0009;min-width:170px;direction:rtl}.sttip b{color:#e8eef7}.sttip div{display:flex;justify-content:space-between;gap:12px;line-height:1.55}.sttip i{font-style:normal;width:9px;height:9px;border-radius:2px;display:inline-block;margin-inline-end:5px}.stlg{position:absolute;top:2px;inset-inline-start:40px;display:flex;flex-wrap:wrap;gap:3px 10px;font-size:11px;color:#9fb0c8;background:#0b1220b3;padding:2px 6px;border-radius:6px;pointer-events:none;max-width:70%}.stlg span{display:inline-flex;align-items:center;gap:4px}';
+    document.head.appendChild(st); }
+  el.style.position = 'relative';
+  let tip = el.querySelector('.sttip'); if (!tip) { tip = document.createElement('div'); tip.className = 'sttip'; tip.hidden = true; el.appendChild(tip); }
+  const xl = svg.querySelector('.stx'), d = S.d;
+  const near = (L, t, f) => { let b = null, bd = 16 * 60000; for (const p of L) { const q = Math.abs(f(p) - t); if (q < bd) { bd = q; b = p; } } return b; };
+  const row = (c, n, v) => '<div><span><i style="background:' + c + '"></i>' + n + '</span><b>' + v + '</b></div>';
+  const show = (cx) => {
+    const r = svg.getBoundingClientRect(), x = (cx - r.left) / r.width * S.W; if (x < S.L || x > S.W - S.Rr) { tip.hidden = true; xl.setAttribute('opacity', 0); return; }
+    const t = S.t0 + (x - S.L) / (S.W - S.L - S.Rr) * (S.t1 - S.t0), out = [];
+    const p = near(d.pts, t, (q) => q.t); if (p) out.push(row('#e8eef7', 'משקל 1', fmt(p.w) + ' g · ' + fmt(Math.max(0, (S.fc - p.w) / S.fc * 100), 1) + '%'));
+    if (d.pot2) { const q = near(d.pot2.pts, t, (z) => z[0]); if (q) out.push(row('#e8eef7', 'משקל 2', fmt(d.pot2.full * (1 - q[1] / 100)) + ' g · ' + fmt(Math.max(0, q[1]), 1) + '%')); }
+    Object.keys(d.sub || {}).forEach((k) => { const q = near(d.sub[k].raw || [], t, (z) => z[0]); if (q) out.push(row(SUB_COL[k] || '#888', SUB_NAME[k] || k, /^ec/.test(k) ? fmt(q[1], 2) + ' mS' : fmt(q[1], 1) + '%')); });
+    const sh = d.shots.filter((z) => Math.abs(z - t) < 6 * 60000); if (sh.length) out.push('<div><span>💧 השקיה</span><b>' + hm(sh[0]) + '</b></div>');
+    if (!out.length) { tip.hidden = true; xl.setAttribute('opacity', 0); return; }
+    xl.setAttribute('x1', x.toFixed(1)); xl.setAttribute('x2', x.toFixed(1)); xl.setAttribute('opacity', .5);
+    tip.innerHTML = '<div style="margin-bottom:3px"><b>' + hm(t) + '</b></div>' + out.join(''); tip.hidden = false;
+    const er = el.getBoundingClientRect(), px = cx - er.left, w = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(er.width - w, px > er.width / 2 ? px - w - 14 : px + 14)) + 'px'; tip.style.top = '24px';
+  };
+  svg.onmousemove = (e) => show(e.clientX); svg.onmouseleave = () => { tip.hidden = true; xl.setAttribute('opacity', 0); };
+  svg.ontouchstart = svg.ontouchmove = (e) => { if (e.touches[0]) show(e.touches[0].clientX); };
+  svg.ontouchend = () => setTimeout(() => { tip.hidden = true; xl.setAttribute('opacity', 0); }, 2500);
 }
 
 /** how well the scale and each substrate sensor move together over the last 24 hours: r (1 = together, 0 = no relation) */
