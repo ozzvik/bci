@@ -487,8 +487,8 @@ function svFanOpen() {
   const tgt = svFanTarget(); if (!tgt) return toast(T('svPickFirst'));
   const fab = $('svFab'), fr = fab.getBoundingClientRect(), cx = fr.left + fr.width / 2, cy = fr.top + fr.height / 2, right = HAND() === 'r';
   const o = document.createElement('div'); o.id = 'svFanO'; o.className = 'fano';
-  const rad = { 1: 92, 2: 158, 3: 224 }, ring = (k) => FAN.filter((f) => f[1] === k);
-  o.innerHTML = FAN.map(([c, k]) => { const L = ring(k), j = L.findIndex((f) => f[0] === c), a0 = right ? 180 : 270, a = (a0 + 6 + j * (78 / Math.max(1, L.length - 1))) * Math.PI / 180, x = cx + rad[k] * Math.cos(a), y = cy + rad[k] * Math.sin(a);
+  const rad = { 1: 118, 2: 188, 3: 258 }, ring = (k) => FAN.filter((f) => f[1] === k);
+  o.innerHTML = FAN.map(([c, k]) => { const L = ring(k), j = L.findIndex((f) => f[0] === c), st = j * (90 / Math.max(1, L.length - 1)), a = (right ? 180 + st : 360 - st) * Math.PI / 180, x = cx + rad[k] * Math.cos(a), y = cy + rad[k] * Math.sin(a);
     const ic = c === 'back' ? '⏮' : c === 'ph' ? '📷' : svIcon(c), lb = c === 'back' ? T('svPrevP') : c === 'ph' ? T('photo') : svName(c);
     return '<button data-f="' + c + '" class="fb ' + (c === 'n' ? 'ok ' : '') + (tgt.x.s === c ? 'on' : '') + '" style="left:' + (x - 29).toFixed(0) + 'px;top:' + (y - 29).toFixed(0) + 'px"><b>' + ic + '</b><small>' + esc(lb) + '</small></button>'; }).join('');
   document.body.appendChild(o);
