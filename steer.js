@@ -24,6 +24,14 @@ function steerTarget(id, ph) { const base = STEER_DEF[id] || (ph && ph.from ? ST
 /** the days (newest first): {L0, L1, shots, p1, fc, p2, p3, low, first, last, tgt, phase, ongoing} */
 /** subs (optional) = the substrate moisture sensors of Seymour: { S: [[t, %]], N: [[t, %]] } (S = south / coco, N = north / rockwool) */
 const SUB_NAME = { S: 'מצע דרום · קוקוס', N: 'מצע צפון · צמר סלעים' }, SUB_COL = { S: '#d89a5b', N: '#22c3e6' };
+/* our own substrate EC sensors (the second scale station) and the second scale – shown on the chart, not used in the numbers yet */
+const STEER_EC = { dev: 'M5-scale2', ids: [15, 16, 18, 20], col: ['#a3e635', '#f472b6', '#facc15', '#60a5fa'] };
+STEER_EC.ids.forEach((id, i) => { SUB_NAME['ec' + id] = 'EC מצע ' + id + (id === 16 ? ' (עציץ משקל 2)' : '') + ' · שלנו'; SUB_COL['ec' + id] = STEER_EC.col[i]; });
+async function steerEcSubs(days) {
+  try { const j = await api('action=sensors&days=' + Math.min(60, days) + '&device=' + STEER_EC.dev), o = {};
+    (j.points || []).forEach((p) => { if (STEER_EC.ids.indexOf(+p.id) < 0) return; const v = Number(p.v[0]); if (!(v > 0.05)) return; (o['ec' + p.id] = o['ec' + p.id] || []).push([Date.parse(p.at), v]); });
+    Object.keys(o).forEach((k) => o[k].sort((a, b) => a[0] - b[0])); return o; } catch (e) { return {}; }
+}
 function steerDays(events, points, nDays, subs) {
   const dev = ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', c = (R.grow && R.grow.cycle) || store.get('cycle') || {};
   const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, c).points : mine;
@@ -32,6 +40,7 @@ function steerDays(events, points, nDays, subs) {
   const resetT = (typeof NOTES !== 'undefined' && NOTES.list ? NOTES.list : []).filter((n) => n.reset && n.t <= Date.now()).reduce((m, n) => Math.max(m, n.t), 0);
   if (resetT) for (let i = P.length - 1; i >= 0; i--) if (P[i].t < resetT) P.splice(i, 1);
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
+  const dev2 = c.scale2 || (dev === STEER_EC.dev ? '' : STEER_EC.dev), P2 = dev2 ? (points || []).filter((p) => p.device === dev2 && p.w != null && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w })).sort((a, b) => a.t - b.t) : [];
   // a step of the scale: within 12 minutes, with no irrigation then, the weight moves more than an irrigation can move it
   // (the pot lifted or moved, the scale zeroed, water poured by hand). From that point the readings are shifted back by the
   // step, so the dryback keeps its meaning; the day is marked. The readings BEFORE the step are moved, so the newest ones stay
@@ -110,10 +119,12 @@ function steerDays(events, points, nDays, subs) {
     // (a gap in the readings – the scale showed 0 – and after it the weight moved more than an irrigation can move it)
     D.steps = steps.filter((x) => x.t > L0 - 3600000 && x.t < N0);
     // the substrate sensors of that day: % below their highest reading of the day (the same idea as the dryback of the scale)
-    D.sub = {}; ['S', 'N'].forEach((k) => { const L = (SM[k] || []).filter((p) => p[0] >= L0 - 3600000 && p[0] <= Math.min(N0 + 3600000, Date.now()) && p[1] > 0); if (L.length < 5) return;
+    D.sub = {}; ['S', 'N'].concat(Object.keys(SM).filter((k) => /^ec\d+$/.test(k))).forEach((k) => { const L = (SM[k] || []).filter((p) => p[0] >= L0 - 3600000 && p[0] <= Math.min(N0 + 3600000, Date.now()) && p[1] > 0); if (L.length < 5) return;
       const top = Math.max(...L.filter((p) => p[0] >= L0 && p[0] <= N0).map((p) => p[1]).concat([0])) || Math.max(...L.map((p) => p[1])); D.sub[k] = { top, raw: L, pts: L.map((p) => [p[0], (top - p[1]) / top * 100]) }; });
     D.jump = D.steps.some((x) => !x.water) || P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 40 * 60000 && Math.abs(p.w - P[i - 1].w) > Math.max(120, ref * 0.05) && !S.some((t) => t > P[i - 1].t - 5 * 60000 && t < p.t));   // a gap in the data with irrigations in it is water, not a jump
     D.low = mn(wIn(L0, Math.min(N0, Date.now())));
+    if (P2.length) { const in2 = (a, b) => P2.filter((p) => p.t >= a && p.t <= b), pk2 = shots.map((t, i) => { const L = in2(t + 12 * 60000, Math.min(t + 40 * 60000, (shots[i + 1] || Infinity) - 60000)); return L.length ? Math.max(...L.map((p) => p.w)) : null; }).filter((v) => v != null).sort((a, b) => b - a);
+      if (pk2.length) { const f2 = pk2.length >= 3 ? pk2[1] : pk2[0]; D.pot2 = { dev: dev2, full: f2, pts: in2(L0 - 3600000, Math.min(N0 + 3600000, Date.now())).map((p) => [p.t, (f2 - p.w) / f2 * 100]) }; } }
     // the first drain of the day: the first runoff Seymour's drain trays measured after the first irrigation (S = coco, N = rockwool)
     D.drain = {}; ['S', 'N'].forEach((k) => { const f = (SM['rv' + k] || []).find((p) => p[1] > 0 && p[0] >= shots[0] && p[0] < N0 - 2 * 3600000); if (f) D.drain[k] = f[0]; });
     out.unshift(D);
@@ -221,7 +232,10 @@ function steerChart(el, d, adv, o) {
   d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#3b8cff" stroke-width="1" opacity=".35"/><text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
   // the substrate sensors (thin): % below their highest reading of the day
   Object.keys(d.sub || {}).forEach((k) => { let q = ''; d.sub[k].pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.min(bot, p[1] * sc[k])).toFixed(1); });
-    if (q) s += '<path d="' + q + '" fill="none" stroke="' + SUB_COL[k] + '" stroke-width="1.4" stroke-linejoin="round" opacity=".85"/>'; });
+    if (q) s += '<path d="' + q + '" fill="none" stroke="' + (SUB_COL[k] || '#888') + '" stroke-width="1.4" stroke-linejoin="round" opacity=".85"' + (/^ec/.test(k) ? ' stroke-dasharray="2 3"' : '') + '/>'; });
+  // the second scale (its own % below its full weight of the day)
+  if (d.pot2) { let q = ''; d.pot2.pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.max(top, Math.min(bot, p[1]))).toFixed(1); });
+    if (q) s += '<path d="' + q + '" fill="none" stroke="var(--ink,#e8eef7)" stroke-width="1.6" stroke-dasharray="6 4" opacity=".55"/>'; }
   // the pot
   let path = ''; d.pts.forEach((p, i) => { if (p.t < t0 || p.t > t1) return; path += (path && p.t - d.pts[i - 1].t < 30 * 60000 ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(dry(p.w)).toFixed(1); });
   s += '<path d="' + path + '" fill="none" stroke="var(--ink,#e8eef7)" stroke-width="2.2" stroke-linejoin="round"/>';
@@ -240,7 +254,7 @@ function steerChart(el, d, adv, o) {
       '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">מתחת למלא ' + f1(Math.max(0, vn)) + '%</text>';
   }
   s += '</svg>';
-  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (0% = מלא, ' + fmt(fc) + ' גרם' + (d.fcRef ? ' – לפי הימים הקודמים' : '') + '; למטה = יבש יותר) ' + Object.keys(d.sub || {}).map((k) => ' · <span style="color:' + SUB_COL[k] + '">━ ' + SUB_NAME[k] + '</span>').join('') + (Object.keys(d.sub || {}).length ? ' (חיישני המצע מותאמים לסקאלה של המשקל – רואים אם הם הולכים יחד)' : '') + ' · 💧 = השקיה · 🚰 = הנקז הראשון במגשי Seymour · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
+  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (0% = מלא, ' + fmt(fc) + ' גרם' + (d.fcRef ? ' – לפי הימים הקודמים' : '') + '; למטה = יבש יותר) ' + Object.keys(d.sub || {}).map((k) => ' · <span style="color:' + SUB_COL[k] + '">━ ' + SUB_NAME[k] + '</span>').join('') + (Object.keys(d.sub || {}).length ? ' (חיישני המצע מותאמים לסקאלה של המשקל – רואים אם הם הולכים יחד)' : '') + (d.pot2 ? ' · ┅ משקל 2 (' + esc(d.pot2.dev) + ', לתצוגה בלבד)' : '') + ' · 💧 = השקיה · 🚰 = הנקז הראשון במגשי Seymour · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
   if (o.noChips) { el.innerHTML = s; return; }
   if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; return; }
   const live = today && adv && adv.phase !== 'P3';
