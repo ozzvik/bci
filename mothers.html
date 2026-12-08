@@ -94,12 +94,13 @@ const TAGS = {
   q_s: ['⭐', 'ריח / שרף בולט', 'Strong aroma / resin', 'q', 1], st_h: ['📏', 'מתיחה גבוהה', 'Tall stretch', 'st', 1],
   st_s: ['📏', 'מתיחה חזקה', 'Strong stretch', 'st', 1], st_n: ['🟢', 'מתיחה תואמת לשאר', 'Stretch like the rest', 'st', 0], st_w: ['🔻', 'מתיחה חלשה', 'Weak stretch', 'st', -1], uni: ['🎯', 'אחידות טובה', 'Uniform', 'q', 1],
   pest: ['🐛', 'מזיקים', 'Pests', 'iss', -1], dis: ['🍂', 'מחלה / עובש', 'Disease / mould', 'iss', -1], def: ['🟡', 'חוסר / הצהבה', 'Deficiency / yellowing', 'iss', -1],
+  mut: ['🌀', 'מעוות', 'Deformed', 'iss', -1], odd: ['❓', 'מוזר', 'Odd / unusual', 'x', 0],
   photo: ['📷', 'תמונה', 'Photo', '', 0], note: ['📝', 'הערה', 'Note', '', 0],
 };
 const tagName = (c) => TAGS[c] ? TAGS[c][0] + ' ' + TAGS[c][LANG === 'en' ? 2 : 1] : c;
 const AREA_TAGS = {
-  mom: [['vigor', ['v_s', 'v_n', 'v_w']], ['other', ['r_g', 'r_b', 'pest', 'dis', 'def', 'uni']]],
-  grow: [['vigor', ['v_s', 'v_n', 'v_w']], ['stretch', ['st_s', 'st_n', 'st_w']], ['flower', ['f_s', 'f_n', 'f_w']], ['other', ['q_s', 'uni', 'pest', 'dis', 'def']]],
+  mom: [['vigor', ['v_s', 'v_n', 'v_w']], ['other', ['r_g', 'r_b', 'pest', 'dis', 'def', 'uni', 'mut', 'odd']]],
+  grow: [['vigor', ['v_s', 'v_n', 'v_w']], ['stretch', ['st_s', 'st_n', 'st_w']], ['flower', ['f_s', 'f_n', 'f_w']], ['other', ['q_s', 'uni', 'mut', 'odd', 'pest', 'dis', 'def']]],
 };
 const STRAIN_COL = ['#3ddc97', '#3b8cff', '#f5b942', '#e879f9', '#22c3e6', '#ff8a5b', '#9d8cff', '#a3e635'];
 const D = { mothers: [], notes: [], cycle: null, view: store.get('momView') || 'mom', q: '', sort: 'fl', strain: '', open: null };
