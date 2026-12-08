@@ -46,6 +46,7 @@
       <label>מתאריך<input type="date" id="tFrom"></label>
       <label>עד<input type="date" id="tTo"></label>
       <label>מצלמה<select class="cam" id="tCam"></select></label>
+      <label id="tAltL" style="display:none">מתחלפות כל<select id="tAltN"><option value="1">תמונה</option><option value="3">3 תמונות</option><option value="5" selected>5 תמונות</option><option value="10">10 תמונות</option><option value="20">20 תמונות</option></select></label>
       <label>תמונות<select id="tMode"><option value="hour">אחת ביום</option><option value="all">כל התמונות</option></select></label>
       <label id="tHourL">בשעה<input type="number" id="tHour" min="0" max="23" value="12"></label>
       <label class="tAll">משעה<input type="time" id="tH0" value="00:00" step="900"></label>
@@ -129,7 +130,7 @@ async function camList(dev, from, to, hour) {
 // two cameras: each photo of the first one with the photo of the second taken within 10 minutes
 function pairUp(A, B) { const out = [], Bs = B.slice().sort((x, y) => x.t - y.t); let j = 0; A.forEach((p) => { while (j + 1 < Bs.length && Math.abs(Bs[j + 1].t - p.t) <= Math.abs(Bs[j].t - p.t)) j++; if (Bs[j] && Math.abs(Bs[j].t - p.t) <= 10 * 60000) out.push({ id: p.id, id2: Bs[j].id, t: p.t, at: p.at }); }); return out; }
 async function items(cam, from, to, hour) {
-  if (cam !== 'join') return camList(cam, from, to, hour);
+  if (cam !== 'join' && cam !== 'alt') return camList(cam, from, to, hour);
   const [A, B] = await Promise.all([camList(S.cams[0], from, to, hour), camList(S.cams[1], from, to, hour)]);
   return pairUp(A, B);
 }
@@ -273,10 +274,13 @@ async function loadTl() {
     await frames(ids, 640, (a, n) => { $('tMsg').textContent = 'טוען תמונות ' + a + ' / ' + n; });
     $('tMsg').textContent = 'מכין…';
     S.tl = []; let dropped = 0;
+    const alt = $('tCam').value === 'alt', altN = +$('tAltN').value || 5;
     for (const p of list) {
-      const src = await srcOf(p, 640), im = await loadImg(src); if (!im) continue;
+      // two cameras in turn: camera 1 for altN frames, then camera 2 for altN frames, and so on
+      const useB = alt && Math.floor(S.tl.length / altN) % 2 === 1, cam = alt ? S.cams[useB ? 1 : 0] : null;
+      const src = alt ? S.frames[640 + (useB ? p.id2 : p.id)] : await srcOf(p, 640), im = await loadImg(src); if (!im) continue;
       if (lim != null && lumOf(im) < lim) { dropped++; continue; }                // a dark photo in an hour that is usually lit
-      S.tl.push({ im, p });
+      S.tl.push({ im, p, cam });
     }
     if (dropped) note.push(dropped + ' תמונות חשוכות נוספות הוסרו');
     if (!S.tl.length) { $('tMsg').textContent = 'התמונות לא נטענו'; return; }
@@ -296,6 +300,7 @@ function drawTl() {
   const cv = $('tCv'), x = cv.getContext('2d'), W = cv.width, H = cv.height, fs = Math.max(12, Math.round(W / 34)), pad = Math.round(fs * .7);
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.drawImage(f.im, 0, 0, W, H);
   gridCanvas(x, W, H);
+  if (f.cam) { const fc = Math.max(11, Math.round(W / 42)), t = '📷 ' + f.cam; x.font = '700 ' + fc + 'px Heebo, sans-serif'; const tw = x.measureText(t).width; rr(x, fc * .6, fc * .6, tw + fc, fc * 1.6, fc * .5); x.fillStyle = 'rgba(10,14,20,.65)'; x.fill(); x.fillStyle = '#fff'; x.textAlign = 'left'; x.direction = 'ltr'; x.textBaseline = 'middle'; x.fillText(t, fc * 1.1, fc * 1.4); x.textBaseline = 'alphabetic'; }
   const E = $('tData').checked ? f.env : null, bh = E ? fs * 4.4 : fs * 2.6;
   const g = x.createLinearGradient(0, H - bh, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.35, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,.8)'); x.fillStyle = g; x.fillRect(0, H - bh, W, bh);
   x.fillStyle = '#fff'; x.font = '700 ' + fs + 'px Heebo, sans-serif'; x.textAlign = 'right'; x.direction = 'rtl'; x.textBaseline = 'alphabetic';
@@ -588,6 +593,11 @@ async function init() {
     S.cams = S.st ? [S.st.a, S.st.b].concat(devs.filter((d) => d !== S.st.a && d !== S.st.b)) : (devs.length ? devs : gp.cams || []);
     const opts = (S.st && S.cams[1] ? '<option value="join">שתי המצלמות מחוברות</option>' : '') + S.cams.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
     document.querySelectorAll('select.cam').forEach((s) => { s.innerHTML = opts; });
+    // the time-lapse only: the two cameras one after the other (every few frames the picture switches camera)
+    if (S.cams[1]) $('tCam').insertAdjacentHTML('beforeend', '<option value="alt">שתי המצלמות לסירוגין</option>');
+    $('tCam').onchange = () => { $('tAltL').style.display = $('tCam').value === 'alt' ? '' : 'none'; store.set('tlAlt', { cam: $('tCam').value, n: $('tAltN').value }); };
+    $('tAltN').onchange = $('tCam').onchange;
+    (() => { const a = store.get('tlAlt'); if (a && [...$('tCam').options].some((o) => o.value === a.cam)) { $('tCam').value = a.cam; $('tAltN').value = a.n || '5'; } $('tCam').onchange(); })();
     // opened from a room page: photos.html?tl=1&cam=&from=&to=&h0=&h1= → straight to the time-lapse of that range
     const q = new URLSearchParams(location.search);
     if (q.get('tl')) {
