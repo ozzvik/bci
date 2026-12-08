@@ -73,13 +73,13 @@
 let LANG = store.get('lang') || 'he';
 const TX = {
   he: { title: 'צמחי אם', mom: '🌿 חדר אמהות', grow: '🌸 חדר גידול', rank: '🏆 דירוג', search: 'חיפוש אמא (שם / זן)…', add: '+ אמא חדשה', addAsk: 'שם האמא (למשל D2#7):', strainAsk: 'זן (אפשר להשאיר ריק):',
-    vigor: 'צימוח', stretch: 'מתיחה', flower: 'הפרחה', saveRep: '✓ שמור דיווח', pick: 'בחר ואז שמור', unsaved: 'יש בחירות שלא נשמרו. לשמור אותן?', delQ: 'למחוק את הדיווח הזה?', scSt: 'מתיחה', other: 'עוד', photo: '📷 תמונה', voice: '🎤 הערה קולית', stop: '⏹ סיום הקלטה', saveNote: 'שמור הערה', typed: 'או להקליד כאן…', saved: 'נשמר', undo: 'בטל', undone: 'בוטל',
+    vigor: 'צימוח', stretch: 'מתיחה', flower: 'הפרחה', saveRep: '✓ שמור דיווח', needPh: '📷 "מעוות" / "מוזר" – חובה לצרף תמונה. מצלמים ואז הדיווח נשמר', pick: 'בחר ואז שמור', unsaved: 'יש בחירות שלא נשמרו. לשמור אותן?', delQ: 'למחוק את הדיווח הזה?', scSt: 'מתיחה', other: 'עוד', photo: '📷 תמונה', voice: '🎤 הערה קולית', stop: '⏹ סיום הקלטה', saveNote: 'שמור הערה', typed: 'או להקליד כאן…', saved: 'נשמר', undo: 'בטל', undone: 'בוטל',
     last: 'דיווחים אחרונים', none: 'אין עדיין דיווחים', noVoice: 'הקלטה קולית לא נתמכת בדפדפן הזה – אפשר להשתמש במיקרופון של המקלדת', micNo: 'אין גישה למיקרופון – לאשר בהגדרות הדפדפן', srNo: 'המרה לטקסט חסומה – ההקלטה עצמה נשמרת', recOnly: 'מקליט (בלי המרה לטקסט בדפדפן הזה)', recAtt: 'הקלטה מצורפת', noPlay: 'לא ניתן לנגן', play: '▶ הקלטה', listening: 'מקשיב… דבר עכשיו', uploading: 'מעלה תמונה…',
     ctxGrow: 'הדיווח יישמר עם:', noCycle: 'אין מחזור גידול מוגדר', day: 'יום', week: 'שבוע', rooting: 'השרשה', notes: 'דיווחים', issues: 'תקלות', strain: 'זן', mother: 'אמא',
     scMom: 'צימוח (אמהות)', scGrowV: 'צימוח (גידול)', scFl: 'הפרחה', labels: '🏷 תוויות QR להדפסה', labMom: 'לחדר אמהות', labGrow: 'לשולחן בחדר הגידול', print: 'הדפס', profile: 'כל הדיווחים', allStrains: 'כל הזנים',
     scoreHelp: 'ציון: חזק = +1, רגיל = 0, חלש = −1, ממוצע כל הדיווחים (בסוגריים: כמה דיווחים). השרשה: מתוך מגשי הייחורים.', who: 'מי', back: 'חזרה' },
   en: { title: 'Mother plants', mom: '🌿 Mother room', grow: '🌸 Grow room', rank: '🏆 Ranking', search: 'Search a mother (name / strain)…', add: '+ New mother', addAsk: 'Mother name (e.g. D2#7):', strainAsk: 'Strain (optional):',
-    vigor: 'Vigor', stretch: 'Stretch', flower: 'Flowering', saveRep: '✓ Save report', pick: 'Choose, then save', unsaved: 'Some choices were not saved. Save them?', delQ: 'Delete this report?', scSt: 'Stretch', other: 'More', photo: '📷 Photo', voice: '🎤 Voice note', stop: '⏹ Stop recording', saveNote: 'Save note', typed: 'or type here…', saved: 'Saved', undo: 'Undo', undone: 'Undone',
+    vigor: 'Vigor', stretch: 'Stretch', flower: 'Flowering', saveRep: '✓ Save report', needPh: '📷 "Deformed" / "Odd" need a photo. Take it and the report is saved', pick: 'Choose, then save', unsaved: 'Some choices were not saved. Save them?', delQ: 'Delete this report?', scSt: 'Stretch', other: 'More', photo: '📷 Photo', voice: '🎤 Voice note', stop: '⏹ Stop recording', saveNote: 'Save note', typed: 'or type here…', saved: 'Saved', undo: 'Undo', undone: 'Undone',
     last: 'Latest reports', none: 'No reports yet', noVoice: 'Voice typing is not supported in this browser – use the keyboard microphone', micNo: 'No access to the microphone – allow it in the browser settings', srNo: 'Speech-to-text is blocked – the recording itself is kept', recOnly: 'Recording (no speech-to-text in this browser)', recAtt: 'Recording attached', noPlay: 'Cannot play', play: '▶ Recording', listening: 'Listening… speak now', uploading: 'Uploading photo…',
     ctxGrow: 'Saved with:', noCycle: 'No grow cycle set', day: 'day', week: 'week', rooting: 'Rooting', notes: 'Reports', issues: 'Issues', strain: 'Strain', mother: 'Mother',
     scMom: 'Vigor (mothers)', scGrowV: 'Vigor (grow)', scFl: 'Flowering', labels: '🏷 QR labels to print', labMom: 'for the mother room', labGrow: 'for a grow-room table', print: 'Print', profile: 'All reports', allStrains: 'All strains',
@@ -171,7 +171,7 @@ function openMother(id, area) {
   document.body.style.overflow = 'hidden';
   $('shX').onclick = () => closeSheet();
   // a tap only marks the choice (a second tap removes it); in vigor / stretch / flowering one choice per group. Nothing is saved until the button.
-  SEL = {}; const grp = (c) => (AREA_TAGS[area].find(([sec, L]) => L.includes(c)) || [''])[0];
+  SEL = {}; SHEET_PH = false; PH_WAIT = false; const grp = (c) => (AREA_TAGS[area].find(([sec, L]) => L.includes(c)) || [''])[0];
   const upd = () => { const n = Object.keys(SEL).length, t = $('shT').value.trim() || (VOICE ? '🎤' : ''); ov.querySelectorAll('[data-tag]').forEach((b) => b.classList.toggle('on', !!SEL[b.dataset.tag]));
     $('shS').disabled = !n && !t; $('shS').textContent = n || t ? T('saveRep') + (n ? ' (' + n + ')' : '') : T('pick'); };
   ov.querySelectorAll('[data-tag]').forEach((b) => { b.onclick = () => { const c = b.dataset.tag, g = grp(c);
@@ -184,14 +184,16 @@ function openMother(id, area) {
   if ($('shAll')) $('shAll').onclick = () => { $('shL').innerHTML = notesHtml(mine); $('shAll').remove(); thumbs($('shL')); };
   thumbs($('shL'));
 }
-let SEL = {}, SHEET_UPD = null;
+let SEL = {}, SHEET_UPD = null, SHEET_PH = false, PH_WAIT = false;
 function closeSheet(force) {
   if (!force && D.open && (Object.keys(SEL).length || VOICE || REC || ($('shT') && $('shT').value.trim())) && confirm(T('unsaved'))) { saveSel(D.open.m, D.open.area); return; }
   const ov = $('sheet'); if (ov) ov.remove(); D.open = null; SEL = {}; document.body.style.overflow = ''; stopVoice();
 }
 /* one report = every chosen tag (one row each, the same moment) + the text */
+const PH_NEEDED = ['mut', 'odd'];
 async function saveSel(mother, area) {
   if (REC) await REC.stop();
+  if (PH_NEEDED.some((c) => SEL[c]) && !SHEET_PH) { PH_WAIT = true; toast(T('needPh')); if ($('shFile')) $('shFile').click(); return; }
   const tags = Object.keys(SEL), text = $('shT') ? $('shT').value.trim() : '', vc = VOICE; if (!tags.length && !text && !vc) return;
   const items = tags.length ? tags.map((c, i) => ({ tag: c, text: i === 0 ? text : '' })) : [{ tag: 'note', text }];
   if (vc) Object.assign(items[0], { audio: vc.b64, audioType: vc.type });
@@ -250,7 +252,8 @@ async function photo(mother, area, file) {
   const im = await new Promise((ok) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; }); if (!im) return toast('⚠');
   const shrink = (max, q) => { const s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q).split(',')[1]; };
   const text = '';
-  save(mother, area, { tag: 'photo', text, img: shrink(1280, 0.8), thumb: shrink(320, 0.7) });
+  SHEET_PH = true; save(mother, area, { tag: 'photo', text, img: shrink(1280, 0.8), thumb: shrink(320, 0.7) });
+  if (PH_WAIT) { PH_WAIT = false; saveSel(mother, area); }   // the report that waited for its photo
 }
 /* dictation: Chrome's speech recognition in the language of the page; when it stops the text is saved as a note */
 /* voice note: the recording itself (MediaRecorder – works on every phone) + the words as text while speaking (Chrome's speech
