@@ -74,13 +74,13 @@ let LANG = store.get('lang') || 'he';
 const TX = {
   he: { title: 'צמחי אם', mom: '🌿 חדר אמהות', grow: '🌸 חדר גידול', rank: '🏆 דירוג', search: 'חיפוש אמא (שם / זן)…', add: '+ אמא חדשה', addAsk: 'שם האמא (למשל D2#7):', strainAsk: 'זן (אפשר להשאיר ריק):',
     vigor: 'צימוח', stretch: 'מתיחה', flower: 'הפרחה', saveRep: '✓ שמור דיווח', pick: 'בחר ואז שמור', unsaved: 'יש בחירות שלא נשמרו. לשמור אותן?', delQ: 'למחוק את הדיווח הזה?', scSt: 'מתיחה', other: 'עוד', photo: '📷 תמונה', voice: '🎤 הערה קולית', stop: '⏹ סיום הקלטה', saveNote: 'שמור הערה', typed: 'או להקליד כאן…', saved: 'נשמר', undo: 'בטל', undone: 'בוטל',
-    last: 'דיווחים אחרונים', none: 'אין עדיין דיווחים', noVoice: 'הקלטה קולית לא נתמכת בדפדפן הזה – אפשר להשתמש במיקרופון של המקלדת', listening: 'מקשיב… דבר עכשיו', uploading: 'מעלה תמונה…',
+    last: 'דיווחים אחרונים', none: 'אין עדיין דיווחים', noVoice: 'הקלטה קולית לא נתמכת בדפדפן הזה – אפשר להשתמש במיקרופון של המקלדת', micNo: 'אין גישה למיקרופון – לאשר בהגדרות הדפדפן', srNo: 'המרה לטקסט חסומה – ההקלטה עצמה נשמרת', recOnly: 'מקליט (בלי המרה לטקסט בדפדפן הזה)', recAtt: 'הקלטה מצורפת', noPlay: 'לא ניתן לנגן', play: '▶ הקלטה', listening: 'מקשיב… דבר עכשיו', uploading: 'מעלה תמונה…',
     ctxGrow: 'הדיווח יישמר עם:', noCycle: 'אין מחזור גידול מוגדר', day: 'יום', week: 'שבוע', rooting: 'השרשה', notes: 'דיווחים', issues: 'תקלות', strain: 'זן', mother: 'אמא',
     scMom: 'צימוח (אמהות)', scGrowV: 'צימוח (גידול)', scFl: 'הפרחה', labels: '🏷 תוויות QR להדפסה', labMom: 'לחדר אמהות', labGrow: 'לשולחן בחדר הגידול', print: 'הדפס', profile: 'כל הדיווחים', allStrains: 'כל הזנים',
     scoreHelp: 'ציון: חזק = +1, רגיל = 0, חלש = −1, ממוצע כל הדיווחים (בסוגריים: כמה דיווחים). השרשה: מתוך מגשי הייחורים.', who: 'מי', back: 'חזרה' },
   en: { title: 'Mother plants', mom: '🌿 Mother room', grow: '🌸 Grow room', rank: '🏆 Ranking', search: 'Search a mother (name / strain)…', add: '+ New mother', addAsk: 'Mother name (e.g. D2#7):', strainAsk: 'Strain (optional):',
     vigor: 'Vigor', stretch: 'Stretch', flower: 'Flowering', saveRep: '✓ Save report', pick: 'Choose, then save', unsaved: 'Some choices were not saved. Save them?', delQ: 'Delete this report?', scSt: 'Stretch', other: 'More', photo: '📷 Photo', voice: '🎤 Voice note', stop: '⏹ Stop recording', saveNote: 'Save note', typed: 'or type here…', saved: 'Saved', undo: 'Undo', undone: 'Undone',
-    last: 'Latest reports', none: 'No reports yet', noVoice: 'Voice typing is not supported in this browser – use the keyboard microphone', listening: 'Listening… speak now', uploading: 'Uploading photo…',
+    last: 'Latest reports', none: 'No reports yet', noVoice: 'Voice typing is not supported in this browser – use the keyboard microphone', micNo: 'No access to the microphone – allow it in the browser settings', srNo: 'Speech-to-text is blocked – the recording itself is kept', recOnly: 'Recording (no speech-to-text in this browser)', recAtt: 'Recording attached', noPlay: 'Cannot play', play: '▶ Recording', listening: 'Listening… speak now', uploading: 'Uploading photo…',
     ctxGrow: 'Saved with:', noCycle: 'No grow cycle set', day: 'day', week: 'week', rooting: 'Rooting', notes: 'Reports', issues: 'Issues', strain: 'Strain', mother: 'Mother',
     scMom: 'Vigor (mothers)', scGrowV: 'Vigor (grow)', scFl: 'Flowering', labels: '🏷 QR labels to print', labMom: 'for the mother room', labGrow: 'for a grow-room table', print: 'Print', profile: 'All reports', allStrains: 'All strains',
     scoreHelp: 'Score: strong = +1, normal = 0, weak = −1, the average of all reports (in brackets: how many). Rooting: from the cutting trays.', who: 'Who', back: 'Back' },
@@ -163,7 +163,7 @@ function openMother(id, area) {
     AREA_TAGS[area].map(([sec, L]) => '<div class="tsec">' + T(sec) + '</div><div class="tags">' + L.map((c) => '<button class="tg ' + (TAGS[c][4] > 0 ? 'g' : TAGS[c][4] < 0 ? 'b' : '') + '" data-tag="' + c + '"><i>' + TAGS[c][0] + '</i>' + TAGS[c][LANG === 'en' ? 2 : 1] + '</button>').join('') + '</div>').join('') +
     '<div class="acts"><button class="tg" id="shPh">' + T('photo') + '</button><button class="tg" id="shV">' + T('voice') + '</button></div>' +
     '<input type="file" accept="image/*" capture="environment" id="shFile" hidden>' +
-    '<textarea class="note" id="shT" placeholder="' + T('typed') + '"></textarea>' +
+    '<textarea class="note" id="shT" placeholder="' + T('typed') + '"></textarea><div id="shVc" style="margin-top:6px"></div>' +
     '<div class="tsec">' + T('last') + '</div><div class="tl" id="shL">' + notesHtml(mine.slice(0, 8)) + '</div>' +
     (mine.length > 8 ? '<button class="btn" id="shAll" style="margin-top:8px">' + T('profile') + ' (' + mine.length + ')</button>' : '') +
     '<div class="sbar"><button class="btn primary" id="shS" disabled>' + T('pick') + '</button></div></div>';
@@ -171,7 +171,7 @@ function openMother(id, area) {
   $('shX').onclick = () => closeSheet();
   // a tap only marks the choice (a second tap removes it); in vigor / stretch / flowering one choice per group. Nothing is saved until the button.
   SEL = {}; const grp = (c) => (AREA_TAGS[area].find(([sec, L]) => L.includes(c)) || [''])[0];
-  const upd = () => { const n = Object.keys(SEL).length, t = $('shT').value.trim(); ov.querySelectorAll('[data-tag]').forEach((b) => b.classList.toggle('on', !!SEL[b.dataset.tag]));
+  const upd = () => { const n = Object.keys(SEL).length, t = $('shT').value.trim() || (VOICE ? '🎤' : ''); ov.querySelectorAll('[data-tag]').forEach((b) => b.classList.toggle('on', !!SEL[b.dataset.tag]));
     $('shS').disabled = !n && !t; $('shS').textContent = n || t ? T('saveRep') + (n ? ' (' + n + ')' : '') : T('pick'); };
   ov.querySelectorAll('[data-tag]').forEach((b) => { b.onclick = () => { const c = b.dataset.tag, g = grp(c);
     if (SEL[c]) delete SEL[c]; else { if (g !== 'other') Object.keys(SEL).forEach((k) => { if (grp(k) === g) delete SEL[k]; }); SEL[c] = 1; } upd(); }; });
@@ -185,14 +185,16 @@ function openMother(id, area) {
 }
 let SEL = {}, SHEET_UPD = null;
 function closeSheet(force) {
-  if (!force && D.open && (Object.keys(SEL).length || ($('shT') && $('shT').value.trim())) && confirm(T('unsaved'))) { saveSel(D.open.m, D.open.area); return; }
+  if (!force && D.open && (Object.keys(SEL).length || VOICE || REC || ($('shT') && $('shT').value.trim())) && confirm(T('unsaved'))) { saveSel(D.open.m, D.open.area); return; }
   const ov = $('sheet'); if (ov) ov.remove(); D.open = null; SEL = {}; document.body.style.overflow = ''; stopVoice();
 }
 /* one report = every chosen tag (one row each, the same moment) + the text */
 async function saveSel(mother, area) {
-  const tags = Object.keys(SEL), text = $('shT') ? $('shT').value.trim() : ''; if (!tags.length && !text) return;
+  if (REC) await REC.stop();
+  const tags = Object.keys(SEL), text = $('shT') ? $('shT').value.trim() : '', vc = VOICE; if (!tags.length && !text && !vc) return;
   const items = tags.length ? tags.map((c, i) => ({ tag: c, text: i === 0 ? text : '' })) : [{ tag: 'note', text }];
-  SEL = {}; if ($('shT')) $('shT').value = ''; if (SHEET_UPD) SHEET_UPD();
+  if (vc) Object.assign(items[0], { audio: vc.b64, audioType: vc.type });
+  SEL = {}; VOICE = null; voiceChip(); if ($('shT')) $('shT').value = ''; if (SHEET_UPD) SHEET_UPD();
   const made = []; for (const o of items) made.push(save(mother, area, o, true));
   toast(T('saved') + ' · ' + items.map((o) => tagName(o.tag)).join(', '), () => made.forEach((p) => p.then((n) => n && undoLast(n, true))));
   await Promise.all(made); closeSheet(true);
@@ -201,9 +203,11 @@ function notesHtml(L) {
   if (!L.length) return '<p class="muted small" style="margin:0">' + T('none') + '</p>';
   return L.map((n) => '<div class="n">' + (n.thumb || n.photo ? '<img data-th="' + esc(n.thumb || n.photo) + '" data-full="' + esc(n.photo) + '" alt="">' : '') +
     '<div class="tx"><span class="a">' + (n.area === 'grow' ? '🌸' : '🌿') + '</span>' + (n.tag && n.tag !== 'note' ? '<b>' + esc(tagName(n.tag)) + '</b> ' : '') + esc(n.text || '') +
+    (n.audio ? ' <button class="btn" style="padding:3px 9px;font-size:12px" data-aud="' + esc(n.audio) + '">' + T('play') + '</button>' : '') +
     '<div class="w">' + dm(n.t) + ' ' + hm(n.t) + (n.area === 'grow' && (n.phase || n.week != null) ? ' · ' + esc(ctxText(n)) : '') + (n.who ? ' · ' + esc(n.who) : '') + '</div></div>' +
     (n.id && n.id !== 'tmp' ? '<button class="del" data-del="' + esc(n.id) + '" aria-label="delete">✕</button>' : '') + '</div>').join('');
 }
+document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-aud]'); if (a) playAudio(a.dataset.aud, a); });
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-del]'); if (!b || !confirm(T('delQ'))) return;
   const n = D.notes.find((x) => x.id === b.dataset.del); if (n) undoLast(n); });
 async function thumbs(box) {   // the small photos, loaded when shown; a tap = the big one
@@ -217,11 +221,12 @@ let UNDO = null;
 async function save(mother, area, o, quiet) {
   const ctx = area === 'grow' ? growCtx() : null;
   const local = Object.assign({ t: Date.now(), who: who(), mother, area, tag: '', text: '', photo: '', thumb: '', id: 'tmp' }, o, ctx || {});
+  local.audio = ''; local.thumb = ''; delete local.img; delete local.audioType;   // the files themselves are not kept in the list – only their ids, when saved
   D.notes.unshift(local); if ($('shL')) $('shL').innerHTML = notesHtml(D.notes.filter((n) => n.mother === mother).slice(0, 8));
   if (!quiet) toast(T('saved') + ' · ' + tagName(o.tag || 'note'), () => undoLast(local));
   try {
     const r = await apiPost(Object.assign({ action: 'mnote', who: who(), mother, area, ctx }, o));
-    if (!r.ok) throw new Error(r.error || 'error'); local.id = r.id; local.photo = r.photo || ''; local.thumb = r.thumb || '';
+    if (!r.ok) throw new Error(r.error || 'error'); local.id = r.id; local.photo = r.photo || ''; local.thumb = r.thumb || ''; local.audio = r.audio || ''; delete local.img; delete local.thumbB64;
     if ($('shL')) { $('shL').innerHTML = notesHtml(D.notes.filter((n) => n.mother === mother).slice(0, 8)); thumbs($('shL')); }
     return local;
   } catch (e) { D.notes = D.notes.filter((n) => n !== local); toast('⚠ ' + e.message); return null; }
@@ -247,19 +252,44 @@ async function photo(mother, area, file) {
   save(mother, area, { tag: 'photo', text, img: shrink(1280, 0.8), thumb: shrink(320, 0.7) });
 }
 /* dictation: Chrome's speech recognition in the language of the page; when it stops the text is saved as a note */
-let REC = null;
-function voice(mother, area) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { toast(T('noVoice')); $('shT').focus(); return; }
-  if (REC) { REC.stop(); return; }
-  const r = new SR(); REC = r; r.lang = LANG === 'en' ? 'en-US' : 'he-IL'; r.interimResults = true; r.continuous = true;
-  const b = $('shV'), base = $('shT').value ? $('shT').value + ' ' : ''; let fin = '';
-  b.classList.add('rec'); b.textContent = T('stop'); toast(T('listening'));
-  r.onresult = (e) => { let inter = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript + ' '; else inter += e.results[i][0].transcript; } if ($('shT')) $('shT').value = base + fin + inter; };
-  r.onerror = () => {}; r.onend = () => { REC = null; if (b.isConnected) { b.classList.remove('rec'); b.textContent = T('voice'); } if (SHEET_UPD) SHEET_UPD(); };
-  r.start();
+/* voice note: the recording itself (MediaRecorder – works on every phone) + the words as text while speaking (Chrome's speech
+   recognition, when the phone has it). Both go with the report when it is saved: the text in the box, the recording as a file. */
+let REC = null, VOICE = null;
+async function voice(mother, area) {
+  if (REC) return REC.stop();
+  const b = $('shV'), SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let stream = null, mr = null, chunks = [], t0 = Date.now(), tick = null, sr = null, on = true, fin = '', base = $('shT').value ? $('shT').value.trim() + ' ' : '';
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { toast('⚠ ' + T('micNo') + ' (' + (e.name || e.message) + ')'); return; }
+  const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  try { mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined); } catch (e) { mr = null; }
+  if (mr) { mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); }; mr.start(1000); }
+  // the words while speaking: Android stops recognising after each sentence, so it is started again until the button is pressed
+  const startSR = () => { if (!SR || !on) return; try { sr = new SR(); sr.lang = LANG === 'en' ? 'en-US' : 'he-IL'; sr.interimResults = true; sr.continuous = false;
+    sr.onresult = (e) => { let inter = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript + ' '; else inter += e.results[i][0].transcript; } if ($('shT')) $('shT').value = base + fin + inter; if (SHEET_UPD) SHEET_UPD(); };
+    sr.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast(T('srNo') + ' (' + e.error + ')'); on = false; } };
+    sr.onend = () => { if (on) setTimeout(startSR, 150); }; sr.start(); } catch (e) {} };
+  startSR();
+  b.classList.add('rec'); const show = () => { b.textContent = T('stop') + ' · ' + Math.round((Date.now() - t0) / 1000) + 's'; }; show(); tick = setInterval(show, 500);
+  if (!SR) toast(T('recOnly'));
+  REC = { stop: () => new Promise((ok) => {
+    on = false; clearInterval(tick); try { sr && sr.stop(); } catch (e) {}
+    const done = async () => { stream.getTracks().forEach((t) => t.stop()); REC = null; if (b.isConnected) { b.classList.remove('rec'); b.textContent = T('voice'); }
+      if (chunks.length) { const blob = new Blob(chunks, { type: mr.mimeType || type || 'audio/webm' }), rd = new FileReader();
+        rd.onload = () => { VOICE = { b64: String(rd.result).split(',')[1], type: blob.type, sec: Math.round((Date.now() - t0) / 1000), url: URL.createObjectURL(blob) }; voiceChip(); if (SHEET_UPD) SHEET_UPD(); ok(); }; rd.readAsDataURL(blob); }
+      else ok(); };
+    if (mr && mr.state !== 'inactive') { mr.onstop = done; mr.stop(); } else done();
+  }), abort: () => { on = false; clearInterval(tick); try { sr && sr.abort(); } catch (e) {} try { mr && mr.state !== 'inactive' && mr.stop(); } catch (e) {} if (stream) stream.getTracks().forEach((t) => t.stop()); REC = null; } };
 }
-function stopVoice() { if (REC) { try { REC.abort(); } catch (e) {} REC = null; } }
+function voiceChip() {
+  const box = $('shVc'); if (!box) return;
+  box.innerHTML = VOICE ? '<span class="chip">🎤 ' + T('recAtt') + ' · ' + VOICE.sec + 's</span> <audio controls src="' + VOICE.url + '" style="height:34px;vertical-align:middle;max-width:60%"></audio> <button class="btn" id="shVx">✕</button>' : '';
+  if ($('shVx')) $('shVx').onclick = () => { VOICE = null; voiceChip(); if (SHEET_UPD) SHEET_UPD(); };
+}
+function stopVoice() { if (REC) REC.abort(); VOICE = null; }
+async function playAudio(id, btn) {
+  btn.disabled = true; const j = await api('action=mphoto&id=' + id).catch(() => ({})); btn.disabled = false;
+  if (j.b64) { const a = new Audio('data:' + (j.type || 'audio/webm') + ';base64,' + j.b64); a.play().catch(() => toast('⚠ ' + T('noPlay'))); }
+}
 
 /* ---------- ranking: every mother, its scores from both rooms, its rooting from the trays ---------- */
 function scores() {
