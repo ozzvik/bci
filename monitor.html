@@ -110,7 +110,9 @@ function irrPlanNow() {
       const yd = y.length ? new Date(y[y.length - 1]).setHours(0, 0, 0, 0) : null, Y = y.filter((t) => t >= yd);
       if (Y.length) { const gaps = Y.slice(1).map((t, i) => (t - Y[i]) / 60000).sort((a, b) => a - b); n = Y.length; start = d0 + (Y[0] - yd); every = gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)]) : 30; src = 'לפי ' + dm(yd); }
       else { n = td.length; start = td[0]; every = 30; src = 'לא ידוע'; } }
-    const done = td.length, next = done < n ? Math.max(start + done * every * 60000, td.length ? td[td.length - 1] + every * 60000 : 0) : null;
+    let done = td.length, next = done < n ? Math.max(start + done * every * 60000, td.length ? td[td.length - 1] + every * 60000 : 0) : null;
+    // the next one should have come over 40 min ago (MyField is late up to ~30 min) → the program was changed / ended today
+    if (next && next < now - 40 * 60000) { next = null; n = done; src = (src ? src + ', ' : '') + 'הסתיימה מוקדם'; }
     rows.push({ p, n, done, next, src });
   });
   const nx = rows.map((r) => r.next).filter((t) => t), unk = rows.some((r) => r.src === 'לא ידוע');
