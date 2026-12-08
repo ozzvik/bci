@@ -43,7 +43,7 @@
   /* out of its target: the tile itself pulses slowly red (instead of a line in the alert strip) */
   @keyframes kbad { 0%, 100% { background: #0d1420; border-color: #1c2636; } 50% { background: #4a0f18; border-color: #ff5d6c; } } .k2.off .v { color: #4b5a70; }
   .stw { background: #0d1420; border: 1px solid #1c2636; border-radius: 1.2vh; padding: .6vh .8vw; display: flex; flex-direction: column; min-height: 0; }
-  .stw .sh { display: flex; gap: 1.2vw; align-items: baseline; font-size: 1.9vh; color: #9fb0c8; white-space: nowrap; overflow: hidden; }
+  .stw .sh { display: flex; flex-wrap: wrap; row-gap: .2vh; gap: .3vh 1.2vw; align-items: baseline; font-size: 1.9vh; color: #9fb0c8; white-space: nowrap; overflow: hidden; } .stw .sh .md { color: #c9d6e8; } .stw .sh .nx { color: #f5b942; }
   .stw .sh b { color: #e8eef7; } .stw .sh .ph { font-size: 2.3vh; font-weight: 800; color: #3ddc97; }
   .stw #stc { flex: 1; min-height: 0; } .stw #stc svg { height: 100%; }
   .al { display: flex; gap: .8vw; flex-wrap: wrap; min-height: 3.6vh; }
@@ -98,6 +98,24 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) wake
 
 const k2 = (label, value, unit, sub, cls, col) => '<div class="k2 ' + (cls || '') + '" style="--c:' + (col || '#2a3547') + '"><div class="l">' + label + '</div><div class="v">' + value + (unit ? '<small>' + unit + '</small>' : '') + '</div><div class="s">' + (sub || '&nbsp;') + '</div></div>';
 document.addEventListener('click', (e) => { const k = e.target.closest && e.target.closest('.k2'); document.querySelectorAll('.k2.tipon').forEach((x) => { if (x !== k) x.classList.remove('tipon'); }); if (k && k.querySelector('.tip')) k.classList.toggle('tipon'); });
+/* Eldar's plan of today per program: the plan entered in the room page (IRR.plan), else yesterday's irrigations of that program */
+function irrPlanNow() {
+  const now = Date.now(), d0 = new Date().setHours(0, 0, 0, 0), today = dayKey(now), rows = [];
+  IRR.progs.forEach((p) => {
+    const ev = M.ev.filter((e) => +e.prog === +p && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b), td = ev.filter((t) => t >= d0);
+    const pl = (IRR.plan || []).filter((x) => +x.p === +p && (!x.from || x.from <= today)).sort((a, b) => String(b.from).localeCompare(String(a.from)))[0];
+    let n, start, every, src = '';
+    if (pl) { n = pl.n; start = d0 + hm2min(pl.at) * 60000; every = pl.every; }
+    else { const y = ev.filter((t) => t < d0 && t >= d0 - 3 * DAY); if (!y.length) { if (!td.length) return; }
+      const yd = y.length ? new Date(y[y.length - 1]).setHours(0, 0, 0, 0) : null, Y = y.filter((t) => t >= yd);
+      if (Y.length) { const gaps = Y.slice(1).map((t, i) => (t - Y[i]) / 60000).sort((a, b) => a - b); n = Y.length; start = d0 + (Y[0] - yd); every = gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)]) : 30; src = 'לפי ' + dm(yd); }
+      else { n = td.length; start = td[0]; every = 30; src = 'לא ידוע'; } }
+    const done = td.length, next = done < n ? Math.max(start + done * every * 60000, td.length ? td[td.length - 1] + every * 60000 : 0) : null;
+    rows.push({ p, n, done, next, src });
+  });
+  const nx = rows.map((r) => r.next).filter((t) => t), unk = rows.some((r) => r.src === 'לא ידוע');
+  return { rows, done: rows.reduce((t, r) => t + r.done, 0), left: unk ? null : rows.reduce((t, r) => t + Math.max(0, r.n - r.done), 0), next: nx.length ? Math.min(...nx) : null };
+}
 function draw() {
   const c = (M.grow && M.grow.cycle) || {}, po = phaseOf(c), ph = po && po.ph, out = [], al = [];
   $('bt').textContent = [c.name, po ? phaseLabel(po) : '', ph && ph.name !== (po && po.stage.name) ? ph.name : ''].filter(Boolean).join(' · ');
@@ -117,7 +135,7 @@ function draw() {
   out.push(k2('לחות', fresh ? fmt(a.rh) : '—', '%', (ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '') + src, fresh && ph ? band(a.rh, ph.rh, 5) || 'good' : 'off', COL.rh).replace(/<\/div>$/, tip('rh', 0, '%') + '</div>'));
   // out of target: the tile pulses red (no line in the alert strip)
   if (!fresh0) al.push([useSey ? 'w' : '', 'חיישן האוויר של התחנה לא מדווח' + (a0 ? ' מאז ' + hm(a0.t) : '') + (useSey ? ' – מוצג חיישן Seymour' : '')]);
-  const mt = SD.D ? steerMatch(SD.D) : {}; ['S', 'N'].forEach((k) => { if (mt[k] != null && mt[k] < 0.4) al.push(['w', 'המשקל וחיישן ' + (k === 'S' ? 'מצע דרום' : 'מצע צפון') + ' לא זזים יחד (r ' + fmt(mt[k], 2) + ')']); });
+  const mt = SD.D ? steerMatch(SD.D) : {}; ['S', 'N'].forEach((k) => { if (mt[k] != null && mt[k] < 0.4) al.push(['w', 'המשקל וחיישן ' + (k === 'S' ? 'נקז דרום' : 'נקז צפון') + ' לא זזים יחד (r ' + fmt(mt[k], 2) + ')']); });
   // plant
   const SN = SD.D ? steerNow(SD.D) : null;
   // the server's watch: the night dryback and the lights are shown by their tiles (pulsing red), not in the strip
@@ -128,7 +146,9 @@ function draw() {
   else out.push(k2('ייבוש', P && P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P && P.db != null && ph ? (P.db > ph.db[1] + 3 ? 'bad' : P.db > ph.db[1] ? 'warn' : 'good') : 'off', COL.w));
   // irrigation (Eldar)
   const S = M.ev.filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((x, y) => x - y), last = S[S.length - 1], d0 = new Date().setHours(0, 0, 0, 0);
-  out.push(k2('השקיה אחרונה', last ? hm(last) : '—', '', last ? ago(last) + ' · היום ' + S.filter((t) => t >= d0).length : 'אין נתונים מאלדר', last ? '' : 'off', COL.irr));
+  const IP = irrPlanNow();
+  out.push(k2('השקיה אחרונה', last ? hm(last) : '—', '', last ? (IP.next ? 'הבאה <b>' + hm(IP.next) + '</b> · ' : '') + IP.done + ' בוצעו' + (IP.left != null ? ' · ' + IP.left + ' נותרו' : '') : 'אין נתונים מאלדר', last ? '' : 'off', COL.irr)
+    .replace(/<\/div>$/, '<div class="tip"><b>תוכנית ההשקיה של היום</b>' + IP.rows.map((r) => '<div><span>תוכנית ' + r.p + (r.src ? ' <i>(' + r.src + ')</i>' : '') + '</span><span>' + r.done + '/' + r.n + (r.next ? ' · הבאה ' + hm(r.next) : ' · הסתיימה') + '</span></div>').join('') + '<div class="tip-d">מס׳ ההשקיות, השעה וההפרש – מהתוכנית שהוזנה בחדר ← השקיה, או לפי אתמול באלדר</div></div></div>'));
   // feeding: the last tank fill
   const f = M.fills[M.fills.length - 1];
   out.push(k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
@@ -191,9 +211,11 @@ function steer() {
 }
 function drawSteer() {
   const el = $('stc'), A = SD.A, d = SD.d; if (!d) { $('sth').innerHTML = '<span class="ph">🌱 Crop steering</span><span>אין נתוני משקל</span>'; return; }
-  steerChart(el, d, A, { h: el.clientHeight || 200, zoom: Math.max(1, Math.min(2.2, innerHeight / 480, innerWidth / 700)), noChips: true });
+  steerChart(el, d, A, { h: el.clientHeight || 200, zoom: Math.max(1, Math.min(2.2, innerHeight / 480, innerWidth / 700)), noChips: true, lite: true });
   const t = d.tgt, last = d.shots.length ? d.shots[d.shots.length - 1] : null, pr = (SD.D || []).find((x) => x.p3 && !x.p3.ongoing);
-  $('sth').innerHTML = '<span class="ph">🌱 ' + (A ? A.phase : '') + '</span>' + (A && A.dry != null ? '<span>עכשיו <b>' + fmt(A.dry, 1) + '%</b></span>' : '') +
+  const PI = steerPhaseInfo(M.grow && M.grow.cycle), nx = PI && PI.next && PI.next.inDays <= 10 ? PI.next : null;
+  $('sth').innerHTML = '<span class="ph">🌱 ' + (A ? A.phase : '') + '</span>' + (PI ? '<span class="md" title="' + esc(PI.cur.note) + '">' + esc(PI.cur.name) + ' · <b>' + esc(PI.cur.mode) + '</b></span>' : '') +
+    (nx ? '<span class="nx" title="יעדי ' + esc(nx.name) + ': בין השקיות ' + nx.tgt.p2.join('–') + '%, לילה ' + nx.tgt.p3.join('–') + '%, ראשונה ' + nx.tgt.first + ' דק׳ אחרי הדלקה, אחרונה ' + nx.tgt.last + ' ש׳ לפני כיבוי">⏭ ' + esc(nx.name) + (nx.inDays <= 0 ? ' היום' : ' בעוד ' + nx.inDays + ' ימים') + ' (לילה ' + nx.tgt.p3.join('–') + '%)</span>' : '') + (A && A.dry != null ? '<span>עכשיו <b>' + fmt(A.dry, 1) + '%</b></span>' : '') +
     (d.p2 && d.p2.max != null ? '<span>P2 <b>' + fmt(d.p2.max, 1) + '%</b> (' + t.p2[0] + '–' + t.p2[1] + ')</span>' : '') +
     (pr ? '<span class="' + (pr.p3.pct > t.p3[1] || (M.sw && (M.sw.issues || []).some((i) => i.k === 'night')) ? 'blinkr' : '') + '">ייבוש לילה אחרון <b>' + fmt(pr.p3.pct, 1) + '%</b> (יעד ' + t.p3[0] + '–' + t.p3[1] + ')</span>' : '') +
     '<span>השקיות היום <b>' + d.shots.length + '</b>' + (last ? ' · אחרונה ' + hm(last) : '') + '</span>' +
