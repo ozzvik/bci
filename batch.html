@@ -156,9 +156,9 @@ async function loadSteerB() {
   if (!G || Date.now() - BS.at < 5 * 60000) return; BS.at = Date.now();
   try {
     const sub = (k) => mxGet('smr' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture,runoffVolume', 9)).catch(() => ({}));   // the moisture + the drain (for the first-drain mark)
-    const [e, p, sS, sN] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9')), sub('S'), sub('N')]);
+    const [e, p, sS, sN, ec] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9')), sub('S'), sub('N'), steerEcSubs(9)]);
     if (e.irr) IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr);
-    await notesLoad(); R.grow = G; BS.D = steerDays(e.events, p.points, 8, { S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [] }); render();
+    await notesLoad(); R.grow = G; BS.D = steerDays(e.events, p.points, 8, Object.assign({ S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [] }, ec)); render();
   } catch (err) { BS.at = 0; }
 }
 let G = null, F = null, GP = null, T = null;      // grow data (sensors), fertigation programs, photos, the batch shown (fields + tasks, notes, fert, link)
