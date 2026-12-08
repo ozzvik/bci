@@ -1156,3 +1156,13 @@ METRICS.ppm_NH4 = { name: 'NH4 (חנקן אמוני, חלק מה-N) – דישו
 METRICS.ec_fill = { name: 'EC מילוי – נמדד באלדר', unit: 'mS/cm', color: COL.vpd, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ec]) };
 METRICS.ec_fillcalc = { name: 'EC מילוי – מחושב מהמינונים', unit: 'mS/cm', color: COL.temp, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ecCalc]) };
 METRICS.ph_fill = { name: 'pH מילוי – נמדד באלדר', unit: 'pH', color: COL.rh, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ph]) };
+/* a floating shortcut to the monitor screen on every page (not on the monitor itself); on the side away from the working hand */
+function monFab() {
+  if (/monitor\.html$/.test(location.pathname) || !document.body) return;
+  let a = document.getElementById('monFab');
+  if (!a) { a = document.createElement('a'); a.id = 'monFab'; a.href = 'monitor.html'; a.title = 'מוניטור'; a.textContent = '📺';
+    a.style.cssText = 'position:fixed;z-index:58;bottom:calc(14px + env(safe-area-inset-bottom));width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;text-decoration:none;background:#1b2636;border:1px solid #33465f;box-shadow:0 6px 18px #0009;opacity:.92';
+    document.body.appendChild(a); }
+  const r = (store.get('hand') || 'r') === 'r'; a.style.left = r ? '14px' : ''; a.style.right = r ? '' : '14px';
+}
+if (document.readyState !== 'loading') monFab(); else document.addEventListener('DOMContentLoaded', monFab);
