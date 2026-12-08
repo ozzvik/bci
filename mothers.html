@@ -66,6 +66,25 @@
   #labels { display: none; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
   #labels .lb { border: 1px solid #999; border-radius: 8px; padding: 8px; text-align: center; color: #000; background: #fff; page-break-inside: avoid; }
   #labels .lb b { display: block; font-size: 20px; margin-top: 4px; } #labels .lb small { font-size: 11px; }
+  /* survey: walk order, the picker, the round button and its fan */
+  .svwalk { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .svwalk .wk { background: var(--card2); border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; font-size: 13px; font-weight: 700; } .svwalk .btn { padding: 5px 10px; font-size: 13px; }
+  .svset { margin-top: 8px; background: var(--card); border: 1px solid #3b8cff; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; } .svset .sd { text-align: center; font-weight: 800; color: #9fb0c8; font-size: 13px; }
+  .strip { display: flex; align-items: center; gap: 8px; direction: ltr; background: #1a2b1e; border: 2px solid #2d4a33; border-radius: 10px; padding: 10px; cursor: pointer; } .strip.on { border-color: #3ddc97; background: #12341f; } .strip b { flex: 1; text-align: center; direction: rtl; } .strip .ew { font-size: 11px; color: var(--muted); }
+  .dirb { font: inherit; font-size: 22px; font-weight: 800; width: 48px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--card2); color: var(--ink); cursor: pointer; }
+  .pot { position: relative; } .pot em { position: absolute; top: 1px; left: 3px; font-style: normal; font-size: 8px; opacity: .7; } .pot.cur { outline: 3px solid #fff; outline-offset: 1px; transform: scale(1.12); z-index: 2; }
+  .potadd { width: 44px; height: 40px; border-radius: 8px; border: 2px dashed var(--line); background: transparent; color: var(--muted); font-size: 20px; font-weight: 800; cursor: pointer; } .potadd.cur { border-color: #3b8cff; color: #3b8cff; outline: 3px solid #3b8cff55; }
+  .svnow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; } .svnow .sp { flex: 1; } .svnow .btn { padding: 6px 14px; font-size: 18px; } .nm2 { background: var(--c); color: #0b1220; font-weight: 800; border-radius: 6px; padding: 2px 8px; direction: ltr; }
+  .pk .pkt { display: flex; gap: 6px; align-items: center; } .pk .srch { margin: 0; flex: 1; direction: ltr; text-align: left; }
+  .again { font: inherit; font-weight: 800; border: 0; border-radius: 10px; padding: 10px 12px; background: var(--c); color: #0b1220; white-space: nowrap; cursor: pointer; direction: ltr; }
+  .pks { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 6px; } .pks button { flex: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-bottom: 3px solid var(--c, var(--line)); border-radius: 10px; padding: 7px 12px; cursor: pointer; } .pks button.on { background: #12324a; outline: 2px solid #3b8cff; }
+  .pkg { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; max-height: 34vh; overflow-y: auto; } .pkg button { font: inherit; font-size: 17px; font-weight: 800; min-height: 46px; border: 0; border-radius: 10px; background: var(--c); color: #0b1220; cursor: pointer; direction: ltr; padding: 4px; word-break: break-all; } .pkg button.oth { background: var(--card2); color: var(--ink); border: 1px dashed var(--line); }
+  .pkm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .pkm button { font: inherit; font-size: 16px; font-weight: 700; padding: 14px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--ink); cursor: pointer; }
+  .svfab { position: fixed; z-index: 60; width: 74px; height: 74px; border-radius: 50%; border: 3px solid #fff; background: radial-gradient(circle at 35% 30%, #4aa3ff, #1d5fd1); color: #fff; box-shadow: 0 8px 24px #000a; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; font: inherit; padding: 0; }
+  .svfab.r { right: 16px; } .svfab.l { left: 16px; } .svfab b { font-size: 26px; line-height: 1; } .svfab small { font-size: 10px; font-weight: 800; direction: ltr; }
+  .fano { position: fixed; inset: 0; z-index: 59; background: rgba(0,0,0,.45); animation: lbIn .12s ease; }
+  .fb { position: fixed; width: 58px; height: 58px; border-radius: 50%; border: 2px solid #2a3a52; background: #111a29; color: #e8eef7; display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; padding: 0; cursor: pointer; box-shadow: 0 4px 12px #0008; animation: fbIn .16s ease-out; }
+  .fb b { font-size: 22px; line-height: 1.1; } .fb small { font-size: 8.5px; font-weight: 700; max-width: 54px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .fb.ok { background: #1f9e68; border-color: #3ddc97; } .fb.on { outline: 3px solid #f5b942; }
+  @keyframes fbIn { from { transform: scale(.3); opacity: 0; } } @keyframes lbIn { from { opacity: 0; } }
 </style>
 </head>
 <body>
@@ -86,13 +105,13 @@
 /* ---------- the two languages of this page (the main app follows later) ---------- */
 let LANG = store.get('lang') || 'he';
 const TX = {
-  he: { title: 'צמחי אם', mom: '🌿 חדר אמהות', grow: '🌸 חדר גידול', rank: '🏆 דירוג', survey: '📋 סקר שולחנות', svTitle: 'שולחן', svRow: 'שורה', svDone: '✓ סיימתי שולחן', svMap: 'מיפוי: לבחור שורה, ואז ללחוץ על האמא של כל עציץ לפי הסדר', svNext: 'הבא', svOther: 'אמא אחרת…', svPlants: 'צמחים', svOdd: 'חריגים', svAgo: 'נסקר', svNever: 'עוד לא נסקר', svStatus: 'מה מסמנים', svN: 'רגיל', svEdit: 'עציץ', svDel: '🗑 מחק עציץ', svIns: '➕ הוסף לפניו', svMother: 'החלף אמא', svSaved: 'השולחן נשמר', svBackQ: 'השולחן לא נשמר. לצאת בלי לשמור?', svHelp: 'כל עציץ שלא סומן נשמר כ"רגיל". לסמן חריג: לבחור למעלה מה לסמן ואז ללחוץ על העציץ.', svCount: 'צמחים בסקר', svStrong: 'חזק', svWeak: 'חלש', svAb: 'חריג', svTables: 'מספר שולחנות', search: 'חיפוש אמא (שם / זן)…', add: '+ אמא חדשה', addAsk: 'שם האמא (למשל D2#7):', strainAsk: 'זן (אפשר להשאיר ריק):',
+  he: { title: 'צמחי אם', mom: '🌿 חדר אמהות', grow: '🌸 חדר גידול', rank: '🏆 דירוג', survey: '📋 סקר שולחנות', svTitle: 'שולחן', svRow: 'שורה', svDone: '✓ סיימתי שולחן', svMap: 'מיפוי: לבחור שורה, ואז ללחוץ על האמא של כל עציץ לפי הסדר', svNext: 'הבא', svOther: 'אמא אחרת…', svPlants: 'צמחים', svOdd: 'חריגים', svAgo: 'נסקר', svNever: 'עוד לא נסקר', svStatus: 'מה מסמנים', svN: 'רגיל', svEdit: 'עציץ', svDel: '🗑 מחק עציץ', svIns: '➕ הוסף לפניו', svMother: 'החלף אמא', svSaved: 'השולחן נשמר', svBackQ: 'השולחן לא נשמר. לצאת בלי לשמור?', svHelp: 'סבב ראשון = מיפוי: בוחרים זן ומספר (או מקלידים) לכל עציץ לפי הסדר. אחר כך רק חריגים: הכפתור העגול פותח מניפה – בחירה מסמנת את העציץ ועוברת לעציץ הבא. עציץ שלא סומן נשמר כ"רגיל".', svEnd: 'סוף השולחן', svSideN: 'צד צפון', svSideS: 'צד דרום', svWE: 'ממערב למזרח', svEW: 'ממזרח למערב', svOrder: 'סדר', svChange: 'סדר שורות', svRight: 'יד ימין', svLeft: 'יד שמאל', svAddHere: 'הוספת עציצים', svSetHelp: 'ללחוץ על השורות לפי הסדר שבו עובדים, החץ = כיוון ההליכה בשורה', svW: 'מערב', svE: 'מזרח', svSetDone: 'סיום', svType: 'הקלדה: a19, d2#5…', svInTable: 'בשולחן', svPickFirst: 'קודם לבחור אמא', svPrevP: 'הקודם', exCsv: '⬇ CSV', exWa: '💬 וואטסאפ', svCount: 'צמחים בסקר', svStrong: 'חזק', svWeak: 'חלש', svAb: 'חריג', svTables: 'מספר שולחנות', search: 'חיפוש אמא (שם / זן)…', add: '+ אמא חדשה', addAsk: 'שם האמא (למשל D2#7):', strainAsk: 'זן (אפשר להשאיר ריק):',
     vigor: 'צימוח', stretch: 'מתיחה', flower: 'הפרחה', saveRep: '✓ שמור דיווח', needPh: '📷 "מעוות" / "מוזר" – חובה לצרף תמונה. מצלמים ואז הדיווח נשמר', pick: 'בחר ואז שמור', unsaved: 'יש בחירות שלא נשמרו. לשמור אותן?', delQ: 'למחוק את הדיווח הזה?', scSt: 'מתיחה', other: 'עוד', photo: '📷 תמונה', voice: '🎤 הערה קולית', stop: '⏹ סיום הקלטה', saveNote: 'שמור הערה', typed: 'או להקליד כאן…', saved: 'נשמר', undo: 'בטל', undone: 'בוטל',
     last: 'דיווחים אחרונים', none: 'אין עדיין דיווחים', noVoice: 'הקלטה קולית לא נתמכת בדפדפן הזה – אפשר להשתמש במיקרופון של המקלדת', micNo: 'אין גישה למיקרופון – לאשר בהגדרות הדפדפן', srNo: 'המרה לטקסט חסומה – ההקלטה עצמה נשמרת', recOnly: 'מקליט (בלי המרה לטקסט בדפדפן הזה)', recAtt: 'הקלטה מצורפת', noPlay: 'לא ניתן לנגן', play: '▶ הקלטה', listening: 'מקשיב… דבר עכשיו', uploading: 'מעלה תמונה…',
     ctxGrow: 'הדיווח יישמר עם:', noCycle: 'אין מחזור גידול מוגדר', day: 'יום', week: 'שבוע', rooting: 'השרשה', notes: 'דיווחים', issues: 'תקלות', strain: 'זן', mother: 'אמא',
     scMom: 'צימוח (אמהות)', scGrowV: 'צימוח (גידול)', scFl: 'הפרחה', labels: '🏷 תוויות QR להדפסה', labMom: 'לחדר אמהות', labGrow: 'לשולחן בחדר הגידול', print: 'הדפס', profile: 'כל הדיווחים', allStrains: 'כל הזנים',
     scoreHelp: 'ציון: חזק = +1, רגיל = 0, חלש = −1, ממוצע כל הדיווחים (בסוגריים: כמה דיווחים). השרשה: מתוך מגשי הייחורים.', who: 'מי', back: 'חזרה' },
-  en: { title: 'Mother plants', mom: '🌿 Mother room', grow: '🌸 Grow room', rank: '🏆 Ranking', survey: '📋 Table survey', svTitle: 'Table', svRow: 'Row', svDone: '✓ Table done', svMap: 'Mapping: pick a row, then tap the mother of each pot in order', svNext: 'Next', svOther: 'Other mother…', svPlants: 'plants', svOdd: 'unusual', svAgo: 'surveyed', svNever: 'not surveyed yet', svStatus: 'Mark as', svN: 'Normal', svEdit: 'Pot', svDel: '🗑 Delete pot', svIns: '➕ Insert before', svMother: 'Change mother', svSaved: 'Table saved', svBackQ: 'The table is not saved. Leave without saving?', svHelp: 'Every pot not marked is saved as "normal". To mark one: choose above what to mark, then tap the pot.', svCount: 'plants in survey', svStrong: 'strong', svWeak: 'weak', svAb: 'unusual', svTables: 'Number of tables', search: 'Search a mother (name / strain)…', add: '+ New mother', addAsk: 'Mother name (e.g. D2#7):', strainAsk: 'Strain (optional):',
+  en: { title: 'Mother plants', mom: '🌿 Mother room', grow: '🌸 Grow room', rank: '🏆 Ranking', survey: '📋 Table survey', svTitle: 'Table', svRow: 'Row', svDone: '✓ Table done', svMap: 'Mapping: pick a row, then tap the mother of each pot in order', svNext: 'Next', svOther: 'Other mother…', svPlants: 'plants', svOdd: 'unusual', svAgo: 'surveyed', svNever: 'not surveyed yet', svStatus: 'Mark as', svN: 'Normal', svEdit: 'Pot', svDel: '🗑 Delete pot', svIns: '➕ Insert before', svMother: 'Change mother', svSaved: 'Table saved', svBackQ: 'The table is not saved. Leave without saving?', svHelp: 'First round = mapping: pick strain and number (or type) for every pot in order. Later rounds only the unusual ones: the round button opens a fan – a choice marks the pot and moves on. Pots not marked are saved as "normal".', svEnd: 'End of the table', svSideN: 'north side', svSideS: 'south side', svWE: 'west → east', svEW: 'east → west', svOrder: 'Order', svChange: 'Row order', svRight: 'Right hand', svLeft: 'Left hand', svAddHere: 'adding pots', svSetHelp: 'Tap the rows in the order you work them; the arrow = the walking direction in the row', svW: 'W', svE: 'E', svSetDone: 'Done', svType: 'Type: a19, d2#5…', svInTable: 'This table', svPickFirst: 'Pick a mother first', svPrevP: 'Back', exCsv: '⬇ CSV', exWa: '💬 WhatsApp', svCount: 'plants in survey', svStrong: 'strong', svWeak: 'weak', svAb: 'unusual', svTables: 'Number of tables', search: 'Search a mother (name / strain)…', add: '+ New mother', addAsk: 'Mother name (e.g. D2#7):', strainAsk: 'Strain (optional):',
     vigor: 'Vigor', stretch: 'Stretch', flower: 'Flowering', saveRep: '✓ Save report', needPh: '📷 "Deformed" / "Odd" need a photo. Take it and the report is saved', pick: 'Choose, then save', unsaved: 'Some choices were not saved. Save them?', delQ: 'Delete this report?', scSt: 'Stretch', other: 'More', photo: '📷 Photo', voice: '🎤 Voice note', stop: '⏹ Stop recording', saveNote: 'Save note', typed: 'or type here…', saved: 'Saved', undo: 'Undo', undone: 'Undone',
     last: 'Latest reports', none: 'No reports yet', noVoice: 'Voice typing is not supported in this browser – use the keyboard microphone', micNo: 'No access to the microphone – allow it in the browser settings', srNo: 'Speech-to-text is blocked – the recording itself is kept', recOnly: 'Recording (no speech-to-text in this browser)', recAtt: 'Recording attached', noPlay: 'Cannot play', play: '▶ Recording', listening: 'Listening… speak now', uploading: 'Uploading photo…',
     ctxGrow: 'Saved with:', noCycle: 'No grow cycle set', day: 'day', week: 'week', rooting: 'Rooting', notes: 'Reports', issues: 'Issues', strain: 'Strain', mother: 'Mother',
@@ -149,7 +168,7 @@ async function load(force) {
 }
 
 function render() {
-  const v = $('view');
+  const v = $('view'); if (D.view !== 'survey') svFanOff();
   if (D.view === 'rank') return renderRank();
   if (D.view === 'survey') return renderSurvey();
   const ctx = D.view === 'grow' ? growCtx() : null, q = D.q.toLowerCase();
@@ -312,13 +331,18 @@ async function playAudio(id, btn) {
 
 /* ---------- the table survey: every plant of the grow room, table by table (4 rows). First round of a cycle = mapping (the
    mother of each pot from its label, in order); later rounds = tap only the unusual pots. Unmarked = normal. ---------- */
-const SVS = [['n', '✓', 'svN'], ['v_s'], ['v_w'], ['mut'], ['odd'], ['pest'], ['dis'], ['def']];
-const SV = { data: null, table: null, rows: null, row: 0, stat: 'n', dirty: false, at: 0, recent: store.get('svRecent') || [] };
+/* ---------- the table survey. Tables run west → east, 4 rows (1 = the northern one); the northern side reaches rows 1–2, the southern
+   side rows 3–4. The worker sets the order she walks the rows and the direction of each (kept in this phone); the pots are kept
+   west → east whatever the walk. Mothers are picked by strain → number, or typed. The marks: the round button and its fan. ---------- */
+const SVS = ['n', 'v_s', 'v_w', 'st_s', 'st_w', 'mut', 'odd', 'pest', 'dis', 'def'];
+const SV = { data: null, table: null, rows: null, cur: null, dirty: false, at: 0, recent: store.get('svRecent') || [], walk: store.get('svWalk') || { order: [0, 1, 2, 3], dir: ['we', 'we', 'ew', 'ew'] }, setup: null, q: '', strain: store.get('svStrain') || '', picking: null };
 const svName = (c) => c === 'n' ? T('svN') : (TAGS[c] ? TAGS[c][LANG === 'en' ? 2 : 1] : c);
-const svIcon = (c) => c === 'n' ? '' : (TAGS[c] ? TAGS[c][0] : '•');
+const svIcon = (c) => c === 'n' ? '✓' : (TAGS[c] ? TAGS[c][0] : '•');
+const HAND = () => store.get('hand') || 'r';
 async function svLoad(force) { if (!force && SV.data && Date.now() - SV.at < 60000) return SV.data; SV.data = await api('action=survey'); SV.at = Date.now(); return SV.data; }
 async function renderSurvey() {
   const v = $('view'); if (SV.table) return svTable();
+  svFanOff();
   v.innerHTML = '<p class="muted small">…</p>';
   try { await svLoad(); } catch (e) { v.innerHTML = '<p class="msg">' + esc(e.message) + '</p>'; return; }
   const n = Number(store.get('svTables')) || 18, ctx = growCtx(), dn = SV.data.done || {};
@@ -329,49 +353,149 @@ async function renderSurvey() {
   v.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => svOpen(b.dataset.t); });
   $('svN').onchange = (e) => { store.set('svTables', Math.max(1, Math.min(60, +e.target.value || 18))); renderSurvey(); };
 }
+/* the pots of a row in the order she walks it (indices into the west → east list) */
+const svSeq = (ri) => { const L = SV.rows[ri].map((_, i) => i); return SV.walk.dir[ri] === 'ew' ? L.reverse() : L; };
+const svWalkList = () => SV.walk.order.flatMap((ri) => svSeq(ri).map((i) => ({ r: ri, i })));
+const svMom = (m) => D.mothers.find((x) => x.id.toLowerCase() === String(m).toLowerCase());
+/* the short name on a pot / a button: the mother without its strain (A#19(2) → 19(2), D2#5 → 2#5) */
+function svShort(m) { const x = svMom(m), s = x && x.strain ? x.strain : ''; if (s && m.toLowerCase().startsWith(s.toLowerCase()) && m.length > s.length) return m.slice(s.length).replace(/^[\s#]+/, '') || m; return m; }
+const svCol = (m) => strainCol((svMom(m) || {}).strain || m);
 function svOpen(t) {
   const mp = (SV.data.maps || {})[t] || [[], [], [], []];
-  SV.table = t; SV.row = 0; SV.stat = 'n'; SV.dirty = false;
+  SV.table = t; SV.dirty = false; SV.q = ''; SV.picking = null;
   SV.rows = [0, 1, 2, 3].map((ri) => (mp[ri] || []).map((m) => ({ m, s: 'n', note: '' })));
+  const w = svWalkList(); SV.cur = w.length ? w[0] : { r: SV.walk.order[0], i: -1 };
   svTable();
 }
+function svSetCur(c) { SV.cur = c; svTable(); const el = document.querySelector('.pot.cur, .potadd.cur'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+/* move along the walk: the next pot; after the last pot of a row its "+" (to add a missing plant) only while mapping that row */
+function svStep(d) {
+  const w = svWalkList(), c = SV.cur, k = c.i < 0 ? -1 : w.findIndex((x) => x.r === c.r && x.i === c.i);
+  if (c.i < 0) { // from a "+" slot
+    const oi = SV.walk.order.indexOf(c.r), seq = svSeq(c.r);
+    if (d < 0 && seq.length) return svSetCur({ r: c.r, i: seq[seq.length - 1] });
+    const nr = SV.walk.order[oi + 1]; if (d > 0 && nr != null) return svSetCur(SV.rows[nr].length ? { r: nr, i: svSeq(nr)[0] } : { r: nr, i: -1 }); return;
+  }
+  const n = w[k + d];
+  if (d > 0 && (!n || n.r !== c.r)) { if (SV.mapping) return svSetCur({ r: c.r, i: -1 });
+    const nr = SV.walk.order[SV.walk.order.indexOf(c.r) + 1]; if (nr != null && !SV.rows[nr].length) return svSetCur({ r: nr, i: -1 }); }
+  if (n) svSetCur(n); else if (d > 0) { toast('✓ ' + T('svEnd')); }
+}
 function svTable() {
-  const v = $('view'), t = SV.table, all = SV.rows.flat(), odd = all.filter((x) => x.s !== 'n').length, ctx = growCtx(), mapped = all.length > 0;
-  // the mothers of this table first (by how many pots), then the search
-  const cnt = {}; all.forEach((x) => { cnt[x.m] = (cnt[x.m] || 0) + 1; }); const quick = [...new Set(Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).concat(SV.recent || []))].slice(0, 16);   // this table's mothers, then the ones used lately
-  const col = (m) => strainCol((D.mothers.find((x) => x.id === m) || {}).strain || m);
+  const v = $('view'), t = SV.table, all = SV.rows.flat(), odd = all.filter((x) => x.s !== 'n').length, ctx = growCtx();
+  SV.mapping = SV.cur.i < 0 || !all.length;
+  const side = (ri) => ri < 2 ? T('svSideN') : T('svSideS'), arrow = (ri) => SV.walk.dir[ri] === 'we' ? T('svWE') : T('svEW');
+  const rowsHtml = SV.walk.order.map((ri) => { const R = SV.rows[ri], seq = svSeq(ri), on = SV.cur.r === ri;
+    return '<div class="svrow ' + (on ? 'act' : '') + '" data-r="' + ri + '"><h4>' + T('svRow') + ' ' + (ri + 1) + ' <small>' + side(ri) + ' · ' + arrow(ri) + ' · ' + R.length + '</small></h4><div class="pots">' +
+      seq.map((i, k) => { const x = R[i], cur = on && SV.cur.i === i; return '<button class="pot ' + (x.s !== 'n' ? 'x ' : '') + (cur ? 'cur' : '') + '" style="--c:' + svCol(x.m) + '" data-p="' + ri + ',' + i + '"><em>' + (k + 1) + '</em>' + (x.s !== 'n' ? '<i>' + svIcon(x.s) + '</i>' : '') + '<span>' + esc(svShort(x.m).slice(0, 7)) + '</span></button>'; }).join('') +
+      '<button class="potadd ' + (on && SV.cur.i < 0 ? 'cur' : '') + '" data-add="' + ri + '">+</button></div></div>'; }).join('');
+  const c = SV.cur, cx = c.i >= 0 ? SV.rows[c.r][c.i] : null, pos = c.i >= 0 ? svSeq(c.r).indexOf(c.i) + 1 : null;
   v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + '</span></div>' +
-    '<div class="svst">' + SVS.map(([c]) => '<button data-s="' + c + '" class="' + (SV.stat === c ? 'on' : '') + '">' + (c === 'n' ? '✓ ' : svIcon(c) + ' ') + svName(c) + '</button>').join('') + '</div>' +
-    (!mapped ? '<p class="muted small">' + T('svMap') + '</p>' : '') +
-    SV.rows.map((R, ri) => '<div class="svrow ' + (ri === SV.row ? 'act' : '') + '" data-r="' + ri + '"><h4>' + T('svRow') + ' ' + (ri + 1) + ' <small>' + R.length + '</small></h4><div class="pots">' +
-      R.map((x, pi) => '<button class="pot ' + (x.s !== 'n' ? 'x' : '') + '" style="--c:' + col(x.m) + '" data-p="' + ri + ',' + pi + '" title="' + esc(x.m) + '">' + (x.s !== 'n' ? '<i>' + svIcon(x.s) + '</i>' : '') + '<span>' + esc(x.m.length > 6 ? x.m.slice(0, 6) : x.m) + '</span></button>').join('') + '</div></div>').join('') +
-    '<div class="mq"><div class="muted small" style="margin-bottom:6px">+ ' + T('svRow') + ' ' + (SV.row + 1) + ':</div><div class="bs">' + quick.map((m) => '<button data-m="' + esc(m) + '" style="--c:' + col(m) + '">' + esc(m) + '</button>').join('') + '<button class="oth" id="svOth">' + T('svOther') + '</button></div>' +
+    '<div class="svwalk"><span class="muted small">' + T('svOrder') + ':</span>' + SV.walk.order.map((ri, k) => '<span class="wk">' + (k + 1) + '. ' + T('svRow') + ' ' + (ri + 1) + ' ' + (SV.walk.dir[ri] === 'we' ? '→' : '←') + '</span>').join('') + '<button class="btn" id="svSetup">⚙ ' + T('svChange') + '</button><button class="btn" id="svHand">' + (HAND() === 'r' ? '✋ ' + T('svRight') : '🤚 ' + T('svLeft')) + '</button></div>' +
+    (SV.setup ? svSetupHtml() : '') + rowsHtml +
+    '<div class="mq" id="svPanel"><div class="svnow">' + (cx ? '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + pos + '</b> <span class="nm2" style="--c:' + svCol(cx.m) + '">' + esc(cx.m) + '</span> ' + (cx.s !== 'n' ? svIcon(cx.s) + ' ' + svName(cx.s) : '') + '<button class="btn" id="svEdit">✎</button>' : '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · ' + T('svAddHere') + '</b> <span class="muted small">' + arrow(c.r) + '</span>') +
+    '<span class="sp"></span><button class="btn" id="svPrev">‹</button><button class="btn" id="svNext">›</button></div>' +
+    (SV.mapping || SV.picking ? svPickerHtml() : '') +
     '<button class="btn primary" id="svSave" style="width:100%;justify-content:center;margin-top:8px;font-size:17px;padding:12px">' + T('svDone') + ' (' + all.length + ' · ' + odd + ')</button></div>';
   $('svBack').onclick = () => { if (SV.dirty && !confirm(T('svBackQ'))) return; SV.table = null; renderSurvey(); };
-  v.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { SV.stat = b.dataset.s; svTable(); }; });
-  v.querySelectorAll('.svrow h4').forEach((h) => { h.onclick = () => { SV.row = +h.parentNode.dataset.r; svTable(); }; });
-  v.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => svAdd(b.dataset.m); });
-  $('svOth').onclick = svPick;
-  v.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { const [ri, pi] = b.dataset.p.split(',').map(Number); svTap(ri, pi); }; });
+  $('svSetup').onclick = () => { SV.setup = SV.setup ? null : []; svTable(); };
+  $('svHand').onclick = () => { store.set('hand', HAND() === 'r' ? 'l' : 'r'); svTable(); if (typeof monFab === 'function') monFab(); };
+  if (SV.setup) svSetupWire();
+  v.querySelectorAll('.svrow h4').forEach((h) => { h.onclick = () => { const ri = +h.parentNode.dataset.r, s = svSeq(ri); svSetCur(s.length ? { r: ri, i: s[0] } : { r: ri, i: -1 }); }; });
+  v.querySelectorAll('[data-p]').forEach((b) => { const [ri, i] = b.dataset.p.split(',').map(Number); b.onclick = () => { if (SV.cur.r === ri && SV.cur.i === i) svEditMenu(); else { SV.picking = null; svSetCur({ r: ri, i }); } }; });
+  v.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => svSetCur({ r: +b.dataset.add, i: -1 }); });
+  $('svPrev').onclick = () => svStep(-1); $('svNext').onclick = () => svStep(1);
+  if ($('svEdit')) $('svEdit').onclick = svEditMenu;
+  if (SV.mapping || SV.picking) svPickerWire();
   $('svSave').onclick = svSave;
+  svFan();
 }
-function svAdd(m) { SV.recent = [m].concat((SV.recent || []).filter((x) => x !== m)).slice(0, 12); store.set('svRecent', SV.recent); SV.rows[SV.row].push({ m, s: SV.stat, note: '' }); const p = [SV.row, SV.rows[SV.row].length - 1]; const st = SV.stat; SV.stat = 'n'; SV.dirty = true; svTable(); if (st === 'mut' || st === 'odd') svPhoto(...p); }
-function svPick(cb) {
-  const q = prompt(T('svOther') + ' ' + T('search')); if (!q) return; const L = D.mothers.filter((m) => (m.id + ' ' + m.strain).toLowerCase().includes(q.toLowerCase()));
-  let m = L.find((x) => x.id.toLowerCase() === q.toLowerCase()) || (L.length === 1 ? L[0] : null);
-  if (!m && L.length > 1) { const pick = prompt(L.slice(0, 15).map((x, i) => (i + 1) + '. ' + x.id).join('\n') + '\n#'); m = L[(+pick || 0) - 1]; }
-  const id = m ? m.id : q.trim(); if (typeof cb === 'function') cb(id); else svAdd(id);
+/* the walk order: tap the rows in the order she works them; the arrow = the direction of that row */
+function svSetupHtml() {
+  const nx = SV.setup;
+  return '<div class="svset"><div class="muted small">' + T('svSetHelp') + '</div><div class="sd">' + T('svSideN') + ' ▲</div>' +
+    [0, 1, 2, 3].map((ri) => { const k = nx.indexOf(ri), o = k >= 0 ? k + 1 : SV.walk.order.indexOf(ri) + 1;
+      return '<div class="strip ' + (k >= 0 ? 'on' : '') + '" data-ri="' + ri + '"><span class="ew">' + T('svW') + '</span><b>' + (k >= 0 || !nx.length ? o + '. ' : '') + T('svRow') + ' ' + (ri + 1) + '</b><button class="dirb" data-dir="' + ri + '">' + (SV.walk.dir[ri] === 'we' ? '→' : '←') + '</button><span class="ew">' + T('svE') + '</span></div>'; }).join('') +
+    '<div class="sd">' + T('svSideS') + ' ▼</div><button class="btn primary" id="svSetOk">✓ ' + T('svSetDone') + '</button></div>';
 }
-/* a tap on a pot: with a mark chosen above – that mark (a second tap = back to normal); with "normal" – the pot menu */
-function svTap(ri, pi) {
-  const x = SV.rows[ri][pi];
-  if (SV.stat !== 'n') { x.s = x.s === SV.stat ? 'n' : SV.stat; SV.dirty = true; svTable(); if (x.s === 'mut' || x.s === 'odd') svPhoto(ri, pi); return; }
-  const a = prompt(T('svEdit') + ' ' + T('svRow') + ' ' + (ri + 1) + ' #' + (pi + 1) + ' · ' + x.m + ' (' + svName(x.s) + ')\n1 = ' + T('svMother') + '\n2 = ' + T('svIns') + '\n3 = ' + T('svDel') + '\n4 = ' + T('photo') + '\n5 = ' + T('typed').replace('…', ''));
-  if (a === '1') svPick((m) => { x.m = m; SV.dirty = true; svTable(); });
-  else if (a === '2') svPick((m) => { SV.rows[ri].splice(pi, 0, { m, s: 'n', note: '' }); SV.dirty = true; svTable(); });
-  else if (a === '3') { SV.rows[ri].splice(pi, 1); SV.dirty = true; svTable(); }
-  else if (a === '4') svPhoto(ri, pi);
-  else if (a === '5') { const t = prompt(x.m, x.note || ''); if (t != null) { x.note = t.trim(); SV.dirty = true; } }
+function svSetupWire() {
+  document.querySelectorAll('.strip').forEach((s) => { s.onclick = (e) => { if (e.target.closest('.dirb')) return; const ri = +s.dataset.ri; if (!SV.setup.includes(ri)) SV.setup.push(ri);
+    if (SV.setup.length === 4) { SV.walk.order = SV.setup.slice(); store.set('svWalk', SV.walk); SV.setup = null; } svTable(); }; });
+  document.querySelectorAll('.dirb').forEach((b) => { b.onclick = () => { const ri = +b.dataset.dir; SV.walk.dir[ri] = SV.walk.dir[ri] === 'we' ? 'ew' : 'we'; store.set('svWalk', SV.walk); svTable(); }; });
+  $('svSetOk').onclick = () => { if (SV.setup.length) { const rest = SV.walk.order.filter((x) => !SV.setup.includes(x)); SV.walk.order = SV.setup.concat(rest); store.set('svWalk', SV.walk); } SV.setup = null; svTable(); };
+}
+/* the mother picker: typing (a19, d2#5) or strain → number; "as before" repeats the last one */
+const svNorm = (s) => String(s).toLowerCase().replace(/[\s#]/g, '');
+function svPickerHtml() {
+  const strains = [...new Set(D.mothers.filter((m) => !m.retired).map((m) => m.strain || '—'))].sort((a, b) => D.mothers.filter((m) => m.strain === b).length - D.mothers.filter((m) => m.strain === a).length || a.localeCompare(b));
+  const inT = [...new Set(SV.rows.flat().map((x) => x.m))], q = svNorm(SV.q);
+  let L;
+  if (q) { const A = D.mothers.filter((m) => !m.retired), n = (m) => svNorm(m.id); L = A.filter((m) => n(m).startsWith(q)).concat(A.filter((m) => !n(m).startsWith(q) && (n(m).includes(q) || svNorm(m.strain).startsWith(q)))).map((m) => m.id); }
+  else if (SV.strain === '@t') L = inT.concat((SV.recent || []).filter((m) => !inT.includes(m))).slice(0, 30);
+  else L = D.mothers.filter((m) => !m.retired && (m.strain || '—') === (SV.strain || strains[0])).map((m) => m.id).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const last = SV.picking ? null : (SV.recent || [])[0];
+  return '<div class="pk"><div class="pkt"><input id="svQ" class="srch" autocomplete="off" placeholder="' + T('svType') + '" value="' + esc(SV.q) + '">' + (last ? '<button class="again" id="svAgain" style="--c:' + svCol(last) + '">↺ ' + esc(last) + '</button>' : '') + (SV.picking ? '<button class="btn" id="svPkX">✕</button>' : '') + '</div>' +
+    '<div class="pks"><button data-st="@t" class="' + (SV.strain === '@t' && !q ? 'on' : '') + '">' + T('svInTable') + '</button>' + strains.map((s) => '<button data-st="' + esc(s) + '" class="' + ((SV.strain || strains[0]) === s && SV.strain !== '@t' && !q ? 'on' : '') + '" style="--c:' + strainCol(s) + '">' + esc(s) + '</button>').join('') + '</div>' +
+    '<div class="pkg">' + L.slice(0, 60).map((m) => '<button data-m="' + esc(m) + '" style="--c:' + svCol(m) + '" title="' + esc(m) + '">' + esc(q || SV.strain === '@t' ? m : svShort(m)) + '</button>').join('') + (q && !L.length ? '<button data-m="' + esc(SV.q.trim()) + '" class="oth">+ ' + esc(SV.q.trim()) + '</button>' : '') + '</div></div>';
+}
+function svPickerWire() {
+  const q = $('svQ'); q.oninput = () => { SV.q = q.value; const p = q.selectionStart; svTable(); const n = $('svQ'); n.focus(); n.setSelectionRange(p, p); };
+  document.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { SV.strain = b.dataset.st; SV.q = ''; if (SV.strain !== '@t') store.set('svStrain', SV.strain); svTable(); }; });
+  document.querySelectorAll('.pkg [data-m]').forEach((b) => { b.onclick = () => svChoose(b.dataset.m); });
+  if ($('svAgain')) $('svAgain').onclick = () => svChoose(SV.recent[0]);
+  if ($('svPkX')) $('svPkX').onclick = () => { SV.picking = null; svTable(); };
+}
+function svChoose(m) {
+  if (!m) return; const mm = svMom(m); m = mm ? mm.id : m;
+  SV.recent = [m].concat((SV.recent || []).filter((x) => x !== m)).slice(0, 12); store.set('svRecent', SV.recent); SV.q = ''; SV.dirty = true;
+  if (SV.picking) { const f = SV.picking; SV.picking = null; f(m); return; }
+  const R = SV.rows[SV.cur.r], x = { m, s: 'n', note: '' };
+  if (SV.walk.dir[SV.cur.r] === 'ew') R.unshift(x); else R.push(x);
+  SV.last = { r: SV.cur.r, x }; navigator.vibrate && navigator.vibrate(15); svTable();
+  const pt = document.querySelector('.svrow.act .potadd'); if (pt) pt.scrollIntoView({ block: 'nearest' });
+}
+/* the pot menu: another mother / insert before it / delete / photo / note */
+function svEditMenu() {
+  const c = SV.cur; if (c.i < 0) return; const x = SV.rows[c.r][c.i];
+  const box = document.createElement('div'); box.className = 'sheet'; box.innerHTML = '<div class="card" style="width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:14px"><b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + (svSeq(c.r).indexOf(c.i) + 1) + ' · ' + esc(x.m) + '</b><div class="pkm">' +
+    [['mo', '🔁 ' + T('svMother')], ['ins', T('svIns')], ['del', T('svDel')], ['ph', '📷 ' + T('photo')], ['nt', '📝 ' + T('typed').replace('…', '')], ['x', '✕']].map(([k, l]) => '<button data-k="' + k + '">' + l + '</button>').join('') + '</div></div>';
+  document.body.appendChild(box);
+  box.onclick = (e) => { const k = e.target.closest('[data-k]'); if (e.target === box || (k && k.dataset.k === 'x')) return box.remove(); if (!k) return; box.remove();
+    const a = k.dataset.k;
+    if (a === 'mo') { SV.picking = (m) => { x.m = m; svTable(); }; svTable(); }
+    if (a === 'ins') { SV.picking = (m) => { const R = SV.rows[c.r], at = SV.walk.dir[c.r] === 'ew' ? c.i + 1 : c.i; R.splice(at, 0, { m, s: 'n', note: '' }); SV.cur = { r: c.r, i: at }; svTable(); }; svTable(); }
+    if (a === 'del' && confirm(T('svDel') + '?')) { SV.rows[c.r].splice(c.i, 1); SV.dirty = true; const s = svSeq(c.r); SV.cur = s.length ? { r: c.r, i: Math.min(c.i, SV.rows[c.r].length - 1) } : { r: c.r, i: -1 }; svTable(); }
+    if (a === 'ph') svPhoto(c.r, c.i);
+    if (a === 'nt') { const tx = prompt(x.m, x.note || ''); if (tx != null) { x.note = tx.trim(); SV.dirty = true; } } };
+}
+/* the round button and its fan (right / left hand): the mark goes on the pot of now (while mapping – on the pot just added)
+   and moves to the next pot */
+const FAN = [['n', 1], ['v_s', 1], ['v_w', 1], ['back', 1], ['st_s', 2], ['st_w', 2], ['mut', 2], ['odd', 2], ['pest', 3], ['dis', 3], ['def', 3], ['ph', 3]];
+function svFanOff() { const f = $('svFab'); if (f) f.remove(); const o = $('svFanO'); if (o) o.remove(); const m = $('monFab'); if (m) m.hidden = false; }
+function svFan() {
+  const mf = $('monFab'); if (mf) mf.hidden = true;   // the monitor shortcut would cover the save button here
+  let fab = $('svFab'); if (!fab) { fab = document.createElement('button'); fab.id = 'svFab'; document.body.appendChild(fab); }
+  const r = HAND() === 'r', pn = $('svPanel'), b = Math.max(18, Math.min(innerHeight * 0.55, pn ? pn.getBoundingClientRect().height + 14 : 18));
+  fab.className = 'svfab ' + (r ? 'r' : 'l'); fab.style.bottom = b + 'px';
+  const tgt = svFanTarget(); fab.innerHTML = tgt ? '<b>' + svIcon(tgt.x.s) + '</b><small>' + esc(svShort(tgt.x.m).slice(0, 6)) + '</small>' : '<b>◎</b>';
+  fab.onclick = () => { if ($('svFanO')) return $('svFanO').remove(); svFanOpen(); };
+}
+function svFanTarget() { const c = SV.cur; if (c.i >= 0) return { r: c.r, i: c.i, x: SV.rows[c.r][c.i], walk: true }; if (SV.last && SV.last.r === c.r) { const i = SV.rows[c.r].indexOf(SV.last.x); if (i >= 0) return { r: c.r, i, x: SV.last.x, walk: false }; } return null; }
+function svFanOpen() {
+  const tgt = svFanTarget(); if (!tgt) return toast(T('svPickFirst'));
+  const fab = $('svFab'), fr = fab.getBoundingClientRect(), cx = fr.left + fr.width / 2, cy = fr.top + fr.height / 2, right = HAND() === 'r';
+  const o = document.createElement('div'); o.id = 'svFanO'; o.className = 'fano';
+  const rad = { 1: 92, 2: 158, 3: 224 }, ring = (k) => FAN.filter((f) => f[1] === k);
+  o.innerHTML = FAN.map(([c, k]) => { const L = ring(k), j = L.findIndex((f) => f[0] === c), a0 = right ? 180 : 270, a = (a0 + 6 + j * (78 / Math.max(1, L.length - 1))) * Math.PI / 180, x = cx + rad[k] * Math.cos(a), y = cy + rad[k] * Math.sin(a);
+    const ic = c === 'back' ? '⏮' : c === 'ph' ? '📷' : svIcon(c), lb = c === 'back' ? T('svPrevP') : c === 'ph' ? T('photo') : svName(c);
+    return '<button data-f="' + c + '" class="fb ' + (c === 'n' ? 'ok ' : '') + (tgt.x.s === c ? 'on' : '') + '" style="left:' + (x - 29).toFixed(0) + 'px;top:' + (y - 29).toFixed(0) + 'px"><b>' + ic + '</b><small>' + esc(lb) + '</small></button>'; }).join('');
+  document.body.appendChild(o);
+  o.onclick = (e) => { const b = e.target.closest('[data-f]'); o.remove(); if (!b) return; const c = b.dataset.f;
+    if (c === 'back') return svStep(-1);
+    if (c === 'ph') return svPhoto(tgt.r, tgt.i);
+    tgt.x.s = c; SV.dirty = true; navigator.vibrate && navigator.vibrate(c === 'n' ? 10 : 30);
+    if (tgt.walk) svStep(1); else svTable();
+    if (c === 'mut' || c === 'odd') svPhoto(tgt.r, tgt.i); };
 }
 /* a photo of one pot: saved with the mother's reports (grow room), with the table / row / pot */
 function svPhoto(ri, pi) {
@@ -390,7 +514,7 @@ async function svSave() {
 }
 /* the survey per mother (the newest state of every pot of this cycle): plants, % strong / weak / unusual */
 function svByMother() {
-  const o = {}; Object.values((SV.data && SV.data.last) || {}).forEach((x) => { const k = x.m.toLowerCase(); const r = o[k] || (o[k] = { n: 0, s: 0, w: 0, x: 0 }); r.n++; if (x.s === 'v_s') r.s++; else if (x.s === 'v_w') r.w++; else if (x.s !== 'n') r.x++; });
+  const o = {}; Object.values((SV.data && SV.data.last) || {}).forEach((x) => { const k = x.m.toLowerCase(); const r = o[k] || (o[k] = { n: 0, s: 0, w: 0, x: 0 }); r.n++; if (x.s === 'v_s') r.s++; else if (x.s === 'v_w') r.w++; else if (x.s !== 'n' && x.s !== 'st_s' && x.s !== 'st_w') r.x++; });
   return o;
 }
 
@@ -411,13 +535,29 @@ function renderRank() {
   const L = scores().filter((s) => !D.strain || s.m.strain === D.strain).sort((a, b) => { const x = key(a), y = key(b); return (y == null ? -99 : y) - (x == null ? -99 : x); });
   const th = (k, l) => '<th data-s="' + k + '">' + l + (D.sort === k ? ' ▾' : '') + '</th>';
   $('view').innerHTML = '<div class="ctx"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select>' +
-    '<button class="btn" id="lbl">' + T('labels') + '</button></div><div class="wrapx"><table class="rk"><thead><tr><th>' + T('mother') + '</th>' + th('fl', T('scFl')) + th('gv', T('scGrowV')) + th('st', T('scSt')) + th('mom', T('scMom')) + th('root', T('rooting')) + th('iss', T('issues')) + th('n', T('notes')) + th('svn', '📋 ' + T('svPlants')) + '<th>' + T('svStrong') + '</th><th>' + T('svWeak') + '</th><th>' + T('svAb') + '</th></tr></thead><tbody>' +
+    '<button class="btn" id="lbl">' + T('labels') + '</button><button class="btn" id="exCsv">' + T('exCsv') + '</button><button class="btn" id="exWa">' + T('exWa') + '</button></div><div class="wrapx"><table class="rk"><thead><tr><th>' + T('mother') + '</th>' + th('fl', T('scFl')) + th('gv', T('scGrowV')) + th('st', T('scSt')) + th('mom', T('scMom')) + th('root', T('rooting')) + th('iss', T('issues')) + th('n', T('notes')) + th('svn', '📋 ' + T('svPlants')) + '<th>' + T('svStrong') + '</th><th>' + T('svWeak') + '</th><th>' + T('svAb') + '</th></tr></thead><tbody>' +
     L.map((s) => '<tr data-m="' + esc(s.m.id) + '"><td><span class="nm">' + esc(s.m.id) + '</span><br><small class="muted">' + esc(s.m.strain) + '</small></td><td>' + scCell(s.fl) + '</td><td>' + scCell(s.gv) + '</td><td>' + scCell(s.st || []) + '</td><td>' + scCell(s.mom) + '</td><td>' + (s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '—') + '</td><td>' + (s.iss || '—') + '</td><td>' + s.n + '</td>' + (() => { const q = SVM[s.m.id.toLowerCase()]; return q ? '<td>' + q.n + '</td><td>' + pc(q.s, q.n) + '</td><td>' + pc(q.w, q.n) + '</td><td>' + pc(q.x, q.n) + '</td>' : '<td>—</td><td></td><td></td><td></td>'; })() + '</tr>').join('') +
     '</tbody></table></div><p class="muted small">' + T('scoreHelp') + '</p>';
   $('view').querySelectorAll('th[data-s]').forEach((h) => { h.onclick = () => { D.sort = h.dataset.s; renderRank(); }; });
   $('view').querySelectorAll('tr[data-m]').forEach((r) => { r.onclick = () => openMother(r.dataset.m, 'mom'); });
   $('rkS').onchange = (e) => { D.strain = e.target.value; renderRank(); };
   $('lbl').onclick = labels;
+  $('exCsv').onclick = () => rankCsv(L, SVM); $('exWa').onclick = () => rankWa(L, SVM);
+}
+/* the ranking out: a CSV file (Excel, with Hebrew) or a short text to WhatsApp */
+const rv = (a) => { const v = avg(a); return v == null ? '' : (Math.round(v * 10) / 10).toFixed(1); };
+function rankCsv(L, SVM) {
+  const H = [T('mother'), 'Strain', T('scFl'), T('scGrowV'), T('scSt'), T('scMom'), T('rooting'), T('issues'), T('notes'), T('svPlants'), T('svStrong'), T('svWeak'), T('svAb')];
+  const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '';
+  const rows = L.map((s) => { const v = SVM[s.m.id.toLowerCase()]; return [s.m.id, s.m.strain, rv(s.fl), rv(s.gv), rv(s.st || []), rv(s.mom), s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '', s.iss || '', s.n, v ? v.n : '', v ? pc(v.s, v.n) : '', v ? pc(v.w, v.n) : '', v ? pc(v.x, v.n) : '']; });
+  const csv = '\ufeff' + [H].concat(rows).map((r) => r.map(q).join(',')).join('\r\n'), ctx = growCtx();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'mothers_rank_' + dayKey(Date.now()) + (D.strain ? '_' + D.strain : '') + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+function rankWa(L, SVM) {
+  const ctx = growCtx(), top = L.slice(0, 25), f = (a) => { const v = rv(a); return v === '' ? '–' : (+v > 0 ? '+' : '') + v; };
+  const txt = '🏆 ' + T('rank').replace(/^\S+\s/, '') + (D.strain ? ' · ' + D.strain : '') + ' · ' + dm(Date.now()) + (ctx ? '\n' + ctx.cycle + ' · ' + ctxText(ctx) : '') + '\n' + T('scFl') + ' / ' + T('scGrowV') + ' / ' + T('scMom') + ' · 📋\n\n' +
+    top.map((s, i) => { const v = SVM[s.m.id.toLowerCase()]; return (i + 1) + '. *' + s.m.id + '*  ' + f(s.fl) + ' / ' + f(s.gv) + ' / ' + f(s.mom) + (v ? ' · ' + v.n + ' ' + T('svPlants') + (v.s ? ' 💪' + Math.round(v.s / v.n * 100) + '%' : '') + (v.w ? ' 🥀' + Math.round(v.w / v.n * 100) + '%' : '') + (v.x ? ' ⚠️' + Math.round(v.x / v.n * 100) + '%' : '') : ''); }).join('\n') + (L.length > top.length ? '\n… +' + (L.length - top.length) : '');
+  if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
 /* QR labels: the mother room ones open the mother-room report, the grow-room ones (for the tables) the grow-room report */
 async function labels() {
