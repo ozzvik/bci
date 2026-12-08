@@ -79,6 +79,8 @@
   .pks { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 6px; } .pks button { flex: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-bottom: 3px solid var(--c, var(--line)); border-radius: 10px; padding: 7px 12px; cursor: pointer; } .pks button.on { background: #12324a; outline: 2px solid #3b8cff; }
   .pkg { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; max-height: 34vh; overflow-y: auto; } .pkg button { font: inherit; font-size: 17px; font-weight: 800; min-height: 46px; border: 0; border-radius: 10px; background: var(--c); color: #0b1220; cursor: pointer; direction: ltr; padding: 4px; word-break: break-all; } .pkg button.oth { background: var(--card2); color: var(--ink); border: 1px dashed var(--line); }
   .pkm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .pkm button { font: inherit; font-size: 16px; font-weight: 700; padding: 14px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--ink); cursor: pointer; }
+  .mq.svp { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 20px #0008; } .mq.svp .pkg { max-height: 24vh; }
+  .svp.hr .svnow { padding-right: 84px; } .svp.hl .svnow { padding-left: 84px; }
   .svfab { position: fixed; z-index: 60; width: 74px; height: 74px; border-radius: 50%; border: 3px solid #fff; background: radial-gradient(circle at 35% 30%, #4aa3ff, #1d5fd1); color: #fff; box-shadow: 0 8px 24px #000a; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; font: inherit; padding: 0; }
   .svfab.r { right: 16px; } .svfab.l { left: 16px; } .svfab b { font-size: 26px; line-height: 1; } .svfab small { font-size: 10px; font-weight: 800; direction: ltr; }
   .fano { position: fixed; inset: 0; z-index: 59; background: rgba(0,0,0,.45); animation: lbIn .12s ease; }
@@ -390,13 +392,12 @@ function svTable() {
       seq.map((i, k) => { const x = R[i], cur = on && SV.cur.i === i; return '<button class="pot ' + (x.s !== 'n' ? 'x ' : '') + (cur ? 'cur' : '') + '" style="--c:' + svCol(x.m) + '" data-p="' + ri + ',' + i + '"><em>' + (k + 1) + '</em>' + (x.s !== 'n' ? '<i>' + svIcon(x.s) + '</i>' : '') + '<span>' + esc(svShort(x.m).slice(0, 7)) + '</span></button>'; }).join('') +
       '<button class="potadd ' + (on && SV.cur.i < 0 ? 'cur' : '') + '" data-add="' + ri + '">+</button></div></div>'; }).join('');
   const c = SV.cur, cx = c.i >= 0 ? SV.rows[c.r][c.i] : null, pos = c.i >= 0 ? svSeq(c.r).indexOf(c.i) + 1 : null;
-  v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + '</span></div>' +
+  v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + '</span><button class="btn primary" id="svSave">' + T('svDone') + '</button></div>' +
     '<div class="svwalk"><span class="muted small">' + T('svOrder') + ':</span>' + SV.walk.order.map((ri, k) => '<span class="wk">' + (k + 1) + '. ' + T('svRow') + ' ' + (ri + 1) + ' ' + (SV.walk.dir[ri] === 'we' ? '→' : '←') + '</span>').join('') + '<button class="btn" id="svSetup">⚙ ' + T('svChange') + '</button><button class="btn" id="svHand">' + (HAND() === 'r' ? '✋ ' + T('svRight') : '🤚 ' + T('svLeft')) + '</button></div>' +
     (SV.setup ? svSetupHtml() : '') + rowsHtml +
-    '<div class="mq" id="svPanel"><div class="svnow">' + (cx ? '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + pos + '</b> <span class="nm2" style="--c:' + svCol(cx.m) + '">' + esc(cx.m) + '</span> ' + (cx.s !== 'n' ? svIcon(cx.s) + ' ' + svName(cx.s) : '') + '<button class="btn" id="svEdit">✎</button>' : '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · ' + T('svAddHere') + '</b> <span class="muted small">' + arrow(c.r) + '</span>') +
+    '<div class="mq svp h' + HAND() + '" id="svPanel"><div class="svnow">' + (cx ? '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + pos + '</b> <span class="nm2" style="--c:' + svCol(cx.m) + '">' + esc(cx.m) + '</span> ' + (cx.s !== 'n' ? svIcon(cx.s) + ' ' + svName(cx.s) : '') + '<button class="btn" id="svEdit">✎</button>' : '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · ' + T('svAddHere') + '</b> <span class="muted small">' + arrow(c.r) + '</span>') +
     '<span class="sp"></span><button class="btn" id="svPrev">‹</button><button class="btn" id="svNext">›</button></div>' +
-    (SV.mapping || SV.picking ? svPickerHtml() : '') +
-    '<button class="btn primary" id="svSave" style="width:100%;justify-content:center;margin-top:8px;font-size:17px;padding:12px">' + T('svDone') + ' (' + all.length + ' · ' + odd + ')</button></div>';
+    (SV.mapping || SV.picking ? svPickerHtml() : '') + '</div>';
   $('svBack').onclick = () => { if (SV.dirty && !confirm(T('svBackQ'))) return; SV.table = null; renderSurvey(); };
   $('svSetup').onclick = () => { SV.setup = SV.setup ? null : []; svTable(); };
   $('svHand').onclick = () => { store.set('hand', HAND() === 'r' ? 'l' : 'r'); svTable(); if (typeof monFab === 'function') monFab(); };
@@ -471,11 +472,12 @@ function svEditMenu() {
 /* the round button and its fan (right / left hand): the mark goes on the pot of now (while mapping – on the pot just added)
    and moves to the next pot */
 const FAN = [['n', 1], ['v_s', 1], ['v_w', 1], ['back', 1], ['st_s', 2], ['st_w', 2], ['mut', 2], ['odd', 2], ['pest', 3], ['dis', 3], ['def', 3], ['ph', 3]];
-function svFanOff() { const f = $('svFab'); if (f) f.remove(); const o = $('svFanO'); if (o) o.remove(); const m = $('monFab'); if (m) m.hidden = false; }
+function svFanOff() { const v = $('view'); if (v) v.style.paddingBottom = ''; const f = $('svFab'); if (f) f.remove(); const o = $('svFanO'); if (o) o.remove(); const m = $('monFab'); if (m) m.hidden = false; }
 function svFan() {
   const mf = $('monFab'); if (mf) mf.hidden = true;   // the monitor shortcut would cover the save button here
   let fab = $('svFab'); if (!fab) { fab = document.createElement('button'); fab.id = 'svFab'; document.body.appendChild(fab); }
-  const r = HAND() === 'r', pn = $('svPanel'), b = Math.max(18, Math.min(innerHeight * 0.55, pn ? pn.getBoundingClientRect().height + 14 : 18));
+  const r = HAND() === 'r', pn = $('svPanel'), ph = pn ? pn.getBoundingClientRect().height : 0, b = Math.max(18, ph - 30);
+  $('view').style.paddingBottom = (ph + 60) + 'px';   // the fixed panel must not hide the last row
   fab.className = 'svfab ' + (r ? 'r' : 'l'); fab.style.bottom = b + 'px';
   const tgt = svFanTarget(); fab.innerHTML = tgt ? '<b>' + svIcon(tgt.x.s) + '</b><small>' + esc(svShort(tgt.x.m).slice(0, 6)) + '</small>' : '<b>◎</b>';
   fab.onclick = () => { if ($('svFanO')) return $('svFanO').remove(); svFanOpen(); };
