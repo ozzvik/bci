@@ -484,6 +484,7 @@ function svFan() {
 }
 function svFanTarget() { const c = SV.cur; if (c.i >= 0) return { r: c.r, i: c.i, x: SV.rows[c.r][c.i], walk: true }; if (SV.last && SV.last.r === c.r) { const i = SV.rows[c.r].indexOf(SV.last.x); if (i >= 0) return { r: c.r, i, x: SV.last.x, walk: false }; } return null; }
 function svFanOpen() {
+  const old = $('svFanO'); if (old) old.remove();
   const tgt = svFanTarget(); if (!tgt) return toast(T('svPickFirst'));
   const fab = $('svFab'), fr = fab.getBoundingClientRect(), cx = fr.left + fr.width / 2, cy = fr.top + fr.height / 2, right = HAND() === 'r';
   const o = document.createElement('div'); o.id = 'svFanO'; o.className = 'fano';
