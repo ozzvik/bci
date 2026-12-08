@@ -381,10 +381,10 @@ const STEER = { days: null, sel: 0, at: 0 };
 async function loadSteer(force) {
   if (!isGrowRoom() || (!force && Date.now() - STEER.at < 5 * 60000)) return; STEER.at = Date.now();
   try {
-    const sub = (k) => mxGet('sm' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture', 9)).then((x) => x.soilMoisture || []).catch(() => []);
+    const sub = (k) => mxGet('smr' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture,runoffVolume', 9)).catch(() => ({}));   // the moisture + the drain (for the first-drain mark)
     const [e, p, sS, sN] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9')), sub('S'), sub('N')]);
     if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
-    await notesLoad(); STEER.days = steerDays(e.events, p.points, 8, { S: sS, N: sN });   // the notes first: a "restart of the scale" note cuts the readings
+    await notesLoad(); STEER.days = steerDays(e.events, p.points, 8, { S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [] });   // the notes first: a "restart of the scale" note cuts the readings
   } catch (err) { STEER.at = 0; }
   if (!SEL.on) render(); if ($('dSteer') && $('dSteer').open) steerCard();
 }
