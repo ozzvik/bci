@@ -361,19 +361,29 @@ async function loadIrr() {
   } catch (e) { IRR_AT = 0; }
   if (!SEL.on) render();
 }
+/* Eldar's plan as text: "15 06:46 6x20, 16 09:00 12x45 2026-12-09" (program, start, shots x every minutes, from date) */
+const planTxt = (P) => (P || []).map((x) => x.p + ' ' + x.at + ' ' + x.n + 'x' + x.every + (x.from ? ' ' + x.from : '')).join(', ');
+function planParse(t) {
+  t = String(t || '').trim(); if (!t) return [];
+  const out = []; for (const part of t.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean)) {
+    const m = /^(\d{1,3})\s+(\d{1,2}:\d{2})\s+(\d{1,2})\s*[x×*]\s*(\d{1,3})(?:\s+(\d{4}-\d{2}-\d{2}))?$/i.exec(part); if (!m) return false;
+    out.push({ p: +m[1], at: m[2].padStart(5, '0'), n: +m[3], every: +m[4], from: m[5] || '' }); }
+  return out;
+}
 async function irrTable() {
   const box = $('irrList');
   try {
     const rows = (await irrData(3)).slice().reverse();
-    const cfg = isManager() ? '<div class="tlf" style="margin-bottom:8px"><label>עציצים בקו<input id="irrPots" type="number" min="1" style="width:80px" value="' + IRR.pots + '"></label><label>תוכניות השקיה<input id="irrProgs" style="width:90px" value="' + IRR.progs.join(',') + '"></label><label title="מדידה של דקה עם כוס מדידה – שני הדוקרנים של העציץ יחד">ספיקה – העציץ על המשקל (מ״ל/דקה)<input id="irrFs" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).scale || '') + '"></label><label title="ממוצע של כמה עציצים רגילים – שני הדוקרנים יחד">ספיקה – עציץ רגיל (מ״ל/דקה)<input id="irrFa" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).avg || '') + '"></label><button class="btn" id="irrSave">שמור</button><span class="muted small" id="irrMsg"></span></div>' : '';
+    const cfg = isManager() ? '<div class="tlf" style="margin-bottom:8px"><label>עציצים בקו<input id="irrPots" type="number" min="1" style="width:80px" value="' + IRR.pots + '"></label><label>תוכניות השקיה<input id="irrProgs" style="width:90px" value="' + IRR.progs.join(',') + '"></label><label title="מדידה של דקה עם כוס מדידה – שני הדוקרנים של העציץ יחד">ספיקה – העציץ על המשקל (מ״ל/דקה)<input id="irrFs" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).scale || '') + '"></label><label title="ממוצע של כמה עציצים רגילים – שני הדוקרנים יחד">ספיקה – עציץ רגיל (מ״ל/דקה)<input id="irrFa" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).avg || '') + '"></label><label title="לכל תוכנית: מספר, שעת התחלה, כמה השקיות x כל כמה דקות, ומאיזה תאריך (לא חובה). למשל: 15 06:46 6x20, 16 09:00 12x45 2026-12-09">תוכנית אלדר (למוניטור: הבאה / נותרו)<input id="irrPlan" style="width:300px;direction:ltr" placeholder="15 06:46 6x20, 16 09:00 12x45" value="' + esc(planTxt(IRR.plan)) + '"></label><button class="btn" id="irrSave">שמור</button><span class="muted small" id="irrMsg"></span></div>' : '';
     box.className = ''; box.innerHTML = cfg + '<p class="muted small" style="margin:0 2px 8px">צפוי = מים בקו ÷ ' + IRR.pots + ' עציצים' + (IRR.flow && IRR.flow.scale > 0 && IRR.flow.avg > 0 ? ' × ' + fmt(IRR.flow.scale / IRR.flow.avg, 2) + ' (הספיקה של העציץ שעל המשקל מול עציץ רגיל)' : '') + '. נשאר = כמה עלה המשקל. הנקז מתחיל קצת אחרי ההשקיה, לכן במצע רטוב נשאר פחות. ~ = לא אמין: הטמפ׳ השתנתה ביותר ממעלה סביב ההשקיה, והמשקל זז איתה.</p>' + (rows.length ? '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>ליטר בקו</th><th>צפוי לעציץ</th><th>עלה במשקל</th><th>נשאר</th><th>נקז משוער</th><th>שינוי טמפ׳</th></tr></thead><tbody>' +
       rows.map((x) => '<tr><td>' + (x.ret != null && x.ret < IRR_LOW && !x.unsure ? '🔴' : '') + dm(x.t) + ' ' + hm(x.t) + '</td><td class="num">' + x.prog + '</td><td class="num">' + fmt(x.water * 1000) + '</td><td class="num">' + fmt(x.expS != null ? x.expS : x.exp) + ' מ״ל</td><td class="num">' + (x.gain != null ? fmt(Math.max(0, x.gain)) + ' g' : x.pend ? 'ממתין…' : '—') + '</td><td class="num' + (x.unsure ? ' muted' : '') + '">' + (x.ret != null ? (x.unsure ? '~' : '') + fmt(x.ret) + '%' : '—') + '</td><td class="num' + (x.unsure ? ' muted' : '') + '">' + (x.ret != null ? (x.unsure ? '~' : '') + fmt(Math.max(0, 100 - x.ret)) + '%' : '—') + '</td><td class="num muted">' + (x.dT != null ? fmt(x.dT, 1) + '°' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">אין השקיות מאלדר ב-3 הימים האחרונים</p>');
     if (cfg) $('irrSave').onclick = async () => {
       const pots = Math.round(+$('irrPots').value), progs = $('irrProgs').value.split(/[^\d]+/).map(Number).filter((x) => x > 0);
       if (!(pots > 0) || !progs.length) return $('irrMsg').textContent = 'בדוק את המספרים';
       $('irrMsg').textContent = 'שומר…';
-      const fs = +$('irrFs').value, fa = +$('irrFa').value, flow = fs > 0 && fa > 0 ? { scale: fs, avg: fa } : null;
-      try { await apiPost({ action: 'irrcfg', pots, progs, lights: IRR.lights, steer: IRR.steer, flow }); IRR = Object.assign({}, IRR, { pots, progs, flow }); store.set('irrcfg', IRR); delete MXC.eldar1; delete MXC.eldar3; IRR_AT = 0; loadIrr(); irrTable(); } catch (e) { $('irrMsg').textContent = 'לא נשמר – ' + e.message; }
+      const fs = +$('irrFs').value, fa = +$('irrFa').value, flow = fs > 0 && fa > 0 ? { scale: fs, avg: fa } : null, plan = planParse($('irrPlan').value);
+      if (plan === false) return $('irrMsg').textContent = 'תוכנית אלדר: כתוב כך – 15 06:46 6x20, 16 09:00 12x45';
+      try { await apiPost({ action: 'irrcfg', pots, progs, lights: IRR.lights, steer: IRR.steer, flow, plan }); IRR = Object.assign({}, IRR, { pots, progs, flow, plan }); store.set('irrcfg', IRR); delete MXC.eldar1; delete MXC.eldar3; IRR_AT = 0; loadIrr(); irrTable(); } catch (e) { $('irrMsg').textContent = 'לא נשמר – ' + e.message; }
     };
   } catch (e) { box.textContent = e.message; }
 }
@@ -408,7 +418,7 @@ function steerCard() {
   const d = D[Math.min(STEER.sel, D.length - 1)];
   const chips = '<div class="seg" style="flex-wrap:wrap;margin-bottom:8px">' + D.map((x, i) => '<button data-sd="' + i + '" class="' + (i === STEER.sel ? 'on' : '') + '">' + (i ? dm(x.L0) : 'היום') + '</button>').join('') + '</div>';
   const adv = STEER.sel === 0 ? steerAdvice(D) : null;
-  box.innerHTML = chips + (adv ? '<div class="card" style="margin:8px 0;padding:10px 12px;border-inline-start:4px solid var(--accent)"><b>💡 הצעות לזמני השקיה</b> <span class="muted small">· עכשיו ' + adv.phase + (adv.dry != null ? ' · ייבוש ' + fmt(adv.dry, 1) + '%' : '') + ' · מתעדכן לבד כל 2 דק׳</span><ul style="margin:6px 0 0;padding-inline-start:18px">' + adv.tips.map((x) => '<li class="small" style="margin:3px 0">' + x + '</li>').join('') + '</ul></div>' : '') + '<div id="steerChart"></div><div id="steerNotes"></div>' +
+  box.innerHTML = chips + (adv ? '<div class="card" style="margin:8px 0;padding:10px 12px;border-inline-start:4px solid var(--accent)"><b>💡 הצעות לזמני השקיה</b> <span class="muted small">· עכשיו ' + adv.phase + (adv.dry != null ? ' · ייבוש ' + fmt(adv.dry, 1) + '%' : '') + ' · מתעדכן לבד כל 2 דק׳</span>' + (() => { const PI = steerPhaseInfo(R.grow && R.grow.cycle); if (!PI) return ''; const n = PI.next; return '<div class="small" style="margin-top:6px">🧭 <b>' + esc(PI.cur.name) + ' – ' + esc(PI.cur.mode) + ':</b> ' + esc(PI.cur.note) + (n ? '<br>⏭ <b>' + esc(n.name) + '</b> ' + (n.inDays <= 0 ? 'מתחיל היום' : 'בעוד ' + n.inDays + ' ימים') + ' – ' + esc(n.mode) + ': בין השקיות ' + n.tgt.p2.join('–') + '%, לילה ' + n.tgt.p3.join('–') + '%, ראשונה ' + n.tgt.first + ' דק׳ אחרי הדלקה, אחרונה ' + n.tgt.last + ' ש׳ לפני כיבוי' : '') + '</div>'; })() + '<ul style="margin:6px 0 0;padding-inline-start:18px">' + adv.tips.map((x) => '<li class="small" style="margin:3px 0">' + x + '</li>').join('') + '</ul></div>' : '') + '<div id="steerChart"></div><div id="steerNotes"></div>' +
     steerTable(D) + '<div class="links" style="margin-top:8px"><button class="btn" id="stCsvDays">⬇ CSV – הימים</button><button class="btn" id="stCsvDay">⬇ CSV – משקל היום שנבחר</button></div>' + steerSettings();
   box.querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { STEER.sel = +b.dataset.sd; steerCard(); });
   steerChart($('steerChart'), d, adv); steerWire();
