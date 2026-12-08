@@ -108,6 +108,8 @@ function steerDays(events, points, nDays, subs) {
       const top = Math.max(...L.filter((p) => p[0] >= L0 && p[0] <= N0).map((p) => p[1]).concat([0])) || Math.max(...L.map((p) => p[1])); D.sub[k] = { top, raw: L, pts: L.map((p) => [p[0], (top - p[1]) / top * 100]) }; });
     D.jump = D.steps.some((x) => !x.water) || P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 40 * 60000 && Math.abs(p.w - P[i - 1].w) > Math.max(120, ref * 0.05) && !S.some((t) => t > P[i - 1].t - 5 * 60000 && t < p.t));   // a gap in the data with irrigations in it is water, not a jump
     D.low = mn(wIn(L0, Math.min(N0, Date.now())));
+    // the first drain of the day: the first runoff Seymour's drain trays measured after the first irrigation (S = coco, N = rockwool)
+    D.drain = {}; ['S', 'N'].forEach((k) => { const f = (SM['rv' + k] || []).find((p) => p[1] > 0 && p[0] >= shots[0] && p[0] < N0 - 2 * 3600000); if (f) D.drain[k] = f[0]; });
     out.unshift(D);
   }
   return out;
@@ -203,6 +205,9 @@ function steerChart(el, d, adv, o) {
   niceTicks(Math.max(0, top), bot, 4).forEach((v) => { const y = Y(v); s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--grid,#ffffff14)"/><text x="' + (L - 4) + '" y="' + y.toFixed(1) + '" dy="3.5" text-anchor="end" style="fill:var(--muted);font-size:10px">' + v + '%</text>'; });
   s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="var(--ink,#e8eef7)" opacity=".7"/><text x="' + (L + 3) + '" y="' + (Y(0) - 3).toFixed(1) + '" style="fill:var(--ink,#e8eef7);font-size:10px;font-weight:700">מלא</text>';
   for (let t = Math.ceil(t0 / 7200000) * 7200000; t <= t1; t += (today ? 2 : 3) * 3600000) s += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + hm(t) + '</text>';
+  // the first drain of the day (Seymour's trays): a coloured line + the time at the bottom of the chart
+  Object.keys(d.drain || {}).forEach((k, i) => { const t = d.drain[k]; if (t < t0 || t > t1) return; const x = X(t), col = SUB_COL[k], yb = H - B - 6 - i * 17, lab = '🚰 נקז ' + (k === 'S' ? 'קוקוס' : 'צמר') + ' ' + hm(t);
+    s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="2"/><rect x="' + (x - 46).toFixed(1) + '" y="' + (yb - 11) + '" width="92" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
   // the irrigations: blue drops at the top
   d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#3b8cff" stroke-width="1" opacity=".35"/><text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
   // the substrate sensors (thin): % below their highest reading of the day
@@ -226,13 +231,14 @@ function steerChart(el, d, adv, o) {
       '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">עכשיו ' + f1(Math.max(0, vn)) + '%</text>';
   }
   s += '</svg>';
-  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (0% = מלא, ' + fmt(fc) + ' גרם' + (d.fcRef ? ' – לפי הימים הקודמים' : '') + '; למטה = יבש יותר) ' + Object.keys(d.sub || {}).map((k) => ' · <span style="color:' + SUB_COL[k] + '">━ ' + SUB_NAME[k] + '</span>').join('') + (Object.keys(d.sub || {}).length ? ' (חיישני המצע מותאמים לסקאלה של המשקל – רואים אם הם הולכים יחד)' : '') + ' · 💧 = השקיה · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
+  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (0% = מלא, ' + fmt(fc) + ' גרם' + (d.fcRef ? ' – לפי הימים הקודמים' : '') + '; למטה = יבש יותר) ' + Object.keys(d.sub || {}).map((k) => ' · <span style="color:' + SUB_COL[k] + '">━ ' + SUB_NAME[k] + '</span>').join('') + (Object.keys(d.sub || {}).length ? ' (חיישני המצע מותאמים לסקאלה של המשקל – רואים אם הם הולכים יחד)' : '') + ' · 💧 = השקיה · 🚰 = הנקז הראשון במגשי Seymour · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
   if (o.noChips) { el.innerHTML = s; return; }
   if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; return; }
   const live = today && adv && adv.phase !== 'P3';
   el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px">' +
     '<span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span>' +
     '<span class="chip"><span>ראשונה</span>' + hm(d.shots[0]) + ' · ' + Math.round(d.first) + ' דק׳ אחרי הדלקה (יעד ' + tg.first + ')</span>' +
+    ['S', 'N'].filter((k) => (d.drain || {})[k]).map((k) => '<span class="chip"><span>נקז ראשון ' + (k === 'S' ? 'קוקוס' : 'צמר סלעים') + '</span>' + hm(d.drain[k]) + ' · ' + Math.round((d.drain[k] - d.shots[0]) / 60000) + ' דק׳ אחרי ההשקיה הראשונה</span>').join('') +
     (d.p1 ? '<span class="chip"><span>P1</span>' + d.p1.shots + ' השקיות' + (adv && adv.phase === 'P1' ? ' עד עכשיו' : ' עד שהתמלא') + '</span>' : '') +
     '<span class="chip"><span>P2</span>' + (d.p2 && d.p2.max != null ? fmt(d.p2.max, 1) + '% (יעד ' + tg.p2[0] + '–' + tg.p2[1] + ')' : 'עוד לא') + '</span>' +
     '<span class="chip"><span>' + (live ? 'אחרונה עד עכשיו' : 'אחרונה') + '</span>' + hm(last) + (live ? '' : ' · ' + fmt(d.last, 1) + ' ש׳ לפני כיבוי (יעד ' + tg.last + ')') + '</span>' +
