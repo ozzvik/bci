@@ -164,6 +164,7 @@ function momApply(j) { D.mothers = j.mothers || []; D.notes = (j.notes || []).so
 async function load(force) {
   if (!D.mothers.length) { const c = store.get('momData'); if (c && c.mothers) { try { momApply(c); if (!SV.table) render(); } catch (e) {} } }
   try {
+    svLoad().catch(() => {});   // the survey too, for the ranking and each mother's page
     const j = await api('action=mothers'); try { store.set('momData', { mothers: j.mothers, notes: (j.notes || []).map((n) => Object.assign({}, n, { thumb: undefined, img: undefined })), cycle: j.cycle }); } catch (e) {} D.mothers = j.mothers || []; D.notes = (j.notes || []).sort((a, b) => b.t - a.t); D.cycle = j.cycle || null;
     $('sub').textContent = D.mothers.filter((m) => !m.retired).length + ' · ' + D.notes.length + ' ' + T('notes');
     render();
@@ -204,6 +205,9 @@ function openMother(id, area) {
     '<div class="acts"><button class="tg" id="shPh">' + T('photo') + '</button><button class="tg" id="shV">' + T('voice') + '</button></div>' +
     '<input type="file" accept="image/*" capture="environment" id="shFile" hidden>' +
     '<textarea class="note" id="shT" placeholder="' + T('typed') + '"></textarea><div id="shVc" style="margin-top:6px"></div>' +
+    (() => { const q = svByMother()[m.id.toLowerCase()]; if (!q) return ''; const pc = (a) => Math.round(a / q.n * 100) + '%';
+      return '<div class="tsec">📋 ' + T('survey').replace(/^\S+\s/, '') + '</div><div class="small" style="line-height:1.7">' + q.n + ' ' + T('svPlants') + ' · 💪 ' + pc(q.s) + ' · 🥀 ' + pc(q.w) + ' · 📏 ' + pc(q.ss) + ' · 🔻 ' + pc(q.sw) + ' · ⚠️ ' + pc(q.x) +
+        (q.marks.length ? '<br>' + q.marks.map((x) => { const [tb, rw, ps] = x.pos.split('|'); return svIcon(x.s) + ' ' + svName(x.s) + ' – ' + T('svTitle') + ' ' + tb + ' · ' + T('svRow') + ' ' + rw + ' · #' + ps + (x.note ? ' · ' + esc(x.note) : ''); }).join('<br>') : '') + '</div>'; })() +
     '<div class="tsec">' + T('last') + '</div><div class="tl" id="shL">' + notesHtml(mine.slice(0, 8)) + '</div>' +
     (mine.length > 8 ? '<button class="btn" id="shAll" style="margin-top:8px">' + T('profile') + ' (' + mine.length + ')</button>' : '') +
     '<div class="sbar"><button class="btn primary" id="shS" disabled>' + T('pick') + '</button></div></div>';
@@ -352,6 +356,7 @@ async function svLoad(force) {
 async function svFetch() {
   const j = await api('action=survey'); SV.data = j; SV.at = Date.now(); try { store.set('svData', j); } catch (e) {}
   if (D.view === 'survey' && !SV.table && $('view').querySelector('.tbl')) renderSurvey();
+  if (D.view === 'rank') renderRank();   // the ranking was drawn from the kept copy – now with the fresh survey
   return j;
 }
 /* the table being worked on is kept in the phone after every tap: closing the app, a call, no reception – nothing is lost */
@@ -538,7 +543,9 @@ async function svSave() {
 }
 /* the survey per mother (the newest state of every pot of this cycle): plants, % strong / weak / unusual */
 function svByMother() {
-  const o = {}; Object.values((SV.data && SV.data.last) || {}).forEach((x) => { const k = x.m.toLowerCase(); const r = o[k] || (o[k] = { n: 0, s: 0, w: 0, x: 0 }); r.n++; if (x.s === 'v_s') r.s++; else if (x.s === 'v_w') r.w++; else if (x.s !== 'n' && x.s !== 'st_s' && x.s !== 'st_w') r.x++; });
+  const o = {}; Object.entries((SV.data && SV.data.last) || {}).forEach(([pos, x]) => { const k = x.m.toLowerCase(); const r = o[k] || (o[k] = { n: 0, s: 0, w: 0, ss: 0, sw: 0, x: 0, marks: [] }); r.n++;
+    if (x.s === 'v_s') r.s++; else if (x.s === 'v_w') r.w++; else if (x.s === 'st_s') r.ss++; else if (x.s === 'st_w') r.sw++; else if (x.s !== 'n') r.x++;
+    if (x.s !== 'n') r.marks.push({ pos, s: x.s, note: x.note, t: x.t, who: x.who }); });
   return o;
 }
 
@@ -559,8 +566,8 @@ function renderRank() {
   const L = scores().filter((s) => !D.strain || s.m.strain === D.strain).sort((a, b) => { const x = key(a), y = key(b); return (y == null ? -99 : y) - (x == null ? -99 : x); });
   const th = (k, l) => '<th data-s="' + k + '">' + l + (D.sort === k ? ' ▾' : '') + '</th>';
   $('view').innerHTML = '<div class="ctx"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select>' +
-    '<button class="btn" id="lbl">' + T('labels') + '</button><button class="btn" id="exCsv">' + T('exCsv') + '</button><button class="btn" id="exWa">' + T('exWa') + '</button></div><div class="wrapx"><table class="rk"><thead><tr><th>' + T('mother') + '</th>' + th('fl', T('scFl')) + th('gv', T('scGrowV')) + th('st', T('scSt')) + th('mom', T('scMom')) + th('root', T('rooting')) + th('iss', T('issues')) + th('n', T('notes')) + th('svn', '📋 ' + T('svPlants')) + '<th>' + T('svStrong') + '</th><th>' + T('svWeak') + '</th><th>' + T('svAb') + '</th></tr></thead><tbody>' +
-    L.map((s) => '<tr data-m="' + esc(s.m.id) + '"><td><span class="nm">' + esc(s.m.id) + '</span><br><small class="muted">' + esc(s.m.strain) + '</small></td><td>' + scCell(s.fl) + '</td><td>' + scCell(s.gv) + '</td><td>' + scCell(s.st || []) + '</td><td>' + scCell(s.mom) + '</td><td>' + (s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '—') + '</td><td>' + (s.iss || '—') + '</td><td>' + s.n + '</td>' + (() => { const q = SVM[s.m.id.toLowerCase()]; return q ? '<td>' + q.n + '</td><td>' + pc(q.s, q.n) + '</td><td>' + pc(q.w, q.n) + '</td><td>' + pc(q.x, q.n) + '</td>' : '<td>—</td><td></td><td></td><td></td>'; })() + '</tr>').join('') +
+    '<button class="btn" id="lbl">' + T('labels') + '</button><button class="btn" id="exCsv">' + T('exCsv') + '</button><button class="btn" id="exWa">' + T('exWa') + '</button></div><div class="wrapx"><table class="rk"><thead><tr><th>' + T('mother') + '</th>' + th('fl', T('scFl')) + th('gv', T('scGrowV')) + th('st', T('scSt')) + th('mom', T('scMom')) + th('root', T('rooting')) + th('iss', T('issues')) + th('n', T('notes')) + th('svn', '📋 ' + T('svPlants')) + '<th>💪 ' + T('svStrong') + '</th><th>🥀 ' + T('svWeak') + '</th><th>📏+</th><th>🔻</th><th>⚠️ ' + T('svAb') + '</th></tr></thead><tbody>' +
+    L.map((s) => '<tr data-m="' + esc(s.m.id) + '"><td><span class="nm">' + esc(s.m.id) + '</span><br><small class="muted">' + esc(s.m.strain) + '</small></td><td>' + scCell(s.fl) + '</td><td>' + scCell(s.gv) + '</td><td>' + scCell(s.st || []) + '</td><td>' + scCell(s.mom) + '</td><td>' + (s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '—') + '</td><td>' + (s.iss || '—') + '</td><td>' + s.n + '</td>' + (() => { const q = SVM[s.m.id.toLowerCase()]; return q ? '<td>' + q.n + '</td><td>' + pc(q.s, q.n) + '</td><td>' + pc(q.w, q.n) + '</td><td>' + pc(q.ss, q.n) + '</td><td>' + pc(q.sw, q.n) + '</td><td>' + pc(q.x, q.n) + '</td>' : '<td>—</td><td></td><td></td><td></td><td></td><td></td>'; })() + '</tr>').join('') +
     '</tbody></table></div><p class="muted small">' + T('scoreHelp') + '</p>';
   $('view').querySelectorAll('th[data-s]').forEach((h) => { h.onclick = () => { D.sort = h.dataset.s; renderRank(); }; });
   $('view').querySelectorAll('tr[data-m]').forEach((r) => { r.onclick = () => openMother(r.dataset.m, 'mom'); });
@@ -571,9 +578,9 @@ function renderRank() {
 /* the ranking out: a CSV file (Excel, with Hebrew) or a short text to WhatsApp */
 const rv = (a) => { const v = avg(a); return v == null ? '' : (Math.round(v * 10) / 10).toFixed(1); };
 function rankCsv(L, SVM) {
-  const H = [T('mother'), 'Strain', T('scFl'), T('scGrowV'), T('scSt'), T('scMom'), T('rooting'), T('issues'), T('notes'), T('svPlants'), T('svStrong'), T('svWeak'), T('svAb')];
+  const H = [T('mother'), 'Strain', T('scFl'), T('scGrowV'), T('scSt'), T('scMom'), T('rooting'), T('issues'), T('notes'), T('svPlants'), T('svStrong'), T('svWeak'), 'Stretch +', 'Stretch −', T('svAb')];
   const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '';
-  const rows = L.map((s) => { const v = SVM[s.m.id.toLowerCase()]; return [s.m.id, s.m.strain, rv(s.fl), rv(s.gv), rv(s.st || []), rv(s.mom), s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '', s.iss || '', s.n, v ? v.n : '', v ? pc(v.s, v.n) : '', v ? pc(v.w, v.n) : '', v ? pc(v.x, v.n) : '']; });
+  const rows = L.map((s) => { const v = SVM[s.m.id.toLowerCase()]; return [s.m.id, s.m.strain, rv(s.fl), rv(s.gv), rv(s.st || []), rv(s.mom), s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '', s.iss || '', s.n, v ? v.n : '', v ? pc(v.s, v.n) : '', v ? pc(v.w, v.n) : '', v ? pc(v.ss, v.n) : '', v ? pc(v.sw, v.n) : '', v ? pc(v.x, v.n) : '']; });
   const csv = '\ufeff' + [H].concat(rows).map((r) => r.map(q).join(',')).join('\r\n'), ctx = growCtx();
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'mothers_rank_' + dayKey(Date.now()) + (D.strain ? '_' + D.strain : '') + '.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
