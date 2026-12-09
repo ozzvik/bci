@@ -176,35 +176,57 @@ function draw() {
   $('al').innerHTML = al.length ? al.slice(0, 6).map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') : '<span class="ok">✓ הכול תקין</span>';
   $('up').textContent = 'עודכן ' + hm(Date.now());
 }
+/* the photos: shown at once from the last ones kept in this screen, then the new ones */
+function showPhotos(j) {
+  (j.cams || []).slice(0, 2).forEach((cam, i) => { const x = (j.latest || [])[i], el = $('c' + i), age = x ? Date.now() - Date.parse(x.at) : 0;
+    el.innerHTML = x && x.b64 ? '<img src="data:image/jpeg;base64,' + x.b64 + '" alt=""><div class="cap"><span>📷 ' + esc(cam) + '</span><span class="' + (age > 45 * 60000 ? 'old' : '') + '">' + hm(Date.parse(x.at)) + ' · ' + ago(Date.parse(x.at)) + '</span></div>' : '<div class="em">' + esc(cam) + ' – אין תמונה</div>'; });
+  if ((j.cams || []).length < 2) $('c1').hidden = true;
+}
 async function photos() {
-  try {
-    const j = await api('action=growphotos&days=1&w=1280'); M.gp = j;
-    (j.cams || []).slice(0, 2).forEach((cam, i) => { const x = (j.latest || [])[i], el = $('c' + i), age = x ? Date.now() - Date.parse(x.at) : 0;
-      el.innerHTML = x && x.b64 ? '<img src="data:image/jpeg;base64,' + x.b64 + '" alt=""><div class="cap"><span>📷 ' + esc(cam) + '</span><span class="' + (age > 45 * 60000 ? 'old' : '') + '">' + hm(Date.parse(x.at)) + ' · ' + ago(Date.parse(x.at)) + '</span></div>' : '<div class="em">' + esc(cam) + ' – אין תמונה</div>'; });
-    if ((j.cams || []).length < 2) $('c1').hidden = true;
-  } catch (e) {}
+  try { const j = await api('action=growphotos&days=1&w=1280'); M.gp = j; showPhotos(j); try { store.set('monPhotos', { at: Date.now(), j: { cams: j.cams, latest: (j.latest || []).slice(0, 2) } }); } catch (e) {} } catch (e) {}
+}
+/* the screen opens at once with the numbers it showed last time (kept in this screen, up to 12 h old), then everything comes in
+   together and each part is drawn as soon as it arrives – nothing waits for anything else */
+let DRAW_T = null;
+function redraw() { clearTimeout(DRAW_T); DRAW_T = setTimeout(() => { lightPick(); try { steer(); } catch (e) {} try { draw(); } catch (e) {} try { drawSteer(); } catch (e) {} }, 200); }
+function lightPick() {
+  const o = M.lour, y = M.lsey; M.dli = null; M.ppfd = null; M.dliSrc = ''; M.ppfdAvg = null;
+  if (o) { M.dli = o.dli; M.ppfd = o.ppfd; M.dliSrc = 'החיישן שלנו'; }
+  else if (y) { M.dli = y.dli; M.ppfd = y.ppfd; M.ppfdAvg = y.avg; M.dliSrc = 'Seymour'; }
+}
+function snapSave() { try { store.set('monSnap', { at: Date.now(), IRR, SD: { pw: SD.pw, subs: SD.subs }, M: { st: M.st, grow: M.grow, ev: M.ev, fills: M.fills, sey: M.sey, hb: M.hb, sw: M.sw, lour: M.lour, lsey: M.lsey, co2: M.co2 } }); } catch (e) {} }
+function snapRestore() {
+  try { const p = store.get('monPhotos'); if (p && Date.now() - p.at < 12 * 3600000) showPhotos(p.j); } catch (e) {}
+  try { const s = store.get('monSnap'); if (!s || Date.now() - s.at > 12 * 3600000) return; Object.assign(M, s.M); if (s.IRR) IRR = s.IRR; SD.pw = s.SD.pw; SD.subs = s.SD.subs;
+    lightPick(); steer(); draw(); drawSteer(); $('up').textContent = 'נתונים מ-' + hm(s.at) + ' · מתעדכן…'; } catch (e) {}
 }
 async function load() {
-  await Promise.all([
-    api('action=stations').then((j) => { M.st = j; }).catch(() => {}),
-    api('action=grow&days=1').then((j) => { M.grow = j; if (!M.fp) { M.fp = 1; feedPlanPush(j.cycle); } }).catch(() => {}),
-    api('action=eldar&days=9').then((j) => { M.ev = j.events || []; if (j.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, j.irr); store.set('irrcfg', IRR); } }).catch(() => {}),
-    (Date.now() - SD.at > 5 * 60000 ? Promise.all([api('action=plantweight&days=9'), ...['S', 'N'].map((k) => seyKeys(SEY_DRAIN[k], 'soilMoisture,runoffVolume', 9).catch(() => ({}))), steerEcSubs(9)]).then(([p, sS, sN, ec]) => { SD.pw = p.points || []; SD.subs = Object.assign({ S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [] }, ec); SD.at = Date.now(); }) : Promise.resolve()).catch(() => {}),
-    // Seymour's air sensor in the room (Climate2 / AirSEN1009 – the one the climate controller works by), 5-min averages
-    api('action=seyraw&id=' + SEY_CLIM + '&keys=airTemperature,airHumidity&days=1&iv=5').then((j) => { const d = j.data || {}, a = (d.airTemperature || []).filter((p) => p[1] != null).pop(), b = (d.airHumidity || []).filter((p) => p[1] != null).pop(); M.sey = a && b ? { t: Math.max(a[0], b[0]), temp: +a[1], rh: +b[1], vpd: vpdOf(+a[1], +b[1]) } : null; }).catch(() => {}),
-    eldarLoad(4).then((B) => { M.fills = B; }).catch(() => {}),
-    api('action=feedalerts').then((j) => { M.hb = j.eldar || null; M.sw = j.sw || null; }).catch(() => {}),
-    notesLoad().catch(() => {}),
-  ]);
-  // the light: our light sensor while it reports (last reading < 30 min), otherwise Seymour's (Climate2 – PAR)
-  M.dli = null; M.ppfd = null; M.dliSrc = '';
-  try { const s = ((M.st && M.st.stations) || []).find((x) => !x.hidden && x.sensors && x.sensors[1] && (!ROOM || String(x.room || '') === ROOM)); if (s) { const pts = (await stSensor(s.id, 1, 0, 2)).filter((p) => p[1] != null && isFinite(p[1])), lp = pts[pts.length - 1]; if (lp && Date.now() - lp[0] < 30 * 60000) { M.dli = dliSum(pts, Date.now() - DAY, Date.now()); M.ppfd = lp[1]; M.dliSrc = 'החיישן שלנו'; } } } catch (e) {}
-  if (M.dli == null) try { const pts = ((await seyKeys(SEY_CLIM, 'PAR', 2)).PAR || []).filter((p) => p[1] != null && isFinite(p[1])), lp = pts[pts.length - 1]; if (lp) { M.dli = dliSum(pts, Date.now() - DAY, Date.now()); M.ppfd = Date.now() - lp[0] < 30 * 60000 ? lp[1] : null; M.dliSrc = 'Seymour'; } } catch (e) {}
-  // PPFD: the average while the lights are on today (readings above 20 µmol)
-  M.ppfdAvg = null; try { const d0 = new Date().setHours(0, 0, 0, 0), src = M.dliSrc === 'Seymour' ? (await seyKeys(SEY_CLIM, 'PAR', 2)).PAR || [] : []; const v = src.filter((p) => p[0] >= d0 && p[1] > 20).map((p) => +p[1]); if (v.length) M.ppfdAvg = v.reduce((a, b) => a + b, 0) / v.length; } catch (e) {}
+  const L = [], P = (p) => L.push(p.then(redraw).catch(() => {}));
+  P(api('action=stations').then(async (j) => { M.st = j; redraw();
+    // our light sensor only when its station reported in the last 30 min (a station that stopped would make everyone wait)
+    const s = ((j && j.stations) || []).find((x) => !x.hidden && x.sensors && x.sensors[1] && (!ROOM || String(x.room || '') === ROOM)); M.lour = null;
+    if (s && s.last && Date.now() - Date.parse(s.last) < 30 * 60000) { const pts = (await stSensor(s.id, 1, 0, 2)).filter((p) => p[1] != null && isFinite(p[1])), lp = pts[pts.length - 1];
+      if (lp && Date.now() - lp[0] < 30 * 60000) M.lour = { dli: dliSum(pts, Date.now() - DAY, Date.now()), ppfd: lp[1] }; } }));
+  P(api('action=grow&days=1').then((j) => { M.grow = j; if (!M.fp) { M.fp = 1; setTimeout(() => feedPlanPush(j.cycle), 90000); } }));   // the feeding plan later – not in the way of the screen
+  P(api('action=eldar&days=9').then((j) => { M.ev = j.events || []; if (j.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, j.irr); store.set('irrcfg', IRR); } }));
+  if (Date.now() - SD.at > 5 * 60000) P(Promise.all([api('action=plantweight&days=9'), ...['S', 'N'].map((k) => seyKeys(SEY_DRAIN[k], 'soilMoisture,runoffVolume', 9).catch(() => ({}))), steerEcSubs(9)]).then(([p, sS, sN, ec]) => { SD.pw = p.points || []; SD.subs = Object.assign({ S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [] }, ec); SD.at = Date.now(); }));
+  // Seymour's air sensor in the room (Climate2 / AirSEN1009 – the one the climate controller works by), 5-min averages
+  P(api('action=seyraw&id=' + SEY_CLIM + '&keys=airTemperature,airHumidity&days=1&iv=5').then((j) => { const d = j.data || {}, a = (d.airTemperature || []).filter((p) => p[1] != null).pop(), b = (d.airHumidity || []).filter((p) => p[1] != null).pop(); M.sey = a && b ? { t: Math.max(a[0], b[0]), temp: +a[1], rh: +b[1], vpd: vpdOf(+a[1], +b[1]) } : null; }));
+  P(eldarLoad(4).then((B) => { M.fills = B; }));
+  P(api('action=feedalerts').then((j) => { M.hb = j.eldar || null; M.sw = j.sw || null; }));
+  P(notesLoad());
+  // the light of Seymour (used when our sensor does not report): DLI, now, and the average while lit today
+  P(seyKeys(SEY_CLIM, 'PAR', 2).then((D) => { const pts = (D.PAR || []).filter((p) => p[1] != null && isFinite(p[1])), lp = pts[pts.length - 1]; if (!lp) { M.lsey = null; return; }
+    const d0 = new Date().setHours(0, 0, 0, 0), v = pts.filter((p) => p[0] >= d0 && p[1] > 20).map((p) => +p[1]);
+    M.lsey = { dli: dliSum(pts, Date.now() - DAY, Date.now()), ppfd: Date.now() - lp[0] < 30 * 60000 ? lp[1] : null, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }; }));
   // CO₂ from Seymour (the room's climate sensor): now + the average while the lights were on today
-  M.co2 = null; try { const pts = (await seyIn1(1, 'co2')).filter((p) => p[1] != null && isFinite(p[1])), lp = pts[pts.length - 1]; if (lp) { const Lt = lightsOf(), d0 = new Date().setHours(0, 0, 0, 0), a0 = d0 + hm2min(Lt.on) * 60000, a1 = d0 + hm2min(Lt.off) * 60000, v = pts.filter((p) => p[0] >= a0 && p[0] < a1).map((p) => +p[1]); M.co2 = { v: +lp[1], t: lp[0], fresh: Date.now() - lp[0] < 30 * 60000, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }; } } catch (e) {}
-  steer(); draw(); drawSteer();
+  P(seyIn1(1, 'co2').then((P0) => { const pts = P0.filter((p) => p[1] != null && isFinite(p[1])), lp = pts[pts.length - 1]; if (!lp) { M.co2 = null; return; }
+    const Lt = lightsOf(), d0 = new Date().setHours(0, 0, 0, 0), a0 = d0 + hm2min(Lt.on) * 60000, a1 = d0 + hm2min(Lt.off) * 60000, v = pts.filter((p) => p[0] >= a0 && p[0] < a1).map((p) => +p[1]);
+    M.co2 = { v: +lp[1], t: lp[0], fresh: Date.now() - lp[0] < 30 * 60000, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }; }));
+  await Promise.all(L);
+  clearTimeout(DRAW_T); lightPick(); try { steer(); } catch (e) {} draw(); drawSteer(); snapSave();
+  // the time-lapse packs are prepared on the server while this screen is open (every ~10 min)
+  if (!M.tlw || Date.now() - M.tlw > 10 * 60000) { M.tlw = Date.now(); fetch(API + '?action=tlpackwarm&t=' + Date.now()).catch(() => {}); }
 }
 /* crop steering of today: the phases, the full weight, the targets, now, and the suggested irrigation times */
 function steer() {
@@ -225,7 +247,7 @@ function drawSteer() {
     (A ? '<span>אחרונה מומלצת <b>~' + hm(A.lastAt) + '</b></span>' : '');
 }
 addEventListener('resize', () => { clearTimeout(window.__rs); window.__rs = setTimeout(drawSteer, 300); });
-load(); photos();
+snapRestore(); load(); photos();
 setInterval(() => { for (const k in MXC) delete MXC[k]; load(); }, 60000);           // the numbers every minute
 setInterval(photos, 5 * 60000);                                                  // the photos every 5 minutes
 setTimeout(() => location.reload(), 6 * 3600000);                                // a fresh page every 6 hours (new app versions too)
