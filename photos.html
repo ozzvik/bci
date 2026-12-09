@@ -129,6 +129,31 @@ async function camList(dev, from, to, hour) {
 }
 // two cameras: each photo of the first one with the photo of the second taken within 10 minutes
 function pairUp(A, B) { const out = [], Bs = B.slice().sort((x, y) => x.t - y.t); let j = 0; A.forEach((p) => { while (j + 1 < Bs.length && Math.abs(Bs[j + 1].t - p.t) <= Math.abs(Bs[j].t - p.t)) j++; if (Bs[j] && Math.abs(Bs[j].t - p.t) <= 10 * 60000) out.push({ id: p.id, id2: Bs[j].id, t: p.t, at: p.at }); }); return out; }
+/* the time-lapse from the server's ready day packs (all the photos of the lit hours of a day, 480 px): one request per camera per
+   day, 4 at a time, kept in the phone – a day that is over never comes down again. k = every k-th photo (long ranges). */
+async function packList(dev, from, to, k, say) {
+  const days = []; for (let d = new Date(from + 'T12:00:00'); dayKey(d.getTime()) <= to; d.setDate(d.getDate() + 1)) days.push(dayKey(d.getTime()));
+  const today = dayKey(Date.now()), out = {}, key = (d) => 'P|' + dev + '|' + d + '|' + k;
+  const kept = await fdbGet(days.map(key));
+  days.forEach((d) => { const c = kept[key(d)]; if (c && (c.done || (d === today && Date.now() - c.got < 10 * 60000))) out[d] = c.frames; });
+  // the days still missing: 5 days per request, all the requests at once
+  const miss = days.filter((d) => !out[d]), groups = []; let got = days.length - miss.length;
+  for (let i = 0; i < miss.length; ) { const g = [miss[i]]; while (g.length < 5 && miss[i + g.length] && Date.parse(miss[i + g.length]) - Date.parse(g[g.length - 1]) === DAY) g.push(miss[i + g.length]); groups.push(g); i += g.length; }
+  say && say('טוען ' + dev + ' · ' + got + ' / ' + days.length + ' ימים');
+  await Promise.all(groups.map(async (g) => {
+    const j = await tlTry(() => api('action=tlpack&cam=' + encodeURIComponent(dev) + '&from=' + g[0] + '&to=' + g[g.length - 1] + '&k=' + k), (m) => say && say(m)), put = {};
+    g.forEach((d) => { const x = (j.days || {})[d] || { done: false, frames: [] }; out[d] = x.frames || []; put[key(d)] = { done: x.done, got: Date.now(), frames: out[d] }; });
+    fdbPut(put); got += g.length; say && say('טוען ' + dev + ' · ' + got + ' / ' + days.length + ' ימים');
+  }));
+  const L = []; days.forEach((d) => (out[d] || []).forEach((f) => { S.frames[640 + f.id] = 'data:image/jpeg;base64,' + f.b64; L.push({ id: f.id, at: f.at, t: Date.parse(f.at) }); }));
+  return L;
+}
+async function packItems(cam, from, to, say) {
+  const nd = Math.round((new Date(to) - new Date(from)) / DAY) + 1, both = cam === 'join' || cam === 'alt', k = Math.max(1, Math.ceil(nd * 48 / MAXF));
+  if (!both) return packList(cam, from, to, k, say);
+  const [A, B] = await Promise.all([packList(S.cams[0], from, to, k, say), packList(S.cams[1], from, to, k, say)]);
+  return pairUp(A, B);
+}
 async function items(cam, from, to, hour) {
   if (cam !== 'join' && cam !== 'alt') return camList(cam, from, to, hour);
   const [A, B] = await Promise.all([camList(S.cams[0], from, to, hour), camList(S.cams[1], from, to, hour)]);
@@ -323,7 +348,8 @@ async function loadTl() {
   try {
     const t0 = new Date(from + 'T00:00:00').getTime();
     const envP = Promise.all([growAround(t0), seyAround(t0)]).catch(() => [null, null]);   // the room data comes in while the photos load
-    let list = await items($('tCam').value, from, to, hour), note = [];
+    const packs = all;   // every photo of a range → the server's day packs (lit hours only, so no dark-hours check)
+    let list = packs ? await packItems($('tCam').value, from, to, (m) => { $('tMsg').textContent = m; }) : await items($('tCam').value, from, to, hour), note = [];
     if (!list.length) { $('tMsg').textContent = 'אין תמונות בטווח הזה'; return; }
     if (all) {
       const h0 = hhmm($('tH0').value), h1 = hhmm($('tH1').value);
@@ -331,7 +357,7 @@ async function loadTl() {
       if (!list.length) { $('tMsg').textContent = 'אין תמונות בשעות האלה'; return; }
     }
     let lim = null;
-    if (all && $('tNight').checked) {
+    if (all && $('tNight').checked && !packs) {
       const D = await darkHours(list); lim = D.lim;
       const keep = list.filter((p) => !D.hours.includes(new Date(p.t).getHours()));
       if (keep.length) { note.push('שעות חושך שדולגו: ' + hoursText(D.hours) + ' (' + (list.length - keep.length) + ' תמונות)'); list = keep; }
@@ -652,6 +678,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) live
 
 /* ---------- start ---------- */
 async function init() {
+  fetch(API + '?action=tlpackwarm&t=' + Date.now()).catch(() => {});   // the server prepares the day packs of the time-lapse meanwhile
   $('aDate').value = today; $('aTime').value = String(new Date().getHours()).padStart(2, '0') + ':00';
   $('tTo').value = today; $('tFrom').value = cycle.start || dayKey(Date.now() - 14 * DAY);
   { const g = stageDates(cycle).grow, f = stageDates(cycle).flower; $('gTo').value = today; $('gFrom').value = g && g <= today && !(f && f <= today) ? g : dayKey(Date.now() - 10 * DAY); }
