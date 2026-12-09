@@ -48,6 +48,7 @@
     <a href="photos.html"><span>📷</span><div>תמונות<small>לפי זמן, טיימלאפס, צמיחה</small></div></a>
     <a href="mgmt.html"><span>🗂️</span><div>ניהול<small>משימות · מלאי</small></div></a>
     <a href="settings.html"><span>⚙️</span><div>הגדרות<small>תחנות וחדרים, עיצוב</small></div></a>
+    <a href="#" id="alarmLink"><span>🚨</span><div>התראות<small>מי מקבל · כמה דחוף</small></div></a>
   </div>
   <div class="msg" id="msg"></div>
 </main>
@@ -100,6 +101,23 @@ function alerts() {
     $('traySub').textContent = r ? 'נשקלו ' + r.weighed + '/' + r.active + (w ? ' · ' + w + ' להשקות' : '') : 'ייבוש · ימים · השרשה'; }
 }
 $('trayLink').onclick = (e) => { e.preventDefault(); openTrayList('place'); };
+/* the alert categories: for each one how urgent (urgent = red with reminders until "קיבלתי" / normal = one message / off) and to which
+   Telegram chat (the usual one, or a group registered by writing /alarm [name] in it, with the bot in the group) */
+$('alarmLink').onclick = async (e) => {
+  e.preventDefault(); if (!isManager()) return alert('רק למנהל');
+  const box = document.createElement('div'); box.className = 'sheet'; box.style.cssText = 'position:fixed;inset:0;z-index:70;background:#0009;display:flex;align-items:flex-end;justify-content:center';
+  box.innerHTML = '<div class="card" style="width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px"><b style="font-size:18px">🚨 התראות</b><div class="muted small" id="alMsg" style="margin:6px 0">טוען…</div><div id="alList"></div></div>';
+  document.body.appendChild(box); box.onclick = (ev) => { if (ev.target === box) box.remove(); };
+  let D; try { D = await api('action=alarmcat'); } catch (er) { $('alMsg').textContent = er.message; return; }
+  const LV = [['urgent', '🔴 דחופה'], ['normal', '🔵 רגילה'], ['off', '⚪ כבויה']], TO = [['main', 'הצ׳אט הרגיל']].concat(D.groups.map((g) => [g, 'קבוצה: ' + g]));
+  const sel = (k, f, L, v) => '<select data-k="' + k + '" data-f="' + f + '" style="font:inherit;padding:6px;border-radius:8px;background:var(--card2);color:var(--ink);border:1px solid var(--line)">' + L.map(([a, b]) => '<option value="' + esc(a) + '"' + (a === v ? ' selected' : '') + '>' + esc(b) + '</option>').join('') + '</select>';
+  $('alMsg').innerHTML = 'דחופה = אדומה, עם כפתור "✅ קיבלתי" ותזכורות עד שמישהו לוחץ. רגילה = הודעה אחת.<br>להוספת אנשים: מצרפים אותם לקבוצת הטלגרם. קבוצה חדשה: מוסיפים אליה את הבוט וכותבים בה <b>/alarm</b> (= "חירום") או <b>/alarm שם</b>.' + (D.groups.length ? '' : '<br><b style="color:var(--amber)">עדיין לא נרשמה אף קבוצה – הכול הולך לצ׳אט הרגיל.</b>');
+  $('alList').innerHTML = Object.keys(D.cats).map((k) => { const c = D.cats[k]; return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 0;border-top:1px solid var(--line)"><b style="flex:1 1 100%">' + esc(c.name) + '</b>' + sel(k, 'lvl', LV, c.lvl) + sel(k, 'to', TO, c.to) + '<button class="btn" data-test="' + k + '">ניסיון</button></div>'; }).join('') +
+    '<button class="btn primary" id="alSave" style="width:100%;justify-content:center;margin-top:10px">שמור</button>';
+  const read = () => { const o = {}; $('alList').querySelectorAll('select').forEach((s) => { (o[s.dataset.k] = o[s.dataset.k] || {})[s.dataset.f] = s.value; }); return o; };
+  $('alSave').onclick = async () => { $('alSave').disabled = true; try { await apiPost({ action: 'alarmcat', cats: read() }); $('alMsg').textContent = '✓ נשמר'; setTimeout(() => box.remove(), 700); } catch (er) { $('alMsg').textContent = er.message; $('alSave').disabled = false; } };
+  $('alList').querySelectorAll('[data-test]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { await apiPost({ action: 'alarmcat', cats: read() }); const r = await api('action=alarmcattest&cat=' + b.dataset.test); b.textContent = r.sent === 'off' ? 'כבויה' : '✓ נשלח'; } catch (er) { b.textContent = '⚠'; } }; });
+};
 /* workers see only the areas the manager allowed (settings → access) */
 { const area = { 'prop.html': 'prop', '#': 'prop', 'batch.html': 'batch', 'fert.html': 'fert', 'photos.html': 'batch', 'mgmt.html': 'mgmt', 'settings.html': 'set' };
   document.querySelectorAll('.more a').forEach((a) => { const k = area[a.getAttribute('href')]; if (k && !canOpen(k)) a.hidden = true; }); }
