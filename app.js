@@ -1175,10 +1175,11 @@ if (document.readyState !== 'loading') monFab(); else document.addEventListener(
    the phone), also everything drawn later (a watcher on the page). The button EN / עב in the top bar switches; the choice is per phone. ---------- */
 function i18nRun(D) {
   if (window.__i18n) return; window.__i18n = 1;
+  D = Object.assign({ 'במקום': 'instead of', 'אינדור': 'Indoor', 'בבוקר': 'in the morning', 'בערב': 'in the evening' }, D);
   const esc2 = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), keys = Object.keys(D).sort((a, b) => b.length - a.length).map(esc2);
   const re = new RegExp('(?<![\\u05D0-\\u05EA])(' + keys.join('|') + ')(?![\\u05D0-\\u05EA])', 'g'), he = /[\u05D0-\u05EA]/;
   const tr = (s) => s && he.test(s) ? s.replace(re, (m) => D[m]) : s;
-  const fix = (n) => { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || (p.isContentEditable)) return; const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; };
+  const fix = (n) => { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || p.isContentEditable || (p.closest && p.closest('[data-noi18n]'))) return; const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; };
   const walk = (root) => { if (root.nodeType === 3) return fix(root); const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) fix(n);
     (root.querySelectorAll ? [root, ...root.querySelectorAll('[placeholder],[title],[aria-label]')] : []).forEach((el) => ['placeholder', 'title', 'aria-label'].forEach((a) => { const v = el.getAttribute && el.getAttribute(a); if (v && he.test(v)) el.setAttribute(a, tr(v)); })); };
   walk(document.body); document.title = tr(document.title);
@@ -1189,7 +1190,7 @@ function i18nRun(D) {
 function i18nStart() {
   // the button in the top bar (the mother-plants page has its own)
   const top = document.querySelector('header.top'); if (top && !document.getElementById('lang') && !document.getElementById('langBtn')) {
-    const b = document.createElement('button'); b.className = 'icon-btn'; b.id = 'langBtn'; b.textContent = APP_LANG === 'en' ? 'עב' : 'EN'; b.style.cssText = 'font-weight:800;font-size:14px';
+    const b = document.createElement('button'); b.className = 'icon-btn'; b.id = 'langBtn'; b.textContent = APP_LANG === 'en' ? 'עב' : 'EN'; b.style.cssText = 'font-weight:800;font-size:14px'; b.dataset.noi18n = '1';
     b.onclick = () => { store.set('lang', APP_LANG === 'en' ? 'he' : 'en'); location.reload(); };
     const r = top.querySelector('#refresh'); if (r) r.parentNode.insertBefore(b, r); else top.appendChild(b); }
   if (APP_LANG !== 'en') return;
