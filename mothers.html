@@ -362,7 +362,7 @@ async function svLoad(force) {
   return svFetch();
 }
 async function svFetch() {
-  const j = await api('action=survey'); SV.data = j; SV.at = Date.now(); try { store.set('svData', j); } catch (e) {}
+  const j = await api('action=survey'); SV.data = j; SV.at = Date.now(); SV.fresh = true; try { store.set('svData', j); } catch (e) {}
   if (D.view === 'survey' && !SV.table && $('view').querySelector('.tbl')) renderSurvey();
   if (D.view === 'rank') renderRank();   // the ranking was drawn from the kept copy – now with the fresh survey
   return j;
@@ -381,7 +381,8 @@ async function renderSurvey() {
       const dr = svDraftGet(t);
       return '<button data-t="' + t + '" class="' + (fresh ? 'ok' : '') + '"' + (dr ? ' style="border-color:#f5b942"' : '') + '><b>' + t + (dr ? ' ✎' : '') + '</b><small>' + (cnt ? cnt + ' ' + T('svPlants') : '—') + '</small><small>' + (d ? (fresh ? '✓ ' : '') + dm(d.t) : T('svNever')) + '</small></button>'; }).join('') + '</div>' +
     '<p class="muted small" style="margin-top:12px">' + T('svHelp') + '</p><label class="muted small">' + T('svTables') + ' <input type="number" id="svN" value="' + n + '" min="1" max="60" style="width:60px"></label>';
-  v.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => svOpen(b.dataset.t); });
+  // a table opens from the server's newest data (not the copy kept in the phone) – the map and its marks as they are now
+  v.querySelectorAll('[data-t]').forEach((b) => { b.onclick = async () => { if (!SV.fresh || Date.now() - SV.at > 60000) { b.style.opacity = .5; b.querySelector('small').textContent = '…'; try { await svFetch(); } catch (e) {} } svOpen(b.dataset.t); }; });
   $('svN').onchange = (e) => { store.set('svTables', Math.max(1, Math.min(60, +e.target.value || 18))); renderSurvey(); };
 }
 /* the pots of a row in the order she walks it (indices into the west → east list) */
