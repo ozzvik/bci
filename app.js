@@ -1175,7 +1175,7 @@ if (document.readyState !== 'loading') monFab(); else document.addEventListener(
    the phone), also everything drawn later (a watcher on the page). The button EN / עב in the top bar switches; the choice is per phone. ---------- */
 function i18nRun(D) {
   if (window.__i18n) return; window.__i18n = 1;
-  D = Object.assign({ 'במקום': 'instead of', 'אינדור': 'Indoor', 'בבוקר': 'in the morning', 'בערב': 'in the evening' }, D);
+  D = Object.assign({ 'במקום': 'instead of', 'אינדור': 'Indoor', 'בבוקר': 'in the morning', 'בערב': 'in the evening', 'העציץ שעל': 'the pot on', 'במגש סימור יש': 'the Seymour tray has', 'סימור': 'Seymour', 'להפעיל': 'run', 'בהפרש': 'spaced', 'להוסיף': 'add', 'שלי': 'my', 'היעד': 'target', 'גיורא': 'Giora', 'אליאור': 'Elior', 'עוז': 'Oz' }, D);
   const esc2 = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), keys = Object.keys(D).sort((a, b) => b.length - a.length).map(esc2);
   const re = new RegExp('(?<![\\u05D0-\\u05EA])(' + keys.join('|') + ')(?![\\u05D0-\\u05EA])', 'g'), he = /[\u05D0-\u05EA]/;
   const tr = (s) => s && he.test(s) ? s.replace(re, (m) => D[m]) : s;
