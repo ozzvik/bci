@@ -90,6 +90,28 @@
   .pot i { letter-spacing: -2px; }
   .fb b { font-size: 22px; line-height: 1.1; } .fb small { font-size: 8.5px; font-weight: 700; max-width: 54px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .fb.ok { background: #1f9e68; border-color: #3ddc97; } .fb.on { outline: 3px solid #f5b942; }
   @keyframes fbIn { from { transform: scale(.3); opacity: 0; } } @keyframes lbIn { from { opacity: 0; } }
+  /* ranking: conclusions · room map */
+  .an-trs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; } .an-trs button { font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 99px; padding: 7px 13px; cursor: pointer; } .an-trs button.on { background: #12324a; border-color: #3b8cff; }
+  .an-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; } .an-3c { font: inherit; color: var(--ink); text-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; } .an-3c.on { border-color: #3b8cff; box-shadow: 0 0 0 2px #3b8cff55; } .an-3c small { font-size: 12px; }
+  .an-stk { display: flex; height: 12px; border-radius: 6px; overflow: hidden; direction: ltr; }
+  .an-card { margin-top: 10px; padding: 12px 14px; } .an-card h3 { margin: 0 0 6px; font-size: 17px; }
+  .an-b { display: grid; grid-template-columns: 150px 1fr 44px auto; gap: 4px 8px; align-items: center; margin-top: 8px; font-size: 14px; } .an-b small { grid-column: 1 / -1; margin-top: -4px; font-size: 11.5px; }
+  .an-l { display: flex; align-items: center; gap: 6px; font-weight: 700; } .an-l i, .an-leg i, .an-st i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+  .an-tr { height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; direction: ltr; } .an-tr span { display: block; height: 100%; border-radius: 7px; }
+  .an-sig { font-size: 11px; font-weight: 800; border-radius: 99px; padding: 1px 8px; white-space: nowrap; } .an-sig.y { background: #0b2219; color: #7ee8b8; } .an-sig.m { background: #2a2208; color: #f5d27a; } .an-sig.n { background: var(--card2); color: var(--muted); }
+  .an-pts { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.45; } .an-pts .nm, .an-m .nm, .an-pick .nm { font-weight: 800; direction: ltr; unicode-bidi: isolate; }
+  .an-sts { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; } .an-st { display: inline-flex; align-items: center; gap: 6px; }
+  .an-ml { display: flex; flex-direction: column; gap: 3px; } .an-m { display: grid; grid-template-columns: 92px 1fr 70px 150px; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; padding: 3px 0; border-bottom: 1px solid var(--line); }
+  .an-m small { color: var(--muted); white-space: nowrap; } .an-m em { font-style: normal; font-size: 11.5px; font-weight: 700; border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .an-m em.z { border: 0; }
+  .an-mb { position: relative; height: 12px; background: var(--card2); border-radius: 6px; direction: ltr; } .an-mb .w { position: absolute; right: 50%; top: 0; bottom: 0; background: #ff5d6c; border-radius: 6px 0 0 6px; } .an-mb .s { position: absolute; left: 50%; top: 0; bottom: 0; background: #3ddc97; border-radius: 0 6px 6px 0; } .an-mb .e { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; }
+  .an-mb::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+  .an-g { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; margin-top: 6px; }
+  .an-div { display: flex; gap: 3px; align-items: stretch; margin-top: 6px; direction: ltr; } .an-c { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; } .an-c small { font-size: 10.5px; white-space: nowrap; }
+  .an-cb { position: relative; width: 100%; height: 90px; background: var(--card2); border-radius: 4px; } .an-cb::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--muted); } .an-cb span { position: absolute; left: 15%; right: 15%; border-radius: 2px; }
+  .an-mapw { margin-top: 10px; direction: ltr; background: #0b0f15; border: 1px solid var(--line); border-radius: 12px; padding: 6px; } .an-room { display: block; } .an-p { cursor: pointer; }
+  .an-pick { margin-top: 8px; min-height: 40px; } .an-pick .btn { padding: 4px 10px; font-size: 13px; margin-inline-start: 6px; }
+  .an-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 12.5px; color: var(--muted); } .an-leg span { display: inline-flex; align-items: center; gap: 5px; }
+  @media (max-width: 620px) { .an-3 { grid-template-columns: 1fr; } .an-g { grid-template-columns: 1fr; } .an-b { grid-template-columns: 120px 1fr 40px; } .an-b .an-sig { grid-column: 2 / -1; justify-self: start; } .an-m { grid-template-columns: 80px 1fr 62px; } .an-m em { grid-column: 1 / -1; justify-self: start; } }
 </style>
 </head>
 <body>
@@ -582,14 +604,14 @@ function scores() {
 }
 const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const scCell = (a) => { const v = avg(a); return v == null ? '<span class="sc z">—</span>' : '<span class="sc ' + (v > 0.15 ? 'p' : v < -0.15 ? 'm' : 'z') + '">' + (v > 0 ? '+' : '') + v.toFixed(1) + ' <small>(' + a.length + ')</small></span>'; };
-function renderRank() {
+function rankTable() {
   const strains = [...new Set(D.mothers.map((m) => m.strain))].sort();
   if (!SV.data) { svLoad().then(() => { if (D.view === 'rank') renderRank(); }).catch(() => {}); }
   const SVM = svByMother(), pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
   const key = { fl: (s) => avg(s.fl), gv: (s) => avg(s.gv), st: (s) => avg(s.st || []), mom: (s) => avg(s.mom), root: (s) => s.m.rooting ? s.m.rooting.pct : null, iss: (s) => -s.iss, n: (s) => s.n, svn: (s) => { const q = svByMother()[s.m.id.toLowerCase()]; return q ? q.n : null; } }[D.sort] || ((s) => avg(s.fl));
   const L = scores().filter((s) => !D.strain || s.m.strain === D.strain).sort((a, b) => { const x = key(a), y = key(b); return (y == null ? -99 : y) - (x == null ? -99 : x); });
   const th = (k, l) => '<th data-s="' + k + '">' + l + (D.sort === k ? ' ▾' : '') + '</th>';
-  $('view').innerHTML = '<div class="ctx"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select>' +
+  $('rkBody').innerHTML = '<div class="ctx"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select>' +
     '<button class="btn" id="lbl">' + T('labels') + '</button><button class="btn" id="exCsv">' + T('exCsv') + '</button><button class="btn" id="exWa">' + T('exWa') + '</button></div><div class="wrapx"><table class="rk"><thead><tr><th>' + T('mother') + '</th>' + th('fl', T('scFl')) + th('gv', T('scGrowV')) + th('st', T('scSt')) + th('mom', T('scMom')) + th('root', T('rooting')) + th('iss', T('issues')) + th('n', T('notes')) + th('svn', '📋 ' + T('svPlants')) + '<th>💪 ' + T('svStrong') + '</th><th>🥀 ' + T('svWeak') + '</th><th>📏+</th><th>🔻</th><th>🦠 HLVd</th><th>⚠️ ' + T('svAb') + '</th></tr></thead><tbody>' +
     L.map((s) => '<tr data-m="' + esc(s.m.id) + '"><td><span class="nm">' + esc(s.m.id) + '</span><br><small class="muted">' + esc(s.m.strain) + '</small></td><td>' + scCell(s.fl) + '</td><td>' + scCell(s.gv) + '</td><td>' + scCell(s.st || []) + '</td><td>' + scCell(s.mom) + '</td><td>' + (s.m.rooting && s.m.rooting.pct != null ? Math.round(s.m.rooting.pct) + '%' : '—') + '</td><td>' + (s.iss || '—') + '</td><td>' + s.n + '</td>' + (() => { const q = SVM[s.m.id.toLowerCase()]; return q ? '<td>' + q.n + '</td><td>' + pc(q.s, q.n) + '</td><td>' + pc(q.w, q.n) + '</td><td>' + pc(q.ss, q.n) + '</td><td>' + pc(q.sw, q.n) + '</td><td>' + (q.hl ? '<b style="color:#ff5d6c">' + q.hl + '</b>' : '—') + '</td><td>' + pc(q.x, q.n) + '</td>' : '<td>—</td><td></td><td></td><td></td><td></td><td></td><td></td>'; })() + '</tr>').join('') +
     '</tbody></table></div><p class="muted small">' + T('scoreHelp') + '</p>';
@@ -598,6 +620,200 @@ function renderRank() {
   $('rkS').onchange = (e) => { D.strain = e.target.value; renderRank(); };
   $('lbl').onclick = labels;
   $('exCsv').onclick = () => rankCsv(L, SVM); $('exWa').onclick = () => rankWa(L, SVM);
+}
+/* ---------- the ranking in order: the survey answers "weak genetics (the strain), a weak mother (phenotype) or the place (environment)?"
+   Every pot of the survey = its mother, its strain and its place in the room. Per trait:
+   · strain   – do whole strains differ? (only fair when the strain stands in several tables – else it is mixed up with the place)
+   · mother   – do mothers of the same strain differ? (clones of one mother in several tables that are weak everywhere = the mother)
+   · place    – after taking out what the mother explains, are some tables / ends / rows weaker? (= environment)
+   The share of each = the part of the differences between the pots it explains (corrected for chance), and a shuffle test says if it is more than chance. ---------- */
+const LX = (he, en) => LANG === 'en' ? en : he;
+const AN_NEG = ['pest', 'dis', 'def', 'mut', 'hlvd', 'brit'];
+const AN_TR = [
+  { k: 'vig', he: 'עוצמת צימוח', en: 'Growth vigour', sub: ['💪 חזק / 🌳 עבה = +1', '🥀 חלש / 🐌 מעוכב / 🍃 דקיק = −1'], v: (M) => (M.includes('v_s') || M.includes('thick') ? 1 : 0) - (M.includes('v_w') || M.includes('stunt') || M.includes('thin') ? 1 : 0) },
+  { k: 'st', he: 'מתיחה', en: 'Stretch', sub: ['📏 חזקה = +1', '🔻 חלשה = −1'], v: (M) => (M.includes('st_s') ? 1 : 0) - (M.includes('st_w') ? 1 : 0) },
+  { k: 'iss', he: 'בעיות', en: 'Problems', sub: ['🐛 מזיקים · 🍂 מחלה · 🟡 חוסר · 🌀 עיוות · 🦠 HLVd · 🥢 שביר = −1'], v: (M) => M.some((c) => AN_NEG.includes(c)) ? -1 : 0 },
+];
+const AN = { tr: store.get('anTr') || 'vig', layer: store.get('anLayer') || 'marks', pick: null };
+/* every surveyed pot: table, row (0 = north), place along the table (0 west … 1 east), mother, strain, marks */
+function anPots() {
+  const P = [], S = SV.data || {}, last = S.last || {};
+  Object.entries(S.maps || {}).forEach(([t, R]) => (R || []).forEach((row, ri) => (row || []).forEach((m, i) => {
+    const L = last[t + '|' + (ri + 1) + '|' + (i + 1)]; if (!L || String(L.m).toLowerCase() !== String(m).toLowerCase()) return;
+    const mo = svMom(m); P.push({ t: +t, r: ri, i, n: row.length, x: (i + 0.5) / row.length, m, k: m.toLowerCase(), strain: (mo && mo.strain) || '?', M: svMarks(L.s), s: L.s, note: L.note || '', at: L.t });
+  })));
+  return P;
+}
+/* the part of the differences a grouping explains, corrected for chance (ω²): 0 = nothing, 1 = everything */
+function anSS(P, y, g) { const G = {}; P.forEach((p, j) => { const k = g(p); const o = G[k] || (G[k] = { s: 0, n: 0 }); o.s += y[j]; o.n++; }); const N = y.length, mu = y.reduce((a, b) => a + b, 0) / (N || 1); let ss = 0; Object.values(G).forEach((o) => { ss += o.n * Math.pow(o.s / o.n - mu, 2); }); return { ss, k: Object.keys(G).length, G }; }
+function anTotal(y) { const N = y.length, mu = y.reduce((a, b) => a + b, 0) / (N || 1); return y.reduce((a, v) => a + (v - mu) * (v - mu), 0); }
+const anOmega = (ssb, kb, sst, N, kw) => { const msw = (sst - ssb) / Math.max(1, N - kw); return Math.max(0, (ssb - (kb - 1) * msw) / (sst + msw || 1)); };
+function anShuffle(a, groups) {   // shuffles values (only inside each group, when groups are given)
+  const o = a.slice(); if (!groups) { for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
+  Object.values(groups).forEach((ix) => { for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const a1 = ix[i], b1 = ix[j]; [o[a1], o[b1]] = [o[b1], o[a1]]; } }); return o;
+}
+const anZone = (p) => p.x < 1 / 3 ? 0 : p.x < 2 / 3 ? 1 : 2;   // west / middle / east third of the table
+function anRun(P, tr) {
+  const y = P.map((p) => tr.v(p.M)), N = y.length, sst = anTotal(y), R = { N, marked: y.filter((v) => v).length, sst };
+  if (N < 20 || !R.marked) return Object.assign(R, { empty: true });
+  const st = anSS(P, y, (p) => p.strain), mo = anSS(P, y, (p) => p.strain + '|' + p.k);
+  R.gen = anOmega(st.ss, st.k, sst, N, st.k);
+  R.phe = Math.max(0, anOmega(mo.ss, mo.k, sst, N, mo.k) - R.gen);
+  // what the mother explains is taken out (her other clones, pulled toward her strain) – what is left is the place
+  const sm = {}; Object.entries(st.G).forEach(([k, o]) => { sm[k] = o.s / o.n; });
+  const ms = {}; P.forEach((p, j) => { const o = ms[p.k] || (ms[p.k] = { s: 0, n: 0 }); o.s += y[j]; o.n++; });
+  const e = P.map((p, j) => { const o = ms[p.k], prior = sm[p.strain]; return y[j] - (o.s - y[j] + 3 * prior) / (o.n - 1 + 3); });
+  const cell = (p) => p.t + '|' + anZone(p), lc = anSS(P, e, cell), set = anTotal(e);
+  R.env = Math.min(1 - R.gen - R.phe, anOmega(lc.ss, lc.k, set, N, lc.k) * (set / (sst || 1)));
+  R.e = e; R.y = y;
+  // shuffle test: how often chance alone gives a grouping this strong
+  const byS = {}; P.forEach((p, j) => { (byS[p.strain] || (byS[p.strain] = [])).push(j); });
+  let cg = 0, cp = 0, ce = 0; const K = 200;
+  for (let k = 0; k < K; k++) {
+    if (anSS(P, anShuffle(y), (p) => p.strain).ss >= st.ss - 1e-9) cg++;
+    if (anSS(P, anShuffle(y, byS), (p) => p.strain + '|' + p.k).ss >= mo.ss - 1e-9) cp++;
+    if (anSS(P, anShuffle(e), cell).ss >= lc.ss - 1e-9) ce++;
+  }
+  R.pg = (cg + 1) / (K + 1); R.pp = (cp + 1) / (K + 1); R.pe = (ce + 1) / (K + 1);
+  // a strain that stands in one table only cannot be told apart from that table
+  const tabs = {}; P.forEach((p) => { (tabs[p.strain] || (tabs[p.strain] = new Set())).add(p.t); });
+  R.mixed = Object.entries(tabs).filter(([s, T]) => s !== '?' && T.size === 1 && P.filter((p) => p.strain === s).length >= 10).map(([s, T]) => ({ s, t: [...T][0] }));
+  // the means: per strain, per mother, per table, along the table, per row (on what is left after the mother)
+  const grp = (f, val) => { const G = {}; P.forEach((p, j) => { const k = f(p); const o = G[k] || (G[k] = { s: 0, n: 0, neg: 0, pos: 0 }); o.s += val[j]; o.n++; if (y[j] < 0) o.neg++; if (y[j] > 0) o.pos++; }); return G; };
+  R.byStrain = grp((p) => p.strain, y); R.byTable = grp((p) => p.t, e); R.byZone = grp((p) => Math.min(4, Math.floor(p.x * 5)), e); R.byRow = grp((p) => p.r, e);
+  R.rawTable = grp((p) => p.t, y);
+  // the mothers: clones, tables, weak / strong share, and whether the weak ones are spread over tables (= the mother) or in one place
+  const MM = {}; P.forEach((p, j) => { const o = MM[p.k] || (MM[p.k] = { m: p.m, strain: p.strain, n: 0, neg: 0, pos: 0, s: 0, T: new Set(), negT: new Set() }); o.n++; o.s += y[j]; o.T.add(p.t); if (y[j] < 0) { o.neg++; o.negT.add(p.t); } if (y[j] > 0) o.pos++; });
+  Object.values(MM).forEach((o) => { const S2 = R.byStrain[o.strain], rest = S2.n - o.n; o.strainNeg = rest > 0 ? (S2.neg - o.neg) / rest : null; o.strainPos = rest > 0 ? (S2.pos - o.pos) / rest : null;
+    const pn = o.strainNeg == null ? null : anBinomTail(o.neg, o.n, Math.max(0.01, o.strainNeg)), pp = o.strainPos == null ? null : anBinomTail(o.pos, o.n, Math.max(0.01, o.strainPos));
+    o.v = !(o.n >= 3) ? 'few' : pn != null && pn < 0.005 && o.neg >= 3 && o.neg / o.n >= 2 * o.strainNeg ? (o.negT.size >= 2 ? 'weakP' : 'weakE') : pp != null && pp < 0.005 && o.pos >= 3 && o.pos / o.n >= 2 * o.strainPos ? 'strong' : 'ok';   /* strict: with ~70 mothers, a loose test would find "weak" ones by chance */ o.pn = pn; o.pp = pp; });
+  const VO = { weakP: 0, weakE: 1, strong: 3, ok: 2, few: 4 }; R.mothers = Object.values(MM).sort((a, b) => (VO[a.v] - VO[b.v]) || (b.neg / b.n - a.neg / a.n) || (b.n - a.n));
+  return R;
+}
+/* the chance of k or more out of n when each has chance p */
+function anBinomTail(k, n, p) { if (k <= 0) return 1; let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i > 0) c = c * (n - i + 1) / i; if (i >= k) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); } return Math.min(1, s); }
+const anPct = (v) => Math.round(v * 100) + '%';
+const anSig = (p) => p < 0.05 ? '<span class="an-sig y">' + LX('מובהק', 'significant') + '</span>' : p < 0.15 ? '<span class="an-sig m">' + LX('נטייה', 'a trend') + '</span>' : '<span class="an-sig n">' + LX('יכול להיות מקרי', 'may be chance') + '</span>';
+const AN_COL = { gen: '#e879f9', phe: '#f5b942', env: '#22c3e6' };
+function anVerdict(R) {
+  if (R.empty) return { k: 'none', txt: LX('אין מספיק סימונים לתכונה הזו עדיין', 'Not enough marks for this trait yet') };
+  const C = [['gen', R.gen, R.pg], ['phe', R.phe, R.pp], ['env', R.env, R.pe]].filter((c) => c[2] < 0.05 && c[1] > 0.01).sort((a, b) => b[1] - a[1]);
+  if (!C.length) return { k: 'none', txt: LX('אין דפוס מובהק – הסימונים מפוזרים כמו שמקרה היה מפזר אותם. אולי עוד מעט סימונים; כדאי עוד סבב.', 'No clear pattern – the marks are spread as chance would spread them. Maybe too few marks; another round will help.') };
+  const T2 = { gen: LX('גנטיקה של הזן', 'the strain\'s genetics'), phe: LX('פנוטיפ – אמהות מסוימות', 'phenotype – specific mothers'), env: LX('סביבה – מקומות בחדר', 'environment – places in the room') };
+  return { k: C[0][0], txt: LX('בעיקר ', 'Mostly ') + T2[C[0][0]] + (C[1] ? LX(', וגם ', ', and also ') + T2[C[1][0]] : '') };
+}
+function anBars(R) {
+  if (R.empty) return '';
+  const row = (k, l, v, p, hint) => '<div class="an-b"><span class="an-l"><i style="background:' + AN_COL[k] + '"></i>' + l + '</span><span class="an-tr"><span style="width:' + Math.max(1, Math.round(v * 100)) + '%;background:' + AN_COL[k] + '"></span></span><b>' + anPct(v) + '</b>' + anSig(p) + '<small class="muted">' + hint + '</small></div>';
+  return row('gen', LX('🧬 גנטיקה (זן)', '🧬 Genetics (strain)'), R.gen, R.pg, LX('זנים שונים זה מזה', 'strains differ')) +
+    row('phe', LX('🌿 פנוטיפ (אמא)', '🌿 Phenotype (mother)'), R.phe, R.pp, LX('אמהות של אותו זן שונות זו מזו', 'mothers of one strain differ')) +
+    row('env', LX('📍 סביבה (מיקום)', '📍 Environment (place)'), R.env, R.pe, LX('שולחן / קצה / שורה – אחרי ניכוי האמא', 'table / end / row – after the mother')) +
+    '<div class="muted small" style="margin-top:4px">' + LX('השאר', 'The rest') + ' ' + anPct(Math.max(0, 1 - R.gen - R.phe - R.env)) + ' ' + LX('= הבדלים בין צמח לצמח שאין להם הסבר (מקרה, עין של הסוקרת)', '= plant-to-plant differences with no explanation (chance, the surveyor\'s eye)') + '</div>';
+}
+/* a centred bar chart: below zero = weaker than expected (red), above = stronger (green) */
+function anDiv(G, label, order) {
+  const K = order || Object.keys(G).sort((a, b) => a - b); if (!K.length) return '';
+  const mx = Math.max(0.15, ...K.map((k) => G[k] ? Math.abs(G[k].s / G[k].n) : 0));
+  return '<div class="an-div">' + K.map((k) => { const o = G[k]; if (!o) return '<div class="an-c"><span class="an-cb"></span><small>' + label(k) + '</small></div>'; const v = o.s / o.n, h = Math.round(Math.abs(v) / mx * 42);
+    return '<div class="an-c" title="' + label(k) + ': ' + (v > 0 ? '+' : '') + v.toFixed(2) + ' · ' + o.n + '"><span class="an-cb"><span style="height:' + h + 'px;' + (v >= 0 ? 'bottom:50%;background:#3ddc97' : 'top:50%;background:#ff5d6c') + '"></span></span><small>' + label(k) + '</small><small class="muted">' + o.n + '</small></div>'; }).join('') + '</div>';
+}
+function anMothers(R) {
+  const L = R.mothers.filter((o) => o.n >= 3 && o.strain !== '?'), V = { weakP: ['#ff5d6c', LX('חלשה בכל מקום → פנוטיפ', 'weak everywhere → phenotype')], weakE: ['#22c3e6', LX('חלשה רק בשולחן אחד → אולי סביבה', 'weak in one table only → maybe environment')], strong: ['#3ddc97', LX('חזקה מהזן', 'stronger than its strain')], ok: ['', ''], few: ['', LX('מעט שיבוטים', 'few clones')] };
+  return '<div class="an-ml">' + L.slice(0, 40).map((o) => { const w = o.neg / o.n, s = o.pos / o.n, v = V[o.v];
+    return '<div class="an-m" data-m="' + esc(o.m) + '"><span class="nm" style="color:' + strainCol(o.strain) + '">' + esc(o.m) + '</span><span class="an-mb"><span class="w" style="width:' + Math.round(w * 50) + '%"></span><span class="s" style="width:' + Math.round(s * 50) + '%"></span>' + (o.strainNeg != null ? '<span class="e" style="right:' + (50 + o.strainNeg * 50) + '%" title="' + LX('ממוצע הזן', 'strain average') + '"></span>' : '') + '</span><small>' + o.n + ' · ' + o.T.size + ' ' + LX('שול׳', 'tbl') + '</small>' + (v[1] ? '<em style="' + (v[0] ? 'color:' + v[0] + ';border-color:' + v[0] : '') + '">' + v[1] + '</em>' : '<em class="z"></em>') + '</div>'; }).join('') + '</div>' +
+    '<p class="muted small">' + LX('אדום = % צמחים חלשים, ירוק = % חזקים, הקו = כמה חלשים יש בשאר הזן. "חלשה" = הרבה יותר חלשים מהזן שלה, מעבר למקרה.', 'Red = % weak plants, green = % strong, the line = weak share in the rest of the strain. "Weak" = clearly more weak plants than its strain, beyond chance.') + '</p>';
+}
+/* ---------- the grow room, as the drawing: 18 tables, 3 blocks; south on the left, north on the right; the work path (west) on top, the drain (east) below ---------- */
+const ROOM = { u: 30, wall: 0.1, side: 0.8, tw: 1.64, aisle: 1.4, path: 1.4, len: 7.5, drain: 0.5,
+  marks: [{ t: 6, y: 0.4, l: 'נקז' }, { t: 16, y: 0.44, l: 'נקז' }, { t: 7, y: 0.8, l: 'אינדור 1' }, { t: 10, y: 0.04 }, { t: 14, y: 0.52 }, { t: 15, y: 0.76 }, { t: 8, y: 0.8 }, { t: 5, y: 0.52 }, { t: 1, y: 0.52 }] };
+function roomTx(t) { const k = 18 - t, blk = Math.floor(k / 6); return (ROOM.wall + ROOM.side + k * ROOM.tw + blk * ROOM.aisle) * ROOM.u; }
+function anMap(P, R, tr) {
+  const u = ROOM.u, W = (ROOM.wall * 2 + ROOM.side * 2 + ROOM.tw * 18 + ROOM.aisle * 2) * u, top = 26, y0 = top + (ROOM.wall + ROOM.path) * u, H = top + (ROOM.wall * 2 + ROOM.path + ROOM.len + ROOM.drain) * u + 34, tw = ROOM.tw * u, tl = ROOM.len * u;
+  const byT = {}; P.forEach((p, j) => { (byT[p.t] || (byT[p.t] = [])).push(j); });
+  const maps = (SV.data && SV.data.maps) || {};
+  const mx = R && R.e ? Math.max(0.3, ...R.e.map(Math.abs)) : 1;
+  const col = (p, j) => { if (AN.layer === 'strain') return strainCol(p.strain);
+    if (AN.layer === 'env') { const v = R && R.e ? R.e[j] : 0; return Math.abs(v) < 0.08 ? '#2a3547' : v < 0 ? 'rgba(255,93,108,' + (0.35 + 0.65 * Math.min(1, -v / mx)) + ')' : 'rgba(61,220,151,' + (0.35 + 0.65 * Math.min(1, v / mx)) + ')'; }
+    const v = tr.v(p.M); return v < 0 ? '#ff5d6c' : v > 0 ? '#3ddc97' : p.M.length ? '#f5b942' : '#3a4659'; };
+  let s = '<svg class="an-room" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg" font-family="Heebo, sans-serif">';
+  s += '<rect x="0" y="' + top + '" width="' + W + '" height="' + (H - top - 34) + '" fill="none" stroke="#c2414e" stroke-width="' + ROOM.wall * u * 2 + '"/>';
+  s += '<rect x="' + ROOM.wall * u + '" y="' + (top + ROOM.wall * u) + '" width="' + (W - ROOM.wall * u * 2) + '" height="' + ROOM.path * u + '" fill="#1b2230"/>';
+  s += '<text x="' + W / 2 + '" y="' + (top + ROOM.wall * u + ROOM.path * u / 2 + 5) + '" fill="#9fb0c8" font-size="13" text-anchor="middle">' + LX('שביל תפעולי · מערב (כניסה)', 'work path · west (entrance)') + '</text>';
+  s += '<text x="' + W / 2 + '" y="' + (y0 + tl + ROOM.drain * u / 2 + 5) + '" fill="#6b7a90" font-size="11" text-anchor="middle">' + LX('ניקוז · מזרח', 'drain · east') + '</text>';
+  s += '<rect x="0" y="' + (top + 0.35 * u) + '" width="' + ROOM.wall * u * 2 + '" height="' + 0.9 * u + '" fill="#f5d90a"/><rect x="' + (W - ROOM.wall * u * 2) + '" y="' + (top + 0.2 * u) + '" width="' + ROOM.wall * u * 2 + '" height="' + 1.3 * u + '" fill="#f5d90a"/>';
+  s += '<text x="4" y="16" fill="#9fb0c8" font-size="13" font-weight="700">← ' + LX('דרום', 'South') + '</text><text x="' + (W - 4) + '" y="16" fill="#9fb0c8" font-size="13" font-weight="700" text-anchor="end">' + LX('צפון', 'North') + ' →</text>';
+  for (let t = 1; t <= 18; t++) {
+    const x = roomTx(t), J = byT[t] || [], mp = maps[String(t)], has = mp && mp.some((r) => r && r.length);
+    s += '<rect x="' + x + '" y="' + y0 + '" width="' + tw + '" height="' + tl + '" rx="3" fill="' + (has ? '#121925' : '#0f141c') + '" stroke="#33415a"/>';
+    s += '<text x="' + (x + tw / 2) + '" y="' + (y0 - 5) + '" fill="#3ddc97" font-size="14" font-weight="800" text-anchor="middle">' + t + '</text>';
+    if (!has) { s += '<text x="' + (x + tw / 2) + '" y="' + (y0 + tl / 2) + '" fill="#4b5870" font-size="10" text-anchor="middle" transform="rotate(-90 ' + (x + tw / 2) + ' ' + (y0 + tl / 2) + ')">' + LX('לא נסקר', 'not surveyed') + '</text>'; continue; }
+    J.forEach((j) => { const p = P[j], cx = x + (3 - p.r + 0.5) * tw / 4, cy = y0 + p.x * tl, rr = Math.min(tw / 8 - 0.6, tl / p.n / 2 - 0.6); const sel = AN.pick && AN.pick.k === p.k;
+      s += '<circle class="an-p" data-j="' + j + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + col(p, j) + '"' + (sel ? ' stroke="#fff" stroke-width="2"' : '') + '/>'; });
+    const rt = R && R.rawTable && R.rawTable[t]; if (rt) s += '<text x="' + (x + tw / 2) + '" y="' + (H - 20) + '" fill="' + (rt.neg / rt.n > 0.08 ? '#ff9aa4' : '#9fb0c8') + '" font-size="11" text-anchor="middle">' + Math.round(rt.neg / rt.n * 100) + '%</text>';
+  }
+  ROOM.marks.forEach((m) => { const x = roomTx(m.t) + tw / 2, y = y0 + m.y * tl; s += m.l ? '<rect x="' + (x - 22) + '" y="' + (y - 8) + '" width="44" height="15" rx="4" fill="#0b1220cc" stroke="#9fb0c8"/><text x="' + x + '" y="' + (y + 3.5) + '" fill="#e8eef7" font-size="10" text-anchor="middle">' + LX(m.l, m.l === 'נקז' ? 'drain st.' : 'Indoor 1') + '</text>' : '<text x="' + x + '" y="' + (y + 5) + '" fill="#fff" font-size="15" font-weight="800" text-anchor="middle" opacity=".85">✕</text>'; });
+  s += '<text x="' + (W - 4) + '" y="' + (H - 6) + '" fill="#6b7a90" font-size="10" text-anchor="end">' + LX('מתחת לכל שולחן: % חלשים בתכונה הנבחרת · בכל שולחן שורה 1 בצד הצפוני (ימין)', 'under each table: % weak in the chosen trait · row 1 on the north side (right)') + '</text>';
+  return s + '</svg>';
+}
+/* ---------- the ranking page: conclusions · room map · the table ---------- */
+function renderRank() {
+  if (!SV.data) { $('view').innerHTML = '<p class="muted small">…</p>'; svLoad().then(() => { if (D.view === 'rank') renderRank(); }).catch((e) => { $('view').innerHTML = '<p class="msg">' + esc(e.message) + '</p>'; }); return; }
+  const tab = store.get('rkTab') || 'an', v = $('view');
+  v.innerHTML = '<div class="seg" id="rkT" style="margin-top:10px">' + [['an', '📊 ' + LX('מסקנות', 'Conclusions')], ['map', '🗺 ' + LX('מפת החדר', 'Room map')], ['tbl', '📋 ' + LX('טבלה', 'Table')]].map(([k, l]) => '<button data-k="' + k + '" class="' + (k === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</div><div id="rkBody"></div>';
+  v.querySelectorAll('#rkT button').forEach((b) => { b.onclick = () => { store.set('rkTab', b.dataset.k); renderRank(); }; });
+  if (tab === 'tbl') return rankTable();
+  const P = anPots(), tr = AN_TR.find((x) => x.k === AN.tr) || AN_TR[0], ctx = growCtx();
+  const Rs = {}; AN_TR.forEach((x) => { Rs[x.k] = anRun(P, x); }); const R = Rs[tr.k];
+  const nT = new Set(P.map((p) => p.t)).size, nM = new Set(P.map((p) => p.k)).size;
+  const trSel = '<div class="an-trs">' + AN_TR.map((x) => '<button data-tr="' + x.k + '" class="' + (x.k === tr.k ? 'on' : '') + '">' + LX(x.he, x.en) + '</button>').join('') + '</div>';
+  const head = '<div class="ctx"><span class="pill">' + P.length + ' ' + LX('צמחים בסקר', 'plants surveyed') + ' · ' + nT + ' ' + LX('שולחנות', 'tables') + ' · ' + nM + ' ' + LX('אמהות', 'mothers') + '</span>' + (ctx ? '<span class="pill">' + esc(ctxText(ctx)) + '</span>' : '') + '</div>';
+  const b = $('rkBody');
+  if (tab === 'map') {
+    b.innerHTML = head + trSel + '<div class="an-trs" id="anL">' + [['marks', LX('סימונים', 'Marks')], ['env', LX('סביבה (מעבר למצופה מהאמא)', 'Environment (beyond the mother)')], ['strain', LX('זן', 'Strain')]].map(([k, l]) => '<button data-l="' + k + '" class="' + (k === AN.layer ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
+      '<div class="wrapx an-mapw">' + anMap(P, R, tr) + '</div><div id="anPick" class="an-pick muted small">' + LX('לגעת בצמח – מי הוא, ואיפה עוד השיבוטים של האמא שלו', 'Tap a plant – who it is, and where the other clones of its mother are') + '</div>' +
+      '<div class="an-leg">' + (AN.layer === 'strain' ? [...new Set(P.map((p) => p.strain))].sort().map((s) => '<span><i style="background:' + strainCol(s) + '"></i>' + esc(s) + '</span>').join('') : AN.layer === 'env' ? '<span><i style="background:#ff5d6c"></i>' + LX('חלש ממה שהאמא שלו מראה במקומות אחרים', 'weaker than its mother elsewhere') + '</span><span><i style="background:#3ddc97"></i>' + LX('חזק ממה שמצופה', 'stronger than expected') + '</span><span><i style="background:#2a3547"></i>' + LX('כמצופה', 'as expected') + '</span>' : '<span><i style="background:#ff5d6c"></i>' + LX('חלש / בעיה', 'weak / problem') + '</span><span><i style="background:#3ddc97"></i>' + LX('חזק', 'strong') + '</span><span><i style="background:#f5b942"></i>' + LX('סימון אחר', 'other mark') + '</span><span><i style="background:#3a4659"></i>' + LX('רגיל', 'normal') + '</span>') + '<span>✕ / ' + LX('נקז / אינדור 1 – מהשרטוט', 'drain / Indoor 1 – from the drawing') + '</span></div>';
+    b.querySelectorAll('#anL button').forEach((x) => { x.onclick = () => { AN.layer = x.dataset.l; store.set('anLayer', AN.layer); renderRank(); }; });
+    const mw = b.querySelector('.an-mapw'); if (mw) mw.scrollLeft = mw.scrollWidth;   /* opens on the north side (tables 1…) */
+    renderRankWire(P, R, tr);
+  } else {
+    const vd = anVerdict(R);
+    const strainRows = Object.entries(R.byStrain || {}).filter(([s, o]) => o.n >= 5 && s !== '?').sort((a, b2) => b2[1].n - a[1].n).map(([s, o]) => '<span class="an-st"><i style="background:' + strainCol(s) + '"></i><b>' + esc(s) + '</b> ' + o.n + ' · <span style="color:#ff9aa4">' + anPct(o.neg / o.n) + ' ' + LX('חלשים', 'weak') + '</span> · <span style="color:#7ee8b8">' + anPct(o.pos / o.n) + ' ' + LX('חזקים', 'strong') + '</span></span>').join('');
+    const weakP = (R.mothers || []).filter((o) => o.v === 'weakP'), weakE = (R.mothers || []).filter((o) => o.v === 'weakE'), strong = (R.mothers || []).filter((o) => o.v === 'strong');
+    const tbs = Object.entries(R.byTable || {}).map(([t, o]) => ({ t, v: o.s / o.n, n: o.n })).filter((o) => o.n >= 10).sort((a, b2) => a.v - b2.v);
+    const badT = tbs.filter((o) => o.v < -0.08).slice(0, 3);
+    const pts = [];
+    if (!R.empty) {
+      if (weakP.length) pts.push('🌿 ' + LX('אמהות חלשות בכל מקום שהן נמצאות (פנוטיפ): ', 'Mothers weak wherever they stand (phenotype): ') + weakP.map((o) => '<b class="nm">' + esc(o.m) + '</b> (' + o.neg + '/' + o.n + ', ' + o.negT.size + ' ' + LX('שולחנות', 'tables') + ')').join(', ') + LX(' – מועמדות להחלפה / בדיקת HLVd.', ' – candidates to replace / test for HLVd.'));
+      if (weakE.length) pts.push('📍 ' + LX('אמהות שהחלשים שלהן כולם באותו שולחן (כנראה סביבה): ', 'Mothers whose weak plants are all in one table (likely environment): ') + weakE.map((o) => '<b class="nm">' + esc(o.m) + '</b> (' + LX('שולחן', 'table') + ' ' + [...o.negT][0] + ')').join(', '));
+      if (badT.length && R.pe < 0.15) pts.push('📍 ' + LX('שולחנות חלשים מהמצופה מהאמהות שבהם: ', 'Tables weaker than their mothers predict: ') + badT.map((o) => LX('שולחן ', 'table ') + o.t).join(', ') + LX(' – לבדוק השקיה / טפטפות / אור / זרימת אוויר שם.', ' – check irrigation / drippers / light / airflow there.'));
+      if (strong.length) pts.push('💪 ' + LX('אמהות חזקות מהזן שלהן: ', 'Mothers stronger than their strain: ') + strong.map((o) => '<b class="nm">' + esc(o.m) + '</b> (' + o.pos + '/' + o.n + ')').join(', '));
+      (R.mixed || []).forEach((m) => pts.push('⚠️ ' + LX('זן ', 'Strain ') + '<b>' + esc(m.s) + '</b>' + LX(' נמצא רק בשולחן ' + m.t + ' – אי אפשר לדעת אם ההבדל שלו הוא גנטיקה או השולחן. כדי להפריד: לשים כמה שיבוטים שלו בשולחן אחר בסבב הבא.', ' is only in table ' + m.t + ' – its difference cannot be told apart from that table. To separate: put some of its clones in another table next round.')));
+      if (!pts.length) pts.push(LX('אין אמהות או שולחנות שבולטים מעבר למקרה.', 'No mothers or tables stand out beyond chance.'));
+    }
+    // the three traits side by side: what drives each
+    const sum3 = '<div class="an-3">' + AN_TR.map((x) => { const r = Rs[x.k], d = anVerdict(r); return '<button class="an-3c ' + (x.k === tr.k ? 'on' : '') + '" data-tr="' + x.k + '"><b>' + LX(x.he, x.en) + '</b>' + (r.empty ? '<small class="muted">' + LX('אין סימונים', 'no marks') + '</small>' : '<span class="an-stk">' + ['gen', 'phe', 'env'].map((k) => '<span style="flex:' + Math.max(0.001, r[k]) + ';background:' + AN_COL[k] + '"></span>').join('') + '<span style="flex:' + Math.max(0.001, 1 - r.gen - r.phe - r.env) + ';background:#2a3547"></span></span><small>' + anIcon(d.k) + ' ' + esc(d.k === 'none' ? LX('לא ברור', 'unclear') : { gen: LX('גנטיקה', 'genetics'), phe: LX('פנוטיפ', 'phenotype'), env: LX('סביבה', 'environment') }[d.k]) + ' · ' + r.marked + ' ' + LX('מסומנים', 'marked') + '</small>') + '</button>'; }).join('') + '</div>';
+    b.innerHTML = head + sum3 +
+      '<div class="card an-card"><h3>' + anIcon(vd.k) + ' ' + LX(tr.he, tr.en) + ': ' + esc(vd.txt) + '</h3><div class="muted small">' + tr.sub.join(' · ') + '</div>' + anBars(R) + '</div>' +
+      (R.empty ? '' : '<div class="card an-card"><h3>' + LX('מה עושים עם זה', 'What to do with it') + '</h3><ul class="an-pts">' + pts.map((x) => '<li>' + x + '</li>').join('') + '</ul></div>' +
+      '<div class="card an-card"><h3>🧬 ' + LX('לפי זן', 'By strain') + '</h3><div class="an-sts">' + strainRows + '</div></div>' +
+      '<div class="card an-card"><h3>🌿 ' + LX('לפי אמא', 'By mother') + '</h3>' + anMothers(R) + '</div>' +
+      '<div class="card an-card"><h3>📍 ' + LX('לפי מיקום (אחרי ניכוי מה שהאמא מסבירה)', 'By place (after what the mother explains)') + '</h3>' +
+        '<div class="an-g"><div><b class="small">' + LX('לפי שולחן', 'By table') + '</b>' + anDiv(R.byTable, (k) => k, Array.from({ length: 18 }, (_, i) => String(i + 1)).filter((k) => R.byTable[k])) + '</div>' +
+        '<div><b class="small">' + LX('לאורך השולחן', 'Along the table') + '</b>' + anDiv(R.byZone, (k) => [LX('מערב', 'W'), '', LX('אמצע', 'mid'), '', LX('מזרח', 'E')][k]) + '</div>' +
+        '<div><b class="small">' + LX('לפי שורה', 'By row') + '</b>' + anDiv(R.byRow, (k) => (+k + 1) + (k == 0 ? ' ' + LX('צפון', 'N') : k == 3 ? ' ' + LX('דרום', 'S') : '')) + '</div></div>' +
+        '<p class="muted small">' + LX('אדום = חלש ממה שהאמהות שעומדות שם מראות בשאר החדר, ירוק = חזק מהמצופה. עמודה גבוהה = מקום שכדאי לבדוק.', 'Red = weaker than the mothers there show elsewhere in the room, green = stronger than expected. A tall bar = a place worth checking.') + '</p></div>' +
+      '<p class="muted small">' + LX('איך זה מחושב: לכל צמח – האמא, הזן והמקום שלו. בודקים כמה מההבדלים בין הצמחים מוסבר ע״י הזן, כמה ע״י האמא (בתוך הזן), וכמה ע״י המקום אחרי שמנכים את האמא. "מובהק" = ערבוב אקראי של הסימונים (200 פעמים) כמעט אף פעם לא נותן דפוס כזה חזק.', 'How: for every plant – its mother, strain and place. We measure how much of the differences between plants the strain explains, how much the mother (within the strain), and how much the place after taking the mother out. "Significant" = shuffling the marks at random (200 times) almost never gives a pattern this strong.') + '</p>');
+  }
+  b.querySelectorAll('[data-tr]').forEach((x) => { x.onclick = () => { AN.tr = x.dataset.tr; store.set('anTr', AN.tr); renderRank(); }; });
+  b.querySelectorAll('.an-m[data-m]').forEach((r) => { r.onclick = () => openMother(r.dataset.m, 'grow'); });
+}
+const anIcon = (k) => ({ gen: '🧬', phe: '🌿', env: '📍' })[k] || '❔';
+/* after a tap on the map: redraw it with the clones of that mother outlined (the info line stays) */
+function renderRankKeepPick(P, R, tr) { const w = document.querySelector('.an-mapw'); if (!w) return; const sl = w.scrollLeft; w.innerHTML = anMap(P, R, tr); w.scrollLeft = sl; renderRankWire(P, R, tr); }
+function renderRankWire(P, R, tr) {
+  document.querySelectorAll('.an-p').forEach((c) => { c.onclick = () => { const p = P[+c.dataset.j]; AN.pick = p; const sib = P.filter((q) => q.k === p.k), bad = sib.filter((q) => tr.v(q.M) < 0);
+    renderRankKeepPick(P, R, tr); $('anPick').innerHTML = '<b class="nm" style="color:' + strainCol(p.strain) + '">' + esc(p.m) + '</b> · ' + LX('שולחן', 'table') + ' ' + p.t + ' · ' + LX('שורה', 'row') + ' ' + (p.r + 1) + ' · #' + (p.i + 1) + ' ' + LX('ממערב', 'from west') + ' · ' + (p.M.length ? svIcon(p.s) + ' ' + svName(p.s) : LX('רגיל', 'normal')) + (p.note ? ' · ' + esc(p.note) : '') + '<br>' + LX('לאמא הזו', 'This mother has') + ' ' + sib.length + ' ' + LX('צמחים ב-', 'plants in ') + new Set(sib.map((q) => q.t)).size + ' ' + LX('שולחנות (מסומנים בלבן)', 'tables (outlined in white)') + ', ' + bad.length + ' ' + LX('חלשים', 'weak') + ' <button class="btn" id="anOpen">' + LX('לדף האמא', 'Mother page') + '</button>';
+    $('anOpen').onclick = () => openMother(p.m, 'grow'); }; });
 }
 /* the ranking out: a CSV file (Excel, with Hebrew) or a short text to WhatsApp */
 const rv = (a) => { const v = avg(a); return v == null ? '' : (Math.round(v * 10) / 10).toFixed(1); };
