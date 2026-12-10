@@ -153,7 +153,7 @@ function draw() {
     .replace(/<\/div>$/, '<div class="tip"><b>תוכנית ההשקיה של היום</b>' + IP.rows.map((r) => '<div><span>תוכנית ' + r.p + (r.src ? ' <i>(' + r.src + ')</i>' : '') + '</span><span>' + r.done + '/' + r.n + (r.next ? ' · הבאה ' + hm(r.next) : ' · הסתיימה') + '</span></div>').join('') + '<div class="tip-d">מס׳ ההשקיות, השעה וההפרש – מהתוכנית שהוזנה בחדר ← השקיה, או לפי אתמול באלדר</div></div></div>'));
   // feeding: the last tank fill
   const f = M.fills[M.fills.length - 1];
-  out.push(k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
+  out.push(k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? (f.ecRaw != null ? 'אלדר ' + fmt(f.ecRaw, 2) + ' · ' : '') + 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
   out.push(k2('pH מילוי', f && f.ph != null ? fmt(f.ph, 2) : '—', '', f ? (f.reqph ? 'יעד ' + fmt(f.reqph, 1) : '') + ' · ' + dm(f.t) : '', f && f.ph != null && f.reqph ? (Math.abs(f.ph - f.reqph) > 0.5 ? 'bad' : Math.abs(f.ph - f.reqph) > 0.25 ? 'warn' : 'good') : 'off', '#e879f9'));
   out.push(k2('DLI', M.dli != null ? fmt(M.dli, 1) : '—', 'mol', swLight ? esc(swLight.msg.split('→')[0]) : '24 שע׳' + (M.dliSrc ? ' · ' + M.dliSrc : ''), swLight ? 'bad' : M.dli != null ? '' : 'off', '#f5c400'));
   // the light now (PPFD) and CO₂ – shown only (no targets yet), grey when they stopped reporting
