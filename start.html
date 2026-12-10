@@ -20,6 +20,8 @@
   .room .kv div { display: flex; flex-direction: column; } .room .kv small { color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); } .room .kv b { font-size: calc(20px * var(--fs, 1)); direction: ltr; text-align: start; }
   .room .st { position: absolute; top: 16px; inset-inline-end: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
   .room .st.off { background: var(--amber); }
+  .room .st.none { background: var(--line); }
+  .rgos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; } .rgo { font-size: calc(12.5px * var(--fs, 1)); font-weight: 700; background: var(--card2); border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; cursor: pointer; }
   .more { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
   .more a { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-weight: 700; }
   .more a span { font-size: 22px; } .more a small { display: block; color: var(--muted); font-weight: 500; font-size: calc(11.5px * var(--fs, 1)); }
@@ -34,7 +36,7 @@
 </header>
 <main class="wrap">
   <div class="alerts" id="alerts" style="margin-top:4px"></div>
-  <h2 style="margin:12px 4px 0">חדרים</h2>
+  <h2 style="margin:12px 4px 0;display:flex;align-items:center;gap:8px">חדרים <button class="btn" id="roomsEdit" style="margin-inline-start:auto;padding:5px 12px;font-size:13px;display:none">⚙ חדרים</button></h2>
   <div class="rooms" id="rooms"><div class="msg">טוען…</div></div>
   <h2 style="margin:22px 4px 4px">תחנות <span class="muted small" style="font-weight:500">לחיצה ארוכה = שיוך לחדר</span></h2>
   <div id="stChips"></div>
@@ -57,10 +59,16 @@
 $('refresh').innerHTML = ICON.refresh;
 const roomName = (r) => /^\d+$/.test(r) ? 'חדר ' + r : r;
 let ST = null, GR = null;
+/* the rooms and their kind: a room = a name (the same one the stations carry); its kind is kept on the server (action=rooms) */
+const ROOM_T = { grow: ['🌸', 'חדר גידול'], mom: ['🌿', 'חדר אמהות'], prop: ['🌱', 'חדר ייחורים'], dry: ['🍂', 'חדר ייבוש'], other: ['🏠', 'חדר'] };
+let RM = store.get('roomsReg') || [];
+const roomType = (r) => (RM.find((x) => x.id === r) || {}).type || '';
+const ROOM_GO = { grow: [['📋 סקר שולחנות', 'mothers.html?v=survey'], ['📺 מוניטור', 'monitor.html?r=']], mom: [['🌿 צמחי אם', 'mothers.html?v=mom']], prop: [['🌱 ריבוי', 'prop.html']], dry: [], other: [] };
 function render() {
   if (!ST) return;
   const c = (GR && GR.cycle) || store.get('cycle') || {}, all = (ST.stations || []).filter((s) => !s.hidden), R = {};
   all.forEach((s) => { const r = String(s.room || ''); if (r) (R[r] = R[r] || []).push(s); });
+  RM.forEach((x) => { if (!R[x.id]) R[x.id] = []; });
   const names = Object.keys(R).sort((a, b) => a.localeCompare(b, 'he', { numeric: true })), last = store.get('lastRoom');
   const none = all.filter((s) => !s.room).length;
   if (!ROOMS_OK) { $('rooms').innerHTML = '<p class="muted">אין לך גישה לחדרים</p>'; return; }
@@ -68,11 +76,14 @@ function render() {
     const L = R[r], on = L.filter((s) => s.last && Date.now() - Date.parse(s.last) < 20 * 60000).length, grow = L.some((s) => s.id === c.scale);
     const air = L.find((s) => s.t != null && s.last && Date.now() - Date.parse(s.last) < 30 * 60000), po = grow ? phaseOf(c) : null;
     const kv = air ? [['טמפ׳', fmt(air.t, 1) + '°'], ['לחות', fmt(air.h) + '%'], ['VPD', fmt(vpdOf(air.t, air.h), 2)]] : [];
-    return '<a class="room" href="room.html?r=' + encodeURIComponent(r) + '"><span class="st' + (on < L.length ? ' off' : '') + '"></span><h2>🏠 ' + esc(roomName(r)) + (r === last ? ' <small class="muted" style="font-size:12px;font-weight:500">אחרון</small>' : '') + '</h2>' +
-      '<div class="b">' + (grow && c.name ? '🌿 ' + esc(c.name) + (po ? ' · ' + esc(po.stage.name) + ' יום ' + po.day : '') + ' · ' : '') + L.length + ' תחנות' + (on < L.length ? ' · ' + (L.length - on) + ' לא מדווחות' : '') + '</div>' +
+    const ty = roomType(r), TI = ROOM_T[ty] || ROOM_T.other, go = (ROOM_GO[ty] || []).map((g) => '<span class="rgo" data-go="' + esc(g[1] + (g[1].endsWith('r=') ? encodeURIComponent(r) : '')) + '">' + g[0] + '</span>').join('');
+    return '<a class="room" href="room.html?r=' + encodeURIComponent(r) + '"><span class="st' + (!L.length ? ' none' : on < L.length ? ' off' : '') + '"></span><h2>' + TI[0] + ' ' + esc(roomName(r)) + (r === last ? ' <small class="muted" style="font-size:12px;font-weight:500">אחרון</small>' : '') + '</h2>' +
+      '<div class="b">' + (ty ? TI[1] + ' · ' : '<span style="color:var(--amber)">סוג החדר לא נבחר</span> · ') + (grow && c.name ? '🌿 ' + esc(c.name) + (po ? ' · ' + esc(po.stage.name) + ' יום ' + po.day : '') + ' · ' : '') + (L.length ? L.length + ' תחנות' + (on < L.length ? ' · ' + (L.length - on) + ' לא מדווחות' : '') : 'בלי תחנות עדיין') + '</div>' + (go ? '<div class="rgos">' + go + '</div>' : '') +
       (kv.length ? '<div class="kv">' + kv.map((x) => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div>' : '') + '</a>';
   }).join('') + (none ? '<a class="room" href="settings.html#stations" style="border-style:dashed"><h2>➕ ' + none + ' תחנות בלי חדר</h2><div class="b">לשיוך בהגדרות ← תחנות וחדרים</div></a>' : '')
     || '<p class="muted">אין עדיין תחנות משויכות לחדרים. לחיצה ארוכה על תחנה למטה = שיוך לחדר.</p>';
+  $('rooms').querySelectorAll('[data-go]').forEach((g) => { g.onclick = (e) => { e.preventDefault(); e.stopPropagation(); location.href = g.dataset.go; }; });
+  $('roomsEdit').style.display = isManager() ? '' : 'none';
   stationChips($('stChips'), (ST.stations || []).slice().sort((a, b) => String(a.room).localeCompare(String(b.room), 'he', { numeric: true })), ST.stations || [], (j) => { ST = j; render(); });
 }
 /* what needs attention, the most urgent first: dosing alerts, stations that stopped, trays to water, the grow-room scale */
@@ -135,11 +146,32 @@ $('alarmLink').onclick = async (e) => {
 { const area = { 'prop.html': 'prop', '#': 'prop', 'batch.html': 'batch', 'fert.html': 'fert', 'photos.html': 'batch', 'mgmt.html': 'mgmt', 'settings.html': 'set' };
   document.querySelectorAll('.more a').forEach((a) => { const k = area[a.getAttribute('href')]; if (k && !canOpen(k)) a.hidden = true; }); }
 const ROOMS_OK = canOpen('batch');
+/* ⚙ rooms: add a room, choose what each room is, remove an empty one */
+$('roomsEdit').onclick = () => {
+  const st = {}; ((ST && ST.stations) || []).forEach((x) => { if (x.room) st[x.room] = (st[x.room] || 0) + 1; });
+  let L = [...new Set(Object.keys(st).concat(RM.map((x) => x.id)))].sort((a, b) => a.localeCompare(b, 'he', { numeric: true })).map((id) => ({ id, type: roomType(id), n: st[id] || 0 }));
+  const box = document.createElement('div'); box.className = 'sheet'; box.style.cssText = 'position:fixed;inset:0;z-index:70;background:#0009;display:flex;align-items:flex-end;justify-content:center';
+  const opts = (t) => Object.entries(ROOM_T).map(([k, v]) => '<option value="' + k + '"' + (k === t ? ' selected' : '') + '>' + v[0] + ' ' + v[1] + '</option>').join('');
+  const draw = () => { box.innerHTML = '<div class="card" style="width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px;max-height:88vh;overflow:auto"><h3 style="margin:0 0 4px">⚙ חדרים</h3><p class="muted small" style="margin:0 0 10px">לכל חדר – מה הוא. חדר חדש מופיע מיד בדף הבית; תחנות משייכים אליו בלחיצה ארוכה על התחנה.</p>' +
+    L.map((r, i) => '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><b style="flex:1">' + esc(roomName(r.id)) + ' <small class="muted" style="font-weight:500">' + (r.n ? r.n + ' תחנות' : 'בלי תחנות') + '</small></b><select data-i="' + i + '" class="srch" style="width:auto;margin:0;padding:6px 8px">' + (r.type ? '' : '<option value="" selected>– לבחור –</option>') + opts(r.type) + '</select>' + (r.n ? '' : '<button class="btn" data-del="' + i + '" style="padding:5px 10px" aria-label="מחק">🗑</button>') + '</div>').join('') +
+    '<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="rmNew" class="srch" placeholder="שם חדר חדש" style="flex:1;margin:0"><select id="rmNewT" class="srch" style="width:auto;margin:0;padding:6px 8px">' + opts('grow') + '</select><button class="btn" id="rmAdd">➕</button></div>' +
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" id="rmSave" style="flex:1;justify-content:center">שמור</button><button class="btn" id="rmX" style="flex:1;justify-content:center">ביטול</button></div><div class="msg" id="rmMsg"></div></div>';
+    box.querySelectorAll('select[data-i]').forEach((x) => { x.onchange = () => { L[+x.dataset.i].type = x.value; }; });
+    box.querySelectorAll('[data-del]').forEach((x) => { x.onclick = () => { L.splice(+x.dataset.del, 1); draw(); }; });
+    box.querySelector('#rmAdd').onclick = () => { const v = box.querySelector('#rmNew').value.trim(); if (!v) return; if (L.some((r) => r.id === v)) { box.querySelector('#rmMsg').textContent = 'כבר יש חדר בשם הזה'; return; } L.push({ id: v.slice(0, 40), type: box.querySelector('#rmNewT').value, n: 0 }); draw(); };
+    box.querySelector('#rmX').onclick = () => box.remove();
+    box.querySelector('#rmSave').onclick = async () => { const b = box.querySelector('#rmSave'); b.disabled = true;
+      try { const j = await apiPost({ action: 'rooms', rooms: L.filter((r) => r.type).map((r) => ({ id: r.id, type: r.type })) }); if (!j.ok) throw new Error(j.error || 'שגיאה'); RM = j.rooms; store.set('roomsReg', RM); box.remove(); render(); }
+      catch (e) { b.disabled = false; box.querySelector('#rmMsg').textContent = 'לא נשמר – ' + e.message; } };
+  };
+  box.onclick = (e) => { if (e.target === box) box.remove(); };
+  draw(); document.body.appendChild(box);
+};
 async function loadAll() {
   $('refresh').classList.add('spin');
   const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
   await Promise.all([cached('stations', 'action=stations', (j) => { ST = j; render(); alerts(); }, err), cached('grow1', 'action=grow&days=1', (j) => { GR = j; store.set('cycle', j.cycle); render(); alerts(); }, () => {}),
-    cached('hub', 'action=hub', (j) => { HUB = j; alerts(); }, () => {}), cached('feedalerts', 'action=feedalerts', (j) => { FEED = j.alerts || []; EHB = j.eldar || null; alerts(); }, () => {})]);
+    cached('hub', 'action=hub', (j) => { HUB = j; alerts(); }, () => {}), cached('rooms', 'action=rooms', (j) => { RM = j.rooms || []; store.set('roomsReg', RM); render(); }, () => {}), cached('feedalerts', 'action=feedalerts', (j) => { FEED = j.alerts || []; EHB = j.eldar || null; alerts(); }, () => {})]);
   $('refresh').classList.remove('spin');
 }
 $('refresh').onclick = loadAll;
