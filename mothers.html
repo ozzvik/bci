@@ -166,7 +166,7 @@ const AREA_TAGS = {
   grow: [['vigor', ['v_s', 'v_n', 'v_w']], ['stretch', ['st_s', 'st_n', 'st_w']], ['flower', ['f_s', 'f_n', 'f_w']], ['structure', ['thin', 'stem_n', 'thick', 'brit', 'stiff']], ['other', ['stunt', 'hlvd', 'q_s', 'uni', 'mut', 'odd', 'pest', 'dis', 'def']]],
 };
 const STRAIN_COL = ['#3ddc97', '#3b8cff', '#f5b942', '#e879f9', '#22c3e6', '#ff8a5b', '#9d8cff', '#a3e635'];
-const D = { mothers: [], notes: [], cycle: null, view: store.get('momView') || 'mom', q: '', sort: 'fl', strain: '', open: null };
+const D = { mothers: [], notes: [], cycle: null, view: (['mom', 'grow', 'survey', 'rank'].includes(new URLSearchParams(location.search).get('v')) && new URLSearchParams(location.search).get('v')) || store.get('momView') || 'mom', q: '', sort: 'fl', strain: '', open: null };
 const who = () => (typeof USER !== 'undefined' && USER && USER.name) || '';
 const strainCol = (s) => { const L = [...new Set(D.mothers.map((m) => m.strain))].sort(); return STRAIN_COL[Math.max(0, L.indexOf(s)) % STRAIN_COL.length]; };
 
