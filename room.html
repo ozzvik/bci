@@ -606,7 +606,7 @@ async function mapDraw() {
   try { MAPS.L = await layoutGet(ROOM); } catch (e) { b.textContent = 'לא נטען – ' + e.message; return; }
   const L = MAPS.L, G = L ? layoutGeom(L) : null, q = encodeURIComponent(ROOM);
   b.className = '';
-  b.innerHTML = (L ? '<div class="rm-wrap">' + roomMapSvg(L, { maxW: 900 }) + '</div><p class="muted small" style="margin:6px 2px 0">' + G.N + ' שולחנות · ' + G.W.toFixed(1) + ' × ' + G.H.toFixed(1) + ' מ׳ · ' + L.rows + ' שורות בשולחן</p>'
+  b.innerHTML = (L ? '<div class="rm-wrap">' + roomMapSvg(L, { maxW: Math.max(600, ($('mapBox').clientWidth || 900) - 14) }) + '</div><p class="muted small" style="margin:6px 2px 0">' + G.N + ' שולחנות · ' + G.W.toFixed(1) + ' × ' + G.H.toFixed(1) + ' מ׳ · ' + L.rows + ' שורות בשולחן</p>'
     : '<p class="muted" style="margin:4px 2px">החדר עוד לא שורטט. שרטוט = כמה שולחנות, בכמה גושים, באיזה גודל – והמפה נבנית לבד.</p>') +
     '<div class="rm-acts">' + (isManager() ? '<button class="btn" id="mapEd">✏️ ' + (L ? 'עריכת השרטוט' : 'שרטוט החדר') + '</button>' : '') +
     (L ? '<a class="btn" href="mothers.html?v=survey&room=' + q + '">📋 סקר צמחים</a><a class="btn" href="mothers.html?v=rank&room=' + q + '">🏆 דירוג ומפה</a>' : '') + '</div>';
@@ -627,7 +627,7 @@ function mapEdit() {
     '<div class="rm-sec">דלתות <button class="btn" id="dAdd">➕</button></div>' + E.doors.map((d, i) => '<div class="rm-f rm-l">' + sel('d' + i + '.side', d.side, [['top', 'למעלה'], ['bottom', 'למטה'], ['left', 'שמאל'], ['right', 'ימין']], 'קיר') + num('d' + i + '.at', d.at, 0.1, 'מרחק מהפינה (מ׳)') + num('d' + i + '.w', d.w, 0.1, 'רוחב') + '<button class="btn" data-dd="' + i + '">🗑</button></div>').join('') +
     '<div class="rm-sec">סימונים (תחנה, נקז, מצלמה…) <button class="btn" id="mAdd">➕</button></div>' + E.marks.map((m, i) => '<div class="rm-f rm-l">' + num('m' + i + '.t', m.t, 1, 'שולחן') + num('m' + i + '.y', Math.round(m.y * 100), 1, '% לאורך (0 = למעלה)') + txt('m' + i + '.l', m.l, 'כיתוב (ריק = ✕)') + '<button class="btn" data-md="' + i + '">🗑</button></div>').join('') +
     '<div class="rm-acts"><button class="btn primary" id="mapSave">שמור</button><button class="btn" id="mapX">ביטול</button><button class="btn" id="mapTpl">תבנית: אינדור</button>' + (MAPS.L ? '<button class="btn" id="mapDel">🗑 מחק שרטוט</button>' : '') + '</div><div class="msg" id="mapMsg"></div>';
-  const prev = () => { try { const G = layoutGeom(E); $('mapPrev').innerHTML = roomMapSvg(E, { maxW: 900 }); $('mapSize').textContent = 'גודל החדר: ' + G.W.toFixed(2) + ' × ' + G.H.toFixed(2) + ' מ׳ · ' + G.N + ' שולחנות (' + layoutTables(E)[0] + '–' + layoutTables(E).slice(-1)[0] + ')'; } catch (e) { $('mapSize').textContent = e.message; } };
+  const prev = () => { try { const G = layoutGeom(E); $('mapPrev').innerHTML = roomMapSvg(E, { maxW: Math.max(600, ($('mapBox').clientWidth || 900) - 14) }); $('mapSize').textContent = 'גודל החדר: ' + G.W.toFixed(2) + ' × ' + G.H.toFixed(2) + ' מ׳ · ' + G.N + ' שולחנות (' + layoutTables(E)[0] + '–' + layoutTables(E).slice(-1)[0] + ')'; } catch (e) { $('mapSize').textContent = e.message; } };
   b.querySelectorAll('[data-k]').forEach((el) => { el.oninput = el.onchange = () => {
     const k = el.dataset.k, v = el.value, f = Math.max(0, parseFloat(v) || 0);
     if (k === 'blocks') { const B = v.split(/[,\s]+/).map((x) => Math.round(+x)).filter((x) => x > 0 && x < 61); if (B.length) E.blocks = B.slice(0, 12); }
