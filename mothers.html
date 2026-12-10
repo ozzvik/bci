@@ -394,7 +394,9 @@ const svCol = (m) => strainCol((svMom(m) || {}).strain || m);
 function svOpen(t) {
   const mp = (SV.data.maps || {})[t] || [[], [], [], []];
   SV.table = t; SV.dirty = false; SV.q = ''; SV.picking = null;
-  SV.rows = [0, 1, 2, 3].map((ri) => (mp[ri] || []).map((m) => ({ m, s: 'n', note: '' })));
+  // every pot comes with the marks saved for it last time (same place, same mother) – the map shows them; a change replaces them
+  const last = (SV.data && SV.data.last) || {};
+  SV.rows = [0, 1, 2, 3].map((ri) => (mp[ri] || []).map((m, i) => { const L = last[t + '|' + (ri + 1) + '|' + (i + 1)]; const ok = L && String(L.m).toLowerCase() === String(m).toLowerCase(); return { m, s: ok ? L.s || 'n' : 'n', note: ok ? L.note || '' : '' }; }));
   const dr = svDraftGet(t); if (dr) { SV.rows = dr.rows; SV.dirty = true; setTimeout(() => toast('↺ ' + T('svDraft') + ' ' + hm(dr.at)), 300); }
   const w = svWalkList(); SV.cur = w.length ? w[0] : { r: SV.walk.order[0], i: -1 };
   svTable();
@@ -420,7 +422,7 @@ function svTable() {
   const side = (ri) => ri < 2 ? T('svSideN') : T('svSideS'), arrow = (ri) => SV.walk.dir[ri] === 'we' ? T('svWE') : T('svEW');
   const rowsHtml = SV.walk.order.map((ri) => { const R = SV.rows[ri], seq = svSeq(ri), on = SV.cur.r === ri;
     return '<div class="svrow ' + (on ? 'act' : '') + '" data-r="' + ri + '"><h4>' + T('svRow') + ' ' + (ri + 1) + ' <small>' + side(ri) + ' · ' + arrow(ri) + ' · ' + R.length + '</small></h4><div class="pots">' +
-      seq.map((i, k) => { const x = R[i], cur = on && SV.cur.i === i; return '<button class="pot ' + (x.s !== 'n' ? 'x ' : '') + (cur ? 'cur' : '') + '" style="--c:' + svCol(x.m) + '" data-p="' + ri + ',' + i + '"><em>' + (k + 1) + '</em>' + (x.s !== 'n' ? '<i>' + svIcon(x.s) + '</i>' : '') + '<span>' + esc(svShort(x.m).slice(0, 7)) + '</span></button>'; }).join('') +
+      seq.map((i, k) => { const x = R[i], cur = on && SV.cur.i === i; return '<button class="pot ' + (x.s !== 'n' ? 'x ' : '') + (cur ? 'cur' : '') + '" style="--c:' + svCol(x.m) + '" data-p="' + ri + ',' + i + '"><em>' + (k + 1) + '</em>' + (x.s !== 'n' ? '<i' + (svMarks(x.s).length > 1 ? ' style="font-size:11px"' : '') + '>' + svIcon(x.s) + '</i>' : '') + '<span>' + esc(svShort(x.m).slice(0, 7)) + '</span></button>'; }).join('') +
       '<button class="potadd ' + (on && SV.cur.i < 0 ? 'cur' : '') + '" data-add="' + ri + '">+</button></div></div>'; }).join('');
   const c = SV.cur, cx = c.i >= 0 ? SV.rows[c.r][c.i] : null, pos = c.i >= 0 ? svSeq(c.r).indexOf(c.i) + 1 : null;
   v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + '</span><button class="btn primary" id="svSave">' + T('svDone') + '</button></div>' +
