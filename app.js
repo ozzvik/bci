@@ -1199,3 +1199,51 @@ function i18nStart() {
   api('action=i18n').then((j) => { if (!c || c.v !== j.v) { store.set('i18n', { v: j.v, d: j.d }); if (!window.__i18n) i18nRun(j.d); else if (c && c.v !== j.v) location.reload(); } }).catch(() => {});
 }
 if (document.readyState !== 'loading') i18nStart(); else document.addEventListener('DOMContentLoaded', i18nStart);
+
+/* ---------- room maps: a room is drawn from its layout (meters): the work path on top, the tables in blocks left → right,
+   the drain below, doors and marks. The grow room "Indoor" as its drawing; any other room from the quick builder. ---------- */
+const LAYOUT_INDOOR = { v: 1, path: 1.4, drain: 0.5, wall: 0.1, side: [0.8, 0.8], blocks: [6, 6, 6], aisle: 1.4, gapT: 0, tw: 1.64, tl: 7.5, num: 'rtl', first: 1, rows: 4, row1: 'right',
+  labels: { top: 'שביל תפעולי · מערב (כניסה)', bottom: 'ניקוז · מזרח', left: 'דרום', right: 'צפון' },
+  doors: [{ side: 'left', at: 0.35, w: 0.9 }, { side: 'right', at: 0.2, w: 1.3 }],
+  marks: [{ t: 6, y: 0.4, l: 'נקז' }, { t: 16, y: 0.44, l: 'נקז' }, { t: 7, y: 0.8, l: 'אינדור 1' }, { t: 10, y: 0.04, l: '' }, { t: 14, y: 0.52, l: '' }, { t: 15, y: 0.76, l: '' }, { t: 8, y: 0.8, l: '' }, { t: 5, y: 0.52, l: '' }, { t: 1, y: 0.52, l: '' }] };
+const LAYOUT_NEW = { v: 1, path: 1.2, drain: 0, wall: 0.1, side: [0.6, 0.6], blocks: [4], aisle: 1, gapT: 0.6, tw: 1.2, tl: 4, num: 'rtl', first: 1, rows: 2, row1: 'right', labels: { top: 'שביל · כניסה', bottom: '', left: '', right: '' }, doors: [], marks: [] };
+/* the tables of a layout: [{t, x, y, w, h}] in meters, and the room's size */
+function layoutGeom(L) {
+  const N = L.blocks.reduce((a, b) => a + b, 0), T = []; let x = L.wall + L.side[0], k = 0;
+  L.blocks.forEach((n, bi) => { for (let i = 0; i < n; i++) { T.push({ k, x, y: L.wall + L.path, w: L.tw, h: L.tl }); x += L.tw + (i < n - 1 ? L.gapT : 0); k++; } if (bi < L.blocks.length - 1) x += L.aisle; });
+  T.forEach((o) => { o.t = L.num === 'ltr' ? L.first + o.k : L.first + (N - 1 - o.k); });
+  return { T, N, W: x + L.side[1] + L.wall, H: L.wall * 2 + L.path + L.tl + L.drain };
+}
+const layoutTables = (L) => layoutGeom(L).T.map((o) => o.t).sort((a, b) => a - b);
+/* the map as SVG. o: {plants:[{t, r, x 0..1, n, fill, j, sel}], under:{t: [text, color]}, maxW px} */
+function roomMapSvg(L, o) {
+  o = o || {}; const G = layoutGeom(L), u = Math.max(14, Math.min(70, (o.maxW || 1000) / G.W)), top = 22, bot = o.under ? 20 : 6, W = G.W * u, H = G.H * u + top + bot;
+  const X = (m) => (m * u).toFixed(1), Y = (m) => (top + m * u).toFixed(1), wl = Math.max(2, L.wall * u * 2), lb = L.labels || {};
+  let s = '<svg class="an-room" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + W.toFixed(0) + '" height="' + H.toFixed(0) + '" xmlns="http://www.w3.org/2000/svg" font-family="Heebo, sans-serif" style="direction:ltr">';
+  s += '<rect x="0" y="' + top + '" width="' + W.toFixed(1) + '" height="' + (G.H * u).toFixed(1) + '" fill="#0d121a" stroke="#c2414e" stroke-width="' + wl + '"/>';
+  if (L.path > 0) s += '<rect x="' + X(L.wall) + '" y="' + Y(L.wall) + '" width="' + X(G.W - 2 * L.wall) + '" height="' + X(L.path) + '" fill="#1b2230"/>' + (lb.top ? '<text x="' + (W / 2).toFixed(0) + '" y="' + (top + (L.wall + L.path / 2) * u + 5).toFixed(0) + '" fill="#9fb0c8" font-size="13" text-anchor="middle">' + esc(lb.top) + '</text>' : '');
+  if (L.drain > 0 && lb.bottom) s += '<text x="' + (W / 2).toFixed(0) + '" y="' + (top + (G.H - L.wall - L.drain / 2) * u + 4).toFixed(0) + '" fill="#6b7a90" font-size="11" text-anchor="middle">' + esc(lb.bottom) + '</text>';
+  if (lb.left) s += '<text x="4" y="15" fill="#9fb0c8" font-size="13" font-weight="700">← ' + esc(lb.left) + '</text>';
+  if (lb.right) s += '<text x="' + (W - 4).toFixed(0) + '" y="15" fill="#9fb0c8" font-size="13" font-weight="700" text-anchor="end">' + esc(lb.right) + ' →</text>';
+  (L.doors || []).forEach((d) => { const v = d.side === 'left' || d.side === 'right'; const x = d.side === 'left' ? 0 : d.side === 'right' ? W - wl : d.at * u, y = d.side === 'top' ? top : d.side === 'bottom' ? top + G.H * u - wl : top + d.at * u;
+    s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + (v ? wl : d.w * u).toFixed(1) + '" height="' + (v ? d.w * u : wl).toFixed(1) + '" fill="#f5d90a"/>'; });
+  const byT = {}; (o.plants || []).forEach((p) => { (byT[p.t] || (byT[p.t] = [])).push(p); });
+  G.T.forEach((tb) => { const x = tb.x * u, y = top + tb.y * u, w = tb.w * u, h = tb.h * u, P = byT[tb.t] || [];
+    s += '<rect class="rm-t" data-t="' + tb.t + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" fill="' + (P.length || !o.plants ? '#121925' : '#0f141c') + '" stroke="' + (o.selT === tb.t ? '#3b8cff' : '#33415a') + '"' + (o.selT === tb.t ? ' stroke-width="2.5"' : '') + '/>';
+    s += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" fill="#3ddc97" font-size="' + Math.min(14, Math.max(9, w * 0.5)).toFixed(0) + '" font-weight="800" text-anchor="middle">' + tb.t + '</text>';
+    if (o.plants && !P.length) { s += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + h / 2).toFixed(1) + '" fill="#4b5870" font-size="10" text-anchor="middle" transform="rotate(-90 ' + (x + w / 2).toFixed(1) + ' ' + (y + h / 2).toFixed(1) + ')">' + (o.emptyTxt || 'לא נסקר') + '</text>'; }
+    P.forEach((p) => { const c = L.row1 === 'left' ? p.r : L.rows - 1 - p.r, cx = x + (c + 0.5) * w / L.rows, cy = y + p.x * h, rr = Math.max(1.5, Math.min(w / L.rows / 2 - 0.6, h / Math.max(1, p.n) / 2 - 0.6));
+      s += '<circle class="an-p" data-j="' + p.j + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + p.fill + '"' + (p.sel ? ' stroke="#fff" stroke-width="2"' : '') + '/>'; });
+    const un = o.under && o.under[tb.t]; if (un) s += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 6).toFixed(0) + '" fill="' + (un[1] || '#9fb0c8') + '" font-size="11" text-anchor="middle">' + esc(un[0]) + '</text>';
+  });
+  (L.marks || []).forEach((m) => { const tb = G.T.find((q) => q.t === m.t); if (!tb) return; const x = (tb.x + tb.w / 2) * u, y = top + (tb.y + m.y * tb.h) * u;
+    s += m.l ? '<rect x="' + (x - 24).toFixed(1) + '" y="' + (y - 8).toFixed(1) + '" width="48" height="15" rx="4" fill="#0b1220cc" stroke="#9fb0c8"/><text x="' + x.toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" fill="#e8eef7" font-size="10" text-anchor="middle">' + esc(m.l) + '</text>'
+      : '<text x="' + x.toFixed(1) + '" y="' + (y + 5).toFixed(1) + '" fill="#fff" font-size="15" font-weight="800" text-anchor="middle" opacity=".85">✕</text>'; });
+  return s + '</svg>';
+}
+/* a room's layout: kept in the phone, the newest from the server behind it; none yet → null */
+async function layoutGet(room, fresh) {
+  const k = 'ly.' + room, c = store.get(k);
+  if (c !== null && c !== undefined && !fresh) { api('action=roomlayout&r=' + encodeURIComponent(room)).then((j) => store.set(k, j.layout || 0)).catch(() => {}); return c || null; }
+  const j = await api('action=roomlayout&r=' + encodeURIComponent(room)); store.set(k, j.layout || 0); return j.layout || null;
+}
