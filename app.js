@@ -33,7 +33,9 @@ const fmt = (v, d) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleStri
 const hm = (t) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const dm = (t) => new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' }).replace('/', '.');
 const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'עכשיו' : m < 60 ? 'לפני ' + m + ' דק׳' : m < 48 * 60 ? 'לפני ' + Math.round(m / 60) + ' שע׳' : 'לפני ' + Math.round(m / 1440) + ' ימים'; }
+const APP_LANG = (() => { try { return JSON.parse(localStorage.getItem('bci.lang')) || 'he'; } catch (e) { return 'he'; } })();
+function ago(t) { const m = Math.round((Date.now() - t) / 60000); if (APP_LANG === 'en') return m < 1 ? 'now' : m < 60 ? m + ' min ago' : m < 48 * 60 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+  return m < 1 ? 'עכשיו' : m < 60 ? 'לפני ' + m + ' דק׳' : m < 48 * 60 ? 'לפני ' + Math.round(m / 60) + ' שע׳' : 'לפני ' + Math.round(m / 1440) + ' ימים'; }
 function cycleDay(cycle, t) { if (!cycle || !cycle.start) return null; const s = new Date(cycle.start + 'T00:00:00').getTime(); return Math.floor((new Date(dayKey(t) + 'T00:00:00').getTime() - s) / DAY) + 1; }
 const vpdOf = (t, h) => 0.6108 * Math.exp(17.27 * t / (t + 237.3)) * (1 - h / 100);
 /** VPD band: below 0.8 too humid, 0.8–1.5 good (veg + flower), above 1.6 too dry */
@@ -1168,3 +1170,31 @@ function monFab() {
   const r = (store.get('hand') || 'r') === 'r'; a.style.left = r ? '14px' : ''; a.style.right = r ? '' : '14px';
 }
 if (document.readyState !== 'loading') monFab(); else document.addEventListener('DOMContentLoaded', monFab);
+
+/* ---------- English: the Hebrew texts of every page are translated on the page itself from a dictionary (from the server, kept in
+   the phone), also everything drawn later (a watcher on the page). The button EN / עב in the top bar switches; the choice is per phone. ---------- */
+function i18nRun(D) {
+  if (window.__i18n) return; window.__i18n = 1;
+  const esc2 = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), keys = Object.keys(D).sort((a, b) => b.length - a.length).map(esc2);
+  const re = new RegExp('(?<![\\u05D0-\\u05EA])(' + keys.join('|') + ')(?![\\u05D0-\\u05EA])', 'g'), he = /[\u05D0-\u05EA]/;
+  const tr = (s) => s && he.test(s) ? s.replace(re, (m) => D[m]) : s;
+  const fix = (n) => { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || (p.isContentEditable)) return; const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; };
+  const walk = (root) => { if (root.nodeType === 3) return fix(root); const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) fix(n);
+    (root.querySelectorAll ? [root, ...root.querySelectorAll('[placeholder],[title],[aria-label]')] : []).forEach((el) => ['placeholder', 'title', 'aria-label'].forEach((a) => { const v = el.getAttribute && el.getAttribute(a); if (v && he.test(v)) el.setAttribute(a, tr(v)); })); };
+  walk(document.body); document.title = tr(document.title);
+  new MutationObserver((ms) => ms.forEach((m) => { if (m.type === 'characterData') fix(m.target); else m.addedNodes.forEach(walk); })).observe(document.body, { childList: true, subtree: true, characterData: true });
+  ['alert', 'confirm', 'prompt'].forEach((f) => { const o = window[f].bind(window); window[f] = (msg, ...r) => o(tr(String(msg == null ? '' : msg)), ...r); });
+  window.i18nTr = tr;
+}
+function i18nStart() {
+  // the button in the top bar (the mother-plants page has its own)
+  const top = document.querySelector('header.top'); if (top && !document.getElementById('lang') && !document.getElementById('langBtn')) {
+    const b = document.createElement('button'); b.className = 'icon-btn'; b.id = 'langBtn'; b.textContent = APP_LANG === 'en' ? 'עב' : 'EN'; b.style.cssText = 'font-weight:800;font-size:14px';
+    b.onclick = () => { store.set('lang', APP_LANG === 'en' ? 'he' : 'en'); location.reload(); };
+    const r = top.querySelector('#refresh'); if (r) r.parentNode.insertBefore(b, r); else top.appendChild(b); }
+  if (APP_LANG !== 'en') return;
+  document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr';
+  const c = store.get('i18n'); if (c && c.d) i18nRun(c.d);
+  api('action=i18n').then((j) => { if (!c || c.v !== j.v) { store.set('i18n', { v: j.v, d: j.d }); if (!window.__i18n) i18nRun(j.d); else if (c && c.v !== j.v) location.reload(); } }).catch(() => {});
+}
+if (document.readyState !== 'loading') i18nStart(); else document.addEventListener('DOMContentLoaded', i18nStart);
