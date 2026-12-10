@@ -378,34 +378,56 @@ const svMarks = (s) => String(s || 'n').split('+').filter((c) => c && c !== 'n')
 const svName = (c) => !svMarks(c).length ? T('svN') : svMarks(c).map((k) => TAGS[k] ? TAGS[k][LANG === 'en' ? 2 : 1] : k).join(' + ');
 const svIcon = (c) => !svMarks(c).length ? '✓' : svMarks(c).map((k) => TAGS[k] ? TAGS[k][0] : '•').join('');
 const HAND = () => store.get('hand') || 'r';
+/* the room of the survey: '' = the grow cycle's room (Indoor); another room has its own tables and survey. Its drawing (layout) gives the tables. */
+SV.room = new URLSearchParams(location.search).get('room') || store.get('svRoom') || '';
+const svQ = () => SV.room ? '&room=' + encodeURIComponent(SV.room) : '', svKey = () => 'svData' + (SV.room ? '|' + SV.room : '');
+const svRoomName = () => SV.room || (SV.data && SV.data.room) || '';
+async function svLayout() {
+  const r = svRoomName(); if (!r) return null;
+  try { SV.L = await layoutGet(r); } catch (e) { SV.L = SV.L || null; }
+  if (!SV.L && SV.data && r === SV.data.room) SV.L = LAYOUT_INDOOR;   // the grow room before it was drawn: its drawing as it is
+  return SV.L;
+}
+async function svRooms() {
+  if (!SV.rooms) { SV.rooms = store.get('roomsReg') || []; api('action=rooms').then((j) => { SV.rooms = j.rooms || []; store.set('roomsReg', SV.rooms); }).catch(() => {}); }
+  return SV.rooms;
+}
+function svRoomSel() {
+  const cyc = (SV.data && SV.data.room) || '', L = [...new Set([cyc].concat((SV.rooms || []).filter((x) => x.type !== 'dry').map((x) => x.id)).filter(Boolean))];
+  if (L.length < 2 && !SV.room) return '';
+  return '<select id="svRoom" class="srch" style="width:auto;margin:0;padding:6px 10px">' + L.map((r) => '<option value="' + esc(r === cyc ? '' : r) + '"' + ((r === cyc ? '' : r) === SV.room ? ' selected' : '') + '>🏠 ' + esc(r) + '</option>').join('') + '</select>';
+}
+function svRoomWire(again) { const e = $('svRoom'); if (!e) return; e.onchange = () => { SV.room = e.value; store.set('svRoom', SV.room); SV.data = null; SV.L = null; SV.at = 0; SV.table = null; again(); }; }
 async function svLoad(force) {
   if (!force && SV.data && Date.now() - SV.at < 60000) return SV.data;
-  if (!force && !SV.data) { const c = store.get('svData'); if (c && c.maps) { SV.data = c; SV.at = Date.now() - 50000; svFetch().catch(() => {}); return SV.data; } }   // the kept copy at once, the fresh one behind it
+  if (!force && !SV.data) { const c = store.get(svKey()); if (c && c.maps) { SV.data = c; SV.at = Date.now() - 50000; svFetch().catch(() => {}); return SV.data; } }   // the kept copy at once, the fresh one behind it
   return svFetch();
 }
 async function svFetch() {
-  const j = await api('action=survey'); SV.data = j; SV.at = Date.now(); SV.fresh = true; try { store.set('svData', j); } catch (e) {}
+  const rm = SV.room, j = await api('action=survey' + svQ()); if (rm !== SV.room) return SV.data; SV.data = j; SV.at = Date.now(); SV.fresh = true; try { store.set(svKey(), j); } catch (e) {} await svLayout();
   if (D.view === 'survey' && !SV.table && $('view').querySelector('.tbl')) renderSurvey();
   if (D.view === 'rank') renderRank();   // the ranking was drawn from the kept copy – now with the fresh survey
   return j;
 }
 /* the table being worked on is kept in the phone after every tap: closing the app, a call, no reception – nothing is lost */
-function svDraftSave() { if (SV.table && SV.dirty) try { store.set('svDraft', { table: SV.table, rows: SV.rows, at: Date.now() }); } catch (e) {} }
-function svDraftGet(t) { const d = store.get('svDraft'); return d && d.table === t && Date.now() - d.at < 3 * DAY ? d : null; }
+function svDraftSave() { if (SV.table && SV.dirty) try { store.set('svDraft', { table: SV.table, room: SV.room || '', rows: SV.rows, at: Date.now() }); } catch (e) {} }
+function svDraftGet(t) { const d = store.get('svDraft'); return d && d.table === t && (d.room || '') === (SV.room || '') && Date.now() - d.at < 3 * DAY ? d : null; }
 async function renderSurvey() {
   const v = $('view'); if (SV.table) return svTable();
   svFanOff();
   v.innerHTML = '<p class="muted small">…</p>';
-  try { await svLoad(); } catch (e) { v.innerHTML = '<p class="msg">' + esc(e.message) + '</p>'; return; }
-  const n = Number(store.get('svTables')) || 18, ctx = growCtx(), dn = SV.data.done || {};
-  v.innerHTML = '<div class="ctx"><span class="pill">' + (ctx ? esc(ctx.cycle) + ' · ' + esc(ctxText(ctx)) : T('noCycle')) + '</span></div>' +
-    '<div class="tbl">' + Array.from({ length: n }, (_, i) => { const t = String(i + 1), d = dn[t], mp = SV.data.maps[t], cnt = mp ? mp.reduce((a, R) => a + R.length, 0) : 0, fresh = d && Date.now() - d.t < 4 * DAY;
+  svRooms();
+  try { await svLoad(); if (!SV.L) await svLayout(); } catch (e) { v.innerHTML = '<p class="msg">' + esc(e.message) + '</p>'; return; }
+  const n = Number(store.get('svTables')) || 18, ctx = SV.room ? null : growCtx(), dn = SV.data.done || {}, TB = SV.L ? layoutTables(SV.L).map(String) : Array.from({ length: n }, (_, i) => String(i + 1));
+  v.innerHTML = '<div class="ctx">' + svRoomSel() + '<span class="pill">' + (ctx ? esc(ctx.cycle) + ' · ' + esc(ctxText(ctx)) : SV.room ? esc(SV.room) : T('noCycle')) + '</span></div>' +
+    '<div class="tbl">' + TB.map((t) => { d = dn[t], mp = SV.data.maps[t], cnt = mp ? mp.reduce((a, R) => a + R.length, 0) : 0, fresh = d && Date.now() - d.t < 4 * DAY;
       const dr = svDraftGet(t);
       return '<button data-t="' + t + '" class="' + (fresh ? 'ok' : '') + '"' + (dr ? ' style="border-color:#f5b942"' : '') + '><b>' + t + (dr ? ' ✎' : '') + '</b><small>' + (cnt ? cnt + ' ' + T('svPlants') : '—') + '</small><small>' + (d ? (fresh ? '✓ ' : '') + dm(d.t) : T('svNever')) + '</small></button>'; }).join('') + '</div>' +
-    '<p class="muted small" style="margin-top:12px">' + T('svHelp') + '</p><label class="muted small">' + T('svTables') + ' <input type="number" id="svN" value="' + n + '" min="1" max="60" style="width:60px"></label>';
+    '<p class="muted small" style="margin-top:12px">' + T('svHelp') + '</p>' + (SV.L ? '<p class="muted small">' + LX('השולחנות לפי שרטוט החדר (דף החדר ← 🗺 מפת החדר)', 'Tables from the room drawing (room page → 🗺 Room map)') + '</p>' : '<label class="muted small">' + T('svTables') + ' <input type="number" id="svN" value="' + n + '" min="1" max="60" style="width:60px"></label>');
+  svRoomWire(renderSurvey);
   // a table opens from the server's newest data (not the copy kept in the phone) – the map and its marks as they are now
   v.querySelectorAll('[data-t]').forEach((b) => { b.onclick = async () => { if (!SV.fresh || Date.now() - SV.at > 60000) { b.style.opacity = .5; b.querySelector('small').textContent = '…'; try { await svFetch(); } catch (e) {} } svOpen(b.dataset.t); }; });
-  $('svN').onchange = (e) => { store.set('svTables', Math.max(1, Math.min(60, +e.target.value || 18))); renderSurvey(); };
+  if ($('svN')) $('svN').onchange = (e) => { store.set('svTables', Math.max(1, Math.min(60, +e.target.value || 18))); renderSurvey(); };
 }
 /* the pots of a row in the order she walks it (indices into the west → east list) */
 const svSeq = (ri) => { const L = SV.rows[ri].map((_, i) => i); return SV.walk.dir[ri] === 'ew' ? L.reverse() : L; };
@@ -581,7 +603,7 @@ async function svSave() {
   const b = $('svSave'); b.disabled = true;
   svDraftSave();
   for (let k = 0; k < 4; k++) {
-    try { if (k) toast('⏳ ' + T('svRetry') + ' (' + (k + 1) + '/4)'); const r = await apiPost({ action: 'surveytable', who: who(), table: SV.table, rows: SV.rows, ctx: growCtx() }); if (!r.ok) throw new Error(r.error || 'error');
+    try { if (k) toast('⏳ ' + T('svRetry') + ' (' + (k + 1) + '/4)'); const r = await apiPost({ action: 'surveytable', room: SV.room, who: who(), table: SV.table, rows: SV.rows, ctx: growCtx() }); if (!r.ok) throw new Error(r.error || 'error');
       toast('✓ ' + T('svSaved') + ' · ' + r.plants + ' ' + T('svPlants')); SV.dirty = false; store.set('svDraft', null); SV.table = null; SV.at = 0; svFanOff(); await svLoad(true); renderSurvey(); return;
     } catch (e) { if (k === 3 || /error|bad/i.test(e.message) && !/fetch|network|חיבור/i.test(e.message)) { toast('⚠ ' + T('svKept') + ' · ' + e.message); b.disabled = false; return; } await new Promise((ok) => setTimeout(ok, [4000, 10000, 20000][k])); }
   }
@@ -724,43 +746,22 @@ function anMothers(R) {
     '<p class="muted small">' + LX('אדום = % צמחים חלשים, ירוק = % חזקים, הקו = כמה חלשים יש בשאר הזן. "חלשה" = הרבה יותר חלשים מהזן שלה, מעבר למקרה.', 'Red = % weak plants, green = % strong, the line = weak share in the rest of the strain. "Weak" = clearly more weak plants than its strain, beyond chance.') + '</p>';
 }
 /* ---------- the grow room, as the drawing: 18 tables, 3 blocks; south on the left, north on the right; the work path (west) on top, the drain (east) below ---------- */
-const ROOM = { u: 30, wall: 0.1, side: 0.8, tw: 1.64, aisle: 1.4, path: 1.4, len: 7.5, drain: 0.5,
-  marks: [{ t: 6, y: 0.4, l: 'נקז' }, { t: 16, y: 0.44, l: 'נקז' }, { t: 7, y: 0.8, l: 'אינדור 1' }, { t: 10, y: 0.04 }, { t: 14, y: 0.52 }, { t: 15, y: 0.76 }, { t: 8, y: 0.8 }, { t: 5, y: 0.52 }, { t: 1, y: 0.52 }] };
-function roomTx(t) { const k = 18 - t, blk = Math.floor(k / 6); return (ROOM.wall + ROOM.side + k * ROOM.tw + blk * ROOM.aisle) * ROOM.u; }
 function anMap(P, R, tr) {
-  const u = ROOM.u, W = (ROOM.wall * 2 + ROOM.side * 2 + ROOM.tw * 18 + ROOM.aisle * 2) * u, top = 26, y0 = top + (ROOM.wall + ROOM.path) * u, H = top + (ROOM.wall * 2 + ROOM.path + ROOM.len + ROOM.drain) * u + 34, tw = ROOM.tw * u, tl = ROOM.len * u;
-  const byT = {}; P.forEach((p, j) => { (byT[p.t] || (byT[p.t] = [])).push(j); });
-  const maps = (SV.data && SV.data.maps) || {};
-  const mx = R && R.e ? Math.max(0.3, ...R.e.map(Math.abs)) : 1;
+  const L = SV.L || LAYOUT_INDOOR, mx = R && R.e ? Math.max(0.3, ...R.e.map(Math.abs)) : 1;
   const col = (p, j) => { if (AN.layer === 'strain') return strainCol(p.strain);
     if (AN.layer === 'env') { const v = R && R.e ? R.e[j] : 0; return Math.abs(v) < 0.08 ? '#2a3547' : v < 0 ? 'rgba(255,93,108,' + (0.35 + 0.65 * Math.min(1, -v / mx)) + ')' : 'rgba(61,220,151,' + (0.35 + 0.65 * Math.min(1, v / mx)) + ')'; }
     const v = tr.v(p.M); return v < 0 ? '#ff5d6c' : v > 0 ? '#3ddc97' : p.M.length ? '#f5b942' : '#3a4659'; };
-  let s = '<svg class="an-room" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg" font-family="Heebo, sans-serif">';
-  s += '<rect x="0" y="' + top + '" width="' + W + '" height="' + (H - top - 34) + '" fill="none" stroke="#c2414e" stroke-width="' + ROOM.wall * u * 2 + '"/>';
-  s += '<rect x="' + ROOM.wall * u + '" y="' + (top + ROOM.wall * u) + '" width="' + (W - ROOM.wall * u * 2) + '" height="' + ROOM.path * u + '" fill="#1b2230"/>';
-  s += '<text x="' + W / 2 + '" y="' + (top + ROOM.wall * u + ROOM.path * u / 2 + 5) + '" fill="#9fb0c8" font-size="13" text-anchor="middle">' + LX('שביל תפעולי · מערב (כניסה)', 'work path · west (entrance)') + '</text>';
-  s += '<text x="' + W / 2 + '" y="' + (y0 + tl + ROOM.drain * u / 2 + 5) + '" fill="#6b7a90" font-size="11" text-anchor="middle">' + LX('ניקוז · מזרח', 'drain · east') + '</text>';
-  s += '<rect x="0" y="' + (top + 0.35 * u) + '" width="' + ROOM.wall * u * 2 + '" height="' + 0.9 * u + '" fill="#f5d90a"/><rect x="' + (W - ROOM.wall * u * 2) + '" y="' + (top + 0.2 * u) + '" width="' + ROOM.wall * u * 2 + '" height="' + 1.3 * u + '" fill="#f5d90a"/>';
-  s += '<text x="4" y="16" fill="#9fb0c8" font-size="13" font-weight="700">← ' + LX('דרום', 'South') + '</text><text x="' + (W - 4) + '" y="16" fill="#9fb0c8" font-size="13" font-weight="700" text-anchor="end">' + LX('צפון', 'North') + ' →</text>';
-  for (let t = 1; t <= 18; t++) {
-    const x = roomTx(t), J = byT[t] || [], mp = maps[String(t)], has = mp && mp.some((r) => r && r.length);
-    s += '<rect x="' + x + '" y="' + y0 + '" width="' + tw + '" height="' + tl + '" rx="3" fill="' + (has ? '#121925' : '#0f141c') + '" stroke="#33415a"/>';
-    s += '<text x="' + (x + tw / 2) + '" y="' + (y0 - 5) + '" fill="#3ddc97" font-size="14" font-weight="800" text-anchor="middle">' + t + '</text>';
-    if (!has) { s += '<text x="' + (x + tw / 2) + '" y="' + (y0 + tl / 2) + '" fill="#4b5870" font-size="10" text-anchor="middle" transform="rotate(-90 ' + (x + tw / 2) + ' ' + (y0 + tl / 2) + ')">' + LX('לא נסקר', 'not surveyed') + '</text>'; continue; }
-    J.forEach((j) => { const p = P[j], cx = x + (3 - p.r + 0.5) * tw / 4, cy = y0 + p.x * tl, rr = Math.min(tw / 8 - 0.6, tl / p.n / 2 - 0.6); const sel = AN.pick && AN.pick.k === p.k;
-      s += '<circle class="an-p" data-j="' + j + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + col(p, j) + '"' + (sel ? ' stroke="#fff" stroke-width="2"' : '') + '/>'; });
-    const rt = R && R.rawTable && R.rawTable[t]; if (rt) s += '<text x="' + (x + tw / 2) + '" y="' + (H - 20) + '" fill="' + (rt.neg / rt.n > 0.08 ? '#ff9aa4' : '#9fb0c8') + '" font-size="11" text-anchor="middle">' + Math.round(rt.neg / rt.n * 100) + '%</text>';
-  }
-  ROOM.marks.forEach((m) => { const x = roomTx(m.t) + tw / 2, y = y0 + m.y * tl; s += m.l ? '<rect x="' + (x - 22) + '" y="' + (y - 8) + '" width="44" height="15" rx="4" fill="#0b1220cc" stroke="#9fb0c8"/><text x="' + x + '" y="' + (y + 3.5) + '" fill="#e8eef7" font-size="10" text-anchor="middle">' + LX(m.l, m.l === 'נקז' ? 'drain st.' : 'Indoor 1') + '</text>' : '<text x="' + x + '" y="' + (y + 5) + '" fill="#fff" font-size="15" font-weight="800" text-anchor="middle" opacity=".85">✕</text>'; });
-  s += '<text x="' + (W - 4) + '" y="' + (H - 6) + '" fill="#6b7a90" font-size="10" text-anchor="end">' + LX('מתחת לכל שולחן: % חלשים בתכונה הנבחרת · בכל שולחן שורה 1 בצד הצפוני (ימין)', 'under each table: % weak in the chosen trait · row 1 on the north side (right)') + '</text>';
-  return s + '</svg>';
+  const under = {}; Object.entries((R && R.rawTable) || {}).forEach(([t, o]) => { under[t] = [Math.round(o.neg / o.n * 100) + '%', o.neg / o.n > 0.08 ? '#ff9aa4' : '#9fb0c8']; });
+  return roomMapSvg(L, { maxW: 1000, plants: P.map((p, j) => ({ t: p.t, r: p.r, x: p.x, n: p.n, j, fill: col(p, j), sel: AN.pick && AN.pick.k === p.k })), under, emptyTxt: LX('לא נסקר', 'not surveyed') }) +
+    '<div class="muted small" style="direction:rtl;padding:2px 6px">' + LX('מתחת לכל שולחן: % חלשים בתכונה הנבחרת · שורה 1 בצד ', 'under each table: % weak in the chosen trait · row 1 on the ') + (L.row1 === 'left' ? LX('שמאל', 'left') : LX('ימין', 'right')) + '</div>';
 }
 /* ---------- the ranking page: conclusions · room map · the table ---------- */
 function renderRank() {
   if (!SV.data) { $('view').innerHTML = '<p class="muted small">…</p>'; svLoad().then(() => { if (D.view === 'rank') renderRank(); }).catch((e) => { $('view').innerHTML = '<p class="msg">' + esc(e.message) + '</p>'; }); return; }
   const tab = store.get('rkTab') || 'an', v = $('view');
-  v.innerHTML = '<div class="seg" id="rkT" style="margin-top:10px">' + [['an', '📊 ' + LX('מסקנות', 'Conclusions')], ['map', '🗺 ' + LX('מפת החדר', 'Room map')], ['tbl', '📋 ' + LX('טבלה', 'Table')]].map(([k, l]) => '<button data-k="' + k + '" class="' + (k === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</div><div id="rkBody"></div>';
-  v.querySelectorAll('#rkT button').forEach((b) => { b.onclick = () => { store.set('rkTab', b.dataset.k); renderRank(); }; });
+  svRooms(); if (!SV.L) svLayout().then((L) => { if (L && D.view === 'rank' && (store.get('rkTab') || 'an') === 'map') renderRank(); });
+  v.innerHTML = (svRoomSel() ? '<div class="ctx">' + svRoomSel() + '</div>' : '') + '<div class="seg" id="rkT" style="margin-top:10px">' + [['an', '📊 ' + LX('מסקנות', 'Conclusions')], ['map', '🗺 ' + LX('מפת החדר', 'Room map')], ['tbl', '📋 ' + LX('טבלה', 'Table')]].map(([k, l]) => '<button data-k="' + k + '" class="' + (k === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</div><div id="rkBody"></div>';
+  v.querySelectorAll('#rkT button').forEach((b) => { b.onclick = () => { store.set('rkTab', b.dataset.k); renderRank(); }; }); svRoomWire(renderRank);
   if (tab === 'tbl') return rankTable();
   const P = anPots(), tr = AN_TR.find((x) => x.k === AN.tr) || AN_TR[0], ctx = growCtx();
   const Rs = {}; AN_TR.forEach((x) => { Rs[x.k] = anRun(P, x); }); const R = Rs[tr.k];
