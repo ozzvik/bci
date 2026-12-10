@@ -1124,7 +1124,9 @@ async function eldarLoad(days) {
   const [j] = await Promise.all([mxGet('eldar' + days, () => api('action=eldar&days=' + Math.min(120, days))), fertReady()]);
   ELDAR_AL = j.alerts || []; ELDAR_PLAN = !!j.plan;
   const pr = ELDAR.progs || [0, 999];                               // the fill programs of this room (10-19 = indoor); other rooms' fills are left out
-  return eldarBatches(j.events || []).filter((b) => b.prog >= pr[0] && b.prog <= pr[1]);
+  // Eldar's EC sensor reads off: × the factor set from a hand measurement (room → irrigation); ecRaw = what Eldar read
+  const f = (j.irr && j.irr.ecf && j.irr.ecf.f) || 1;
+  return eldarBatches(j.events || []).filter((b) => b.prog >= pr[0] && b.prog <= pr[1]).map((b) => { if (f !== 1 && b.ec != null) { b.ecRaw = b.ec; b.ec = Math.round(b.ec * f * 100) / 100; } return b; });
 }
 /* the dosing plan the server checks every new fill against: g of every element per litre of every tank, the pump map, and for every
    phase of the batch with the sensors its dates, planned L/m3 (the batch's own values, else the program) and ppm targets.
