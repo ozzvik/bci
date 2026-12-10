@@ -52,7 +52,10 @@
       <label class="tAll">משעה<input type="time" id="tH0" value="00:00" step="900"></label>
       <label class="tAll">עד שעה<input type="time" id="tH1" value="23:59" step="900"></label>
       <label class="tAll chk"><input type="checkbox" id="tNight" checked> בלי תמונות לילה</label>
-      <label>מהירות<select id="tFps"><option value="2">2 בשנייה</option><option value="5" selected>5 בשנייה</option><option value="10">10 בשנייה</option><option value="20">20 בשנייה</option></select></label>
+      <label>מהירות<select id="tFps"><option value="2">2 בשנייה</option><option value="4">4 בשנייה</option><option value="6" selected>6 בשנייה</option><option value="10">10 בשנייה</option><option value="15">15 בשנייה</option><option value="24">24 בשנייה</option></select></label>
+      <label title="אוטומטי: טווח קצר בחדות גבוהה, טווח ארוך בחדות רגילה (פחות הורדה)">איכות<select id="tQ"><option value="auto" selected>אוטומטי</option><option value="0">רגילה (480)</option><option value="960">גבוהה (960)</option><option value="1600">מקסימלית (1600)</option></select></label>
+      <label class="chk" title="כל תמונה נמסה לתמונה הבאה – תנועה רציפה במקום קפיצות"><input type="checkbox" id="tSmooth" checked> מעבר רציף</label>
+      <label class="chk" title="מיישר את הבהירות בין התמונות (המצלמה משנה חשיפה) ומדלג על תמונות חשוכות"><input type="checkbox" id="tFlat" checked> ייצוב בהירות</label>
       <label class="chk"><input type="checkbox" id="tData" checked> נתוני סביבה על התמונה</label>
       <button class="btn" id="tGrid">▦ גריד</button>
       <button class="btn primary" id="tGo">טען</button>
@@ -366,35 +369,55 @@ async function loadTl() {
     const ids = list.flatMap((p) => p.id2 ? [p.id, p.id2] : [p.id]);
     store.set('tlPending', { at: Date.now(), cam: $('tCam').value, from: $('tFrom').value, to: $('tTo').value, mode: $('tMode').value, hour: $('tHour').value, h0: $('tH0').value, h1: $('tH1').value });
     await frames(ids, 640, (a, n) => { $('tMsg').textContent = 'טוען תמונות ' + a + ' / ' + n; });
+    // the sharpness: the day packs are 480 px; a short range comes again in 960 / 1600 (once – kept in the phone)
+    const qv = $('tQ').value, nn = list.length, QW = qv === 'auto' ? (nn <= 120 ? 1600 : nn <= 260 ? 960 : 0) : +qv;
+    if (QW) { try { await frames(ids, QW, (a, n) => { $('tMsg').textContent = 'טוען בחדות ' + QW + ' · ' + a + ' / ' + n; }); } catch (e) { note.push('החדות הגבוהה לא נטענה'); } }
+    const WK = (id) => QW && S.frames[QW + id] ? QW : 640;
     $('tMsg').textContent = 'מכין…';
     S.tl = []; let dropped = 0;
     const alt = $('tCam').value === 'alt', altN = +$('tAltN').value || 5;
     for (const p of list) {
       // two cameras in turn: camera 1 for altN frames, then camera 2 for altN frames, and so on
       const useB = alt && Math.floor(S.tl.length / altN) % 2 === 1, cam = alt ? S.cams[useB ? 1 : 0] : null;
-      const src = alt ? S.frames[640 + (useB ? p.id2 : p.id)] : await srcOf(p, 640), im = await loadImg(src); if (!im) continue;
+      const src = alt ? S.frames[WK(useB ? p.id2 : p.id) + (useB ? p.id2 : p.id)] : await srcOf(p, WK(p.id)), im = await loadImg(src); if (!im) continue;
       if (lim != null && lumOf(im) < lim) { dropped++; continue; }                // a dark photo in an hour that is usually lit
       S.tl.push({ im, p, cam });
     }
-    if (dropped) note.push(dropped + ' תמונות חשוכות נוספות הוסרו');
     if (!S.tl.length) { $('tMsg').textContent = 'התמונות לא נטענו'; return; }
+    // the brightness of every frame: a dark one (lights going on/off, a dark camera frame) is left out; the rest are evened out
+    S.tl.forEach((f) => { f.lum = lumOf(f.im); });
+    if ($('tFlat').checked && S.tl.length > 4) {
+      const med = S.tl.map((f) => f.lum).filter(isFinite).sort((a, b) => a - b)[Math.floor(S.tl.length / 2)] || 0, before = S.tl.length;
+      S.tl = S.tl.filter((f) => !(f.lum < med * 0.55)); dropped += before - S.tl.length;
+    }
+    S.tl.forEach((f, i) => { const W7 = S.tl.slice(Math.max(0, i - 4), i + 5).map((g) => g.lum).filter(isFinite), ref = W7.reduce((a, b) => a + b, 0) / (W7.length || 1); f.gain = f.lum > 0 ? Math.max(0.8, Math.min(1.25, ref / f.lum)) : 1; });
+    if (dropped) note.push(dropped + ' תמונות חשוכות הוסרו');
     const [g, sy] = await envP;
     S.tl.forEach((f) => { f.env = g ? envAt(g, sy, f.p.t) : null; });
     if ($('tData').checked && sy && !sy.hasLight) note.push(sy.on ? 'לא נמצא חיישן PPFD ב-Seymour' : 'Seymour לא מחובר – אין PPFD');
-    const cv = $('tCv'); cv.width = S.tl[0].im.width; cv.height = S.tl[0].im.height;
+    const cv = $('tCv'), big = S.tl.reduce((m, f) => f.im.width > m.im.width ? f : m, S.tl[0]); cv.width = big.im.width; cv.height = big.im.height;
+    note.unshift(cv.width + '×' + cv.height);
     $('tEmpty').style.display = 'none'; $('tCtl').hidden = false; $('tSeek').max = S.tl.length - 1;
     $('tMsg').textContent = S.tl.length + ' תמונות · ' + dm(S.tl[0].p.t) + ' – ' + dm(S.tl[S.tl.length - 1].p.t) + ' · ' + (S.tl.length / +$('tFps').value).toFixed(1) + ' שניות' + (note.length ? ' · ' + note.join(' · ') : '');
-    S.k = 0; drawTl(); play(); store.set('tlPending', null);
+    S.k = 0; S.pos = 0; drawTl(); play(); store.set('tlPending', null);
     // finished while the app was in the background: a notification (tapping it opens the app)
     if (document.hidden) try { if (window.Notification && Notification.permission === 'granted') { const n = new Notification('🎞 הטיימלאפס מוכן', { body: S.tl.length + ' תמונות · ' + dm(S.tl[0].p.t) + ' – ' + dm(S.tl[S.tl.length - 1].p.t), icon: 'icon-192.png', tag: 'tl' }); n.onclick = () => { window.focus(); n.close(); }; } } catch (e) {}
   } catch (e) { err(e); $('tMsg').textContent = ''; }
 }
 const rr = (x, a, b, w, h, r) => { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); };
 const STC = { good: '#3ddc97', warn: '#f5b942', bad: '#ff6b6b', '': 'rgba(255,255,255,.25)', off: 'rgba(255,255,255,.25)' };
+const CANF = (() => { try { return 'filter' in document.createElement('canvas').getContext('2d'); } catch (e) { return false; } })();
+function drawFrame(x, f, W, H, a) {
+  x.globalAlpha = a; if (CANF && $('tFlat').checked && f.gain && Math.abs(f.gain - 1) > 0.01) x.filter = 'brightness(' + f.gain.toFixed(3) + ')';
+  x.drawImage(f.im, 0, 0, W, H); if (CANF) x.filter = 'none'; x.globalAlpha = 1;
+}
 function drawTl() {
-  const f = S.tl[S.k]; if (!f) return;
+  if (S.pos == null || Math.abs(S.pos - S.k) >= 1) S.pos = S.k;
+  const n = S.tl.length, k0 = Math.floor(S.pos) % n, fr = S.pos - Math.floor(S.pos), f0 = S.tl[k0]; if (!f0) return;
+  const k1 = (k0 + 1) % n, f = fr >= 0.5 && k1 ? S.tl[k1] : f0;              // the texts follow the nearer frame
   const cv = $('tCv'), x = cv.getContext('2d'), W = cv.width, H = cv.height, fs = Math.max(12, Math.round(W / 34)), pad = Math.round(fs * .7);
-  x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.drawImage(f.im, 0, 0, W, H);
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H); drawFrame(x, f0, W, H, 1);
+  if ($('tSmooth').checked && fr > 0.02 && k1) drawFrame(x, S.tl[k1], W, H, fr);
   gridCanvas(x, W, H);
   if (f.cam) { const fc = Math.max(11, Math.round(W / 42)), t = '📷 ' + f.cam; x.font = '700 ' + fc + 'px Heebo, sans-serif'; const tw = x.measureText(t).width; rr(x, fc * .6, fc * .6, tw + fc, fc * 1.6, fc * .5); x.fillStyle = 'rgba(10,14,20,.65)'; x.fill(); x.fillStyle = '#fff'; x.textAlign = 'left'; x.direction = 'ltr'; x.textBaseline = 'middle'; x.fillText(t, fc * 1.1, fc * 1.4); x.textBaseline = 'alphabetic'; }
   const E = $('tData').checked ? f.env : null, bh = E ? fs * 4.4 : fs * 2.6;
@@ -421,18 +444,26 @@ function drawTl() {
       X -= f2 * .45;
     });
   }
-  $('tSeek').value = S.k;
+  $('tSeek').value = Math.floor(S.pos);
 }
+/* playing: every screen refresh moves the position by the time that passed (× photos per second) – even speed, and with
+   "smooth" the next photo fades in, so the movement is continuous instead of jumping */
 function play() {
-  stop(); $('tPlay').textContent = '⏸ עצור';
-  S.timer = setInterval(() => { S.k = (S.k + 1) % S.tl.length; drawTl(); if (S.rec && S.k === 0) finishRec(); }, 1000 / +$('tFps').value);
+  stop(); $('tPlay').textContent = '⏸ עצור'; let last = performance.now();
+  const tick = (now) => { if (!S.timer) return; const dt = Math.min(0.25, (now - last) / 1000); last = now;
+    const fps = +$('tFps').value, n = S.tl.length, smooth = $('tSmooth').checked; let p = (S.pos || 0) + dt * fps;
+    if (p >= n - (smooth ? 1 : 0)) { if (S.rec) { S.pos = n - 1; S.k = n - 1; drawTl(); finishRec(); stop(); return; } p = 0; }
+    const step = smooth ? p : Math.floor(p); S.pos = p; S.k = Math.floor(p);
+    if (smooth || step !== S.drawn) { const keep = S.pos; S.pos = step; drawTl(); S.pos = keep; S.drawn = step; }
+    S.timer = requestAnimationFrame(tick); };
+  S.timer = requestAnimationFrame(tick);
 }
-function stop() { if (S.timer) clearInterval(S.timer); S.timer = null; $('tPlay').textContent = '▶ נגן'; }
+function stop() { if (S.timer) cancelAnimationFrame(S.timer); S.timer = null; $('tPlay').textContent = '▶ נגן'; }
 $('tGo').onclick = loadTl;
 gridBtn($('tGrid'), () => { drawTl(); gridOver($('aPhoto')); });
 gridBtn($('aGrid'), () => { drawTl(); gridOver($('aPhoto')); });
 $('tPlay').onclick = () => S.timer ? stop() : play();
-$('tSeek').oninput = () => { stop(); S.k = +$('tSeek').value; drawTl(); };
+$('tSeek').oninput = () => { stop(); S.k = +$('tSeek').value; S.pos = S.k; drawTl(); };
 $('tFps').onchange = () => { if (S.timer) play(); };
 // saves the video. Best way: every frame encoded on its own into a real MP4 (H.264, exact frame times, the length written at the
 // start of the file) – WhatsApp and phones play it right. Browsers without that (WebCodecs) fall back to recording the canvas.
@@ -443,21 +474,22 @@ async function saveMp4(fps) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
   let cfg = null;
   for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.42003e', 'avc1.640028', 'avc1.42001f']) {
-    const c = { codec, width: W, height: H, bitrate: Math.min(12e6, Math.max(3e6, W * H * fps * 0.15)), framerate: fps, avc: { format: 'avc' } };
+    const c = { codec, width: W, height: H, bitrate: Math.min(16e6, Math.max(4e6, W * H * 30 * 0.12)), framerate: $('tSmooth').checked ? 30 : fps, avc: { format: 'avc' } };
     try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break; } } catch (e) {}
   }
   if (!cfg) return null;
-  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: $('tSmooth').checked ? 30 : fps }, fastStart: 'in-memory' });
   let err = null;
   const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { err = e; } });
   enc.configure(cfg);
-  const n = S.tl.length, hold = fps, dur = 1e6 / fps;                     // the last picture stays for 1 second
-  for (let i = 0; i < n + hold; i++) {
+  // the video runs at 30 frames a second: with "smooth" the frames between two photos are blended, so it plays as smoothly as on screen
+  const n = S.tl.length, out = $('tSmooth').checked ? 30 : fps, per = out / fps, total = Math.round((n - 1) * per) + 1, hold = out, dur = 1e6 / out;
+  for (let i = 0; i < total + hold; i++) {
     if (err) throw err;
-    if (i < n) { S.k = i; drawTl(); cx.drawImage(src, 0, 0, W, H); }
+    if (i < total) { S.pos = Math.min(n - 1, i / per); S.k = Math.floor(S.pos); drawTl(); cx.drawImage(src, 0, 0, W, H); }
     const fr = new VideoFrame(cv, { timestamp: Math.round(i * dur), duration: Math.round(dur) });
-    enc.encode(fr, { keyFrame: i % (fps * 2) === 0 }); fr.close();
-    if (i % 5 === 0) $('tMsg').textContent = 'מכין סרטון… ' + Math.round(Math.min(i, n) / n * 100) + '%';
+    enc.encode(fr, { keyFrame: i % (out * 2) === 0 }); fr.close();
+    if (i % 10 === 0) $('tMsg').textContent = 'מכין סרטון… ' + Math.round(Math.min(i, total) / total * 100) + '%';
     while (enc.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 5));
   }
   await enc.flush(); enc.close(); muxer.finalize();
@@ -481,7 +513,7 @@ $('tRec').onclick = async () => {
   const fps = +$('tFps').value;
   try {
     const mp4 = await saveMp4(fps);
-    if (mp4) { await giveVideo(mp4, '.mp4'); $('tRec').disabled = false; S.k = 0; drawTl(); return; }
+    if (mp4) { await giveVideo(mp4, '.mp4'); $('tRec').disabled = false; S.k = 0; S.pos = 0; drawTl(); return; }
   } catch (e) { console.warn('mp4', e); }
   // fallback: record the canvas while it plays once
   if (!window.MediaRecorder || !$('tCv').captureStream) { $('tMsg').textContent = 'הדפדפן הזה לא יודע לשמור סרטון'; $('tRec').disabled = false; return; }
@@ -489,7 +521,7 @@ $('tRec').onclick = async () => {
   const chunks = [], r = new MediaRecorder($('tCv').captureStream(fps), { mimeType: type, videoBitsPerSecond: 4e6 });
   r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   r.onstop = () => { giveVideo(new Blob(chunks, { type }), type.includes('mp4') ? '.mp4' : '.webm'); $('tRec').disabled = false; };
-  S.rec = r; $('tMsg').textContent = 'מקליט… (השאר את המסך פתוח)'; S.k = 0; drawTl(); r.start(); play();
+  S.rec = r; $('tMsg').textContent = 'מקליט… (השאר את המסך פתוח)'; S.k = 0; S.pos = 0; drawTl(); r.start(); play();
 };
 function finishRec() { const r = S.rec; S.rec = null; setTimeout(() => r.stop(), 1000 / +$('tFps').value); }
 
