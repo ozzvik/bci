@@ -52,7 +52,7 @@
       <label class="tAll">משעה<input type="time" id="tH0" value="00:00" step="900"></label>
       <label class="tAll">עד שעה<input type="time" id="tH1" value="23:59" step="900"></label>
       <label class="tAll chk"><input type="checkbox" id="tNight" checked> בלי תמונות לילה</label>
-      <label>מהירות<select id="tFps"><option value="2">2 בשנייה</option><option value="4">4 בשנייה</option><option value="6" selected>6 בשנייה</option><option value="10">10 בשנייה</option><option value="15">15 בשנייה</option><option value="24">24 בשנייה</option></select></label>
+      <label>מהירות<select id="tFps"><option value="2">2 בשנייה</option><option value="4">4 בשנייה</option><option value="6" selected>6 בשנייה</option><option value="10">10 בשנייה</option><option value="15">15 בשנייה</option><option value="24">24 בשנייה</option><option value="40">40 בשנייה – מהיר</option><option value="60">60 בשנייה – מהיר מאוד</option><option value="120">120 בשנייה – טורבו</option></select></label>
       <label title="אוטומטי: טווח קצר בחדות גבוהה, טווח ארוך בחדות רגילה (פחות הורדה)">איכות<select id="tQ"><option value="auto" selected>אוטומטי</option><option value="0">רגילה (480)</option><option value="960">גבוהה (960)</option><option value="1600">מקסימלית (1600)</option></select></label>
       <label class="chk" title="כל תמונה נמסה לתמונה הבאה – תנועה רציפה במקום קפיצות"><input type="checkbox" id="tSmooth" checked> מעבר רציף</label>
       <label class="chk" title="מיישר את הבהירות בין התמונות (המצלמה משנה חשיפה) ומדלג על תמונות חשוכות"><input type="checkbox" id="tFlat" checked> ייצוב בהירות</label>
@@ -407,8 +407,9 @@ async function loadTl() {
     const [g, sy] = await envP;
     S.tl.forEach((f) => { f.env = g ? envAt(g, sy, f.p.t) : null; });
     if ($('tData').checked && sy && !sy.hasLight) note.push(sy.on ? 'לא נמצא חיישן PPFD ב-Seymour' : 'Seymour לא מחובר – אין PPFD');
-    const cv = $('tCv'), big = S.tl.reduce((m, f) => f.im.width > m.im.width ? f : m, S.tl[0]); cv.width = big.im.width; cv.height = big.im.height;
-    note.unshift(cv.width + '×' + cv.height);
+    const cv = $('tCv'), big = S.tl.reduce((m, f) => f.im.width > m.im.width ? f : m, S.tl[0]); S.full = { w: big.im.width, h: big.im.height };
+    const sw = Math.min(big.im.width, Math.round(($('tBox').clientWidth || 800) * Math.min(2, devicePixelRatio || 1))); cv.width = sw; cv.height = Math.round(sw * big.im.height / big.im.width);
+    note.unshift(big.im.width + '×' + big.im.height);
     $('tEmpty').style.display = 'none'; $('tCtl').hidden = false; $('tSeek').max = S.tl.length - 1;
     $('tMsg').textContent = S.tl.length + ' תמונות · ' + dm(S.tl[0].p.t) + ' – ' + dm(S.tl[S.tl.length - 1].p.t) + ' · ' + (S.tl.length / +$('tFps').value).toFixed(1) + ' שניות' + (note.length ? ' · ' + note.join(' · ') : '');
     S.k = 0; S.pos = 0; drawTl(); play(); store.set('tlPending', null);
@@ -421,14 +422,17 @@ const STC = { good: '#3ddc97', warn: '#f5b942', bad: '#ff6b6b', '': 'rgba(255,25
 const big0 = (L) => L.reduce((m, f) => Math.max(m, f.im.width), 0);
 const CANF = (() => { try { return 'filter' in document.createElement('canvas').getContext('2d'); } catch (e) { return false; } })();
 function drawFrame(x, f, W, H, a) {
-  x.globalAlpha = a; if (CANF && $('tFlat').checked && f.gain && Math.abs(f.gain - 1) > 0.01) x.filter = 'brightness(' + f.gain.toFixed(3) + ')';
-  x.drawImage(f.im, 0, 0, W, H); if (CANF) x.filter = 'none'; x.globalAlpha = 1;
+  x.globalAlpha = a; x.drawImage(f.im, 0, 0, W, H);
+  const g = $('tFlat').checked && f.gain ? f.gain : 1;   // brightness without the canvas filter (slow on phones)
+  if (g < 0.99) { x.globalAlpha = a * (1 - g); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); }
+  else if (g > 1.01) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = a * (g - 1); x.drawImage(f.im, 0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+  x.globalAlpha = 1;
 }
-function drawTl() {
+function drawTl(target) {
   if (S.pos == null || Math.abs(S.pos - S.k) >= 1) S.pos = S.k;
   const n = S.tl.length, k0 = Math.floor(S.pos) % n, fr = S.pos - Math.floor(S.pos), f0 = S.tl[k0]; if (!f0) return;
   const k1 = (k0 + 1) % n, f = fr >= 0.5 && k1 && (S.tl[k1].cam || '') === (f0.cam || '') ? S.tl[k1] : f0;              // the texts follow the nearer frame
-  const cv = $('tCv'), x = cv.getContext('2d'), W = cv.width, H = cv.height, fs = Math.max(12, Math.round(W / 34)), pad = Math.round(fs * .7);
+  const cv = target || $('tCv'), x = cv.getContext('2d'), W = cv.width, H = cv.height, fs = Math.max(12, Math.round(W / 34)), pad = Math.round(fs * .7);
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H); drawFrame(x, f0, W, H, 1);
   if ($('tSmooth').checked && fr > 0.02 && k1 && (S.tl[k1].cam || '') === (f0.cam || '')) drawFrame(x, S.tl[k1], W, H, fr);   // a switch to the other camera = a cut, not a blend
   gridCanvas(x, W, H);
@@ -463,7 +467,7 @@ function drawTl() {
    "smooth" the next photo fades in, so the movement is continuous instead of jumping */
 function play() {
   stop(); $('tPlay').textContent = '⏸ עצור'; let last = performance.now();
-  const tick = (now) => { if (!S.timer) return; const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  const tick = (now) => { if (!S.timer) return; const dt = Math.min(1, (now - last) / 1000); last = now;
     const fps = +$('tFps').value, n = S.tl.length, smooth = $('tSmooth').checked; let p = (S.pos || 0) + dt * fps;
     if (p >= n - (smooth ? 1 : 0)) { if (S.rec) { S.pos = n - 1; S.k = n - 1; drawTl(); finishRec(); stop(); return; } p = 0; }
     const step = smooth ? p : Math.floor(p); S.pos = p; S.k = Math.floor(p);
@@ -483,23 +487,24 @@ $('tFps').onchange = () => { if (S.timer) play(); };
 async function saveMp4(fps) {
   if (!window.VideoEncoder || !window.VideoFrame) return null;
   const { Muxer, ArrayBufferTarget } = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/+esm');
-  const src = $('tCv'), W = src.width & ~1, H = src.height & ~1;          // H.264 needs even sizes
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+  const F = S.full || { w: $('tCv').width, h: $('tCv').height }, sc = Math.min(1, 1920 / F.w), W = Math.round(F.w * sc) & ~1, H = Math.round(F.h * sc) & ~1;   // H.264 needs even sizes
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const OUT = $('tSmooth').checked ? Math.max(30, Math.min(60, fps)) : Math.min(60, fps);   // frames a second of the file: the same speed as on the screen
   let cfg = null;
   for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.42003e', 'avc1.640028', 'avc1.42001f']) {
-    const c = { codec, width: W, height: H, bitrate: Math.min(16e6, Math.max(4e6, W * H * 30 * 0.12)), framerate: $('tSmooth').checked ? 30 : fps, avc: { format: 'avc' } };
+    const c = { codec, width: W, height: H, bitrate: Math.min(20e6, Math.max(4e6, W * H * OUT * 0.12)), framerate: OUT, avc: { format: 'avc' } };
     try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break; } } catch (e) {}
   }
   if (!cfg) return null;
-  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: $('tSmooth').checked ? 30 : fps }, fastStart: 'in-memory' });
+  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: OUT }, fastStart: 'in-memory' });
   let err = null;
   const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { err = e; } });
   enc.configure(cfg);
   // the video runs at 30 frames a second: with "smooth" the frames between two photos are blended, so it plays as smoothly as on screen
-  const n = S.tl.length, out = $('tSmooth').checked ? 30 : fps, per = out / fps, total = Math.round((n - 1) * per) + 1, hold = out, dur = 1e6 / out;
+  const n = S.tl.length, out = OUT, per = out / fps, total = Math.max(1, Math.round((n - 1) * per) + 1), hold = out, dur = 1e6 / out;   // per < 1 (very fast) = some photos are skipped, the length stays right
   for (let i = 0; i < total + hold; i++) {
     if (err) throw err;
-    if (i < total) { S.pos = Math.min(n - 1, i / per); S.k = Math.floor(S.pos); drawTl(); cx.drawImage(src, 0, 0, W, H); }
+    if (i < total) { S.pos = Math.min(n - 1, i / per); if (!$('tSmooth').checked) S.pos = Math.floor(S.pos); S.k = Math.floor(S.pos); drawTl(cv); }
     const fr = new VideoFrame(cv, { timestamp: Math.round(i * dur), duration: Math.round(dur) });
     enc.encode(fr, { keyFrame: i % (out * 2) === 0 }); fr.close();
     if (i % 10 === 0) $('tMsg').textContent = 'מכין סרטון… ' + Math.round(Math.min(i, total) / total * 100) + '%';
@@ -518,7 +523,7 @@ async function giveVideo(blob, ext) {
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-  $('tMsg').textContent = 'הסרטון נשמר · ' + (blob.size / 1048576).toFixed(1) + ' MB · ' + ((S.tl.length / +$('tFps').value) + 1).toFixed(1) + ' שניות';
+  $('tMsg').textContent = 'הסרטון נשמר · ' + (blob.size / 1048576).toFixed(1) + ' MB · ' + (((S.tl.length - 1) / +$('tFps').value) + 1).toFixed(1) + ' שניות';
 }
 $('tRec').onclick = async () => {
   if (!S.tl || !S.tl.length) return;
