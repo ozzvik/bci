@@ -27,7 +27,7 @@
   .ph .p .cap { position: absolute; inset-inline: 0; bottom: 0; padding: 3vh 1vw .8vh; background: linear-gradient(transparent, rgba(0,0,0,.8)); font-size: 1.9vh; display: flex; gap: 1vw; }
   .ph .p .cap .old { color: #ffb020; font-weight: 700; }
   .ph .p .em { position: absolute; inset: 0; display: grid; place-items: center; color: #6f819c; font-size: 2.2vh; }
-  .kt { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .6vw; }
+  .kt { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .6vw; }
   .k2 { background: #0d1420; border: 1px solid #1c2636; border-radius: 1.2vh; padding: 1vh .8vw; border-top: .5vh solid var(--c, #2a3547); min-width: 0; }
   .k2 .l { font-size: 1.8vh; color: #9fb0c8; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .k2 .v { font-size: 4.6vh; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; direction: ltr; text-align: right; white-space: nowrap; }
@@ -58,7 +58,7 @@
     body { overflow: auto; } .mon { height: auto; min-height: 100vh; grid-template-rows: none; gap: 2.2vw; padding: 2.4vw; }
     .mh { flex-wrap: wrap; gap: 1vw 3vw; } .mh .rn { font-size: 5.4vw; } .mh .bt { font-size: 3.4vw; order: 5; flex-basis: 100%; } .mh .ck { font-size: 6vw; } .mh .up, .mh button { font-size: 2.8vw; }
     .ph { grid-template-columns: 1fr 1fr; grid-template-rows: none; gap: 2vw; } .ph .p { aspect-ratio: 4 / 3; border-radius: 2vw; } .ph .p .cap { font-size: 2.8vw; padding: 4vw 2vw 1.2vw; } .ph .p .em { font-size: 3vw; }
-    .kt { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2vw; }
+    .kt { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2vw; }
     .k2 { border-radius: 2vw; padding: 1.8vw 1.6vw; border-top-width: 1vw; } .k2 .l { font-size: 2.7vw; } .k2 .v { font-size: 6.4vw; } .k2 .v small { font-size: 2.6vw; } .k2 .s { font-size: 2.3vw; }
     .k2 .tip { min-width: 60vw; font-size: 3vw; }
     .stw { height: 72vw; border-radius: 2vw; padding: 1.6vw; } .stw .sh { font-size: 3vw; } .stw .sh .ph { font-size: 3.6vw; }
@@ -155,6 +155,10 @@ function draw() {
   const f = M.fills[M.fills.length - 1];
   out.push(k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? (f.ecRaw != null ? 'אלדר ' + fmt(f.ecRaw, 2) + ' · ' : '') + 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
   out.push(k2('pH מילוי', f && f.ph != null ? fmt(f.ph, 2) : '—', '', f ? (f.reqph ? 'יעד ' + fmt(f.reqph, 1) : '') + ' · ' + dm(f.t) : '', f && f.ph != null && f.reqph ? (Math.abs(f.ph - f.reqph) > 0.5 ? 'bad' : Math.abs(f.ph - f.reqph) > 0.25 ? 'warn' : 'good') : 'off', '#e879f9'));
+  // iron and chloride of the last fill, from the doses (the fertilizer calculator's tanks) – iron for the micro uptake, chloride from the calcium chloride
+  const pp = (f && f.ppm) || {};
+  out.push(k2('Fe מילוי', f && pp.Fe != null ? fmt(pp.Fe, 2) : '—', 'ppm', f ? 'מחושב מהמינונים · ' + hm(f.t) : '', f && pp.Fe != null ? (pp.Fe < 1 ? 'warn' : '') : 'off', '#ff8a5b'));
+  out.push(k2('Cl מילוי', f && pp.Cl != null ? fmt(pp.Cl) : '—', 'ppm', f ? 'מחושב מהמינונים · ' + hm(f.t) : '', f && pp.Cl != null ? (pp.Cl > 150 ? 'warn' : '') : 'off', '#22c3e6'));
   out.push(k2('DLI', M.dli != null ? fmt(M.dli, 1) : '—', 'mol', swLight ? esc(swLight.msg.split('→')[0]) : '24 שע׳' + (M.dliSrc ? ' · ' + M.dliSrc : ''), swLight ? 'bad' : M.dli != null ? '' : 'off', '#f5c400'));
   // the light now (PPFD) and CO₂ – shown only (no targets yet), grey when they stopped reporting
   const lOn = (() => { const Lt = lightsOf(), m = new Date().getHours() * 60 + new Date().getMinutes(); return m >= hm2min(Lt.on) && m < hm2min(Lt.off); })();
