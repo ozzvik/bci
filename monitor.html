@@ -54,6 +54,7 @@
   .stw .sh { flex-wrap: wrap; row-gap: .3vh; } .mh .bt { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .blinkr { animation: tbad 2.8s ease-in-out infinite; border-radius: .6vh; padding: 0 .5vw; } @keyframes tbad { 50% { background: #4a0f18; color: #ff9aa4; } }
   /* portrait screens and phones: the page scrolls; the photos side by side at 4:3; sizes follow the width, not the height */
+  @media (min-aspect-ratio: 1/1) and (max-width: 1500px) { .kt { grid-template-columns: repeat(6, minmax(0, 1fr)); } }   /* 12 tiles do not fit one row on a laptop: two rows of 6 */
   @media (max-aspect-ratio: 1/1) {
     body { overflow: auto; } .mon { height: auto; min-height: 100vh; grid-template-rows: none; gap: 2.2vw; padding: 2.4vw; }
     .mh { flex-wrap: wrap; gap: 1vw 3vw; } .mh .rn { font-size: 5.4vw; } .mh .bt { font-size: 3.4vw; order: 5; flex-basis: 100%; } .mh .ck { font-size: 6vw; } .mh .up, .mh button { font-size: 2.8vw; }
