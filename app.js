@@ -1114,12 +1114,16 @@ function eldarBatches(events) {
     b.inj = {}; Object.keys(ELDAR.map).forEach((sid) => { b.inj[sid] = (b.amt[ELDAR.map[sid] - 1] || 0) * ELDAR.unit / b.water; });
     if (typeof forward === 'function' && stocks.length) { const r = forward(stocks, b.inj); b.ppm = r.ppm; b.ecCalc = r.ec; } else b.ppm = {};
   });
-  // the EC from the doses, calibrated on the fills themselves: all the elements (ppm) / the EC Eldar measured after mixing,
-  // the median of the last 20 fills. The plain rule (÷ a fixed number + the water) was ~25% high on these fertilizers.
-  const allOf = (p) => Object.keys(p || {}).reduce((a, k) => a + (k === 'NH4' ? 0 : +p[k] || 0), 0);
-  const rs = out.filter((b) => b.ec > 0.3 && b.ppm && allOf(b.ppm) > 100).map((b) => allOf(b.ppm) / b.ec).slice(-20).sort((a, b) => a - b);
-  if (rs.length >= 8) { const k = rs[Math.floor(rs.length / 2)]; store.set('ecK', { k: Math.round(k), n: rs.length, at: Date.now() }); out.forEach((b) => { if (b.ppm) b.ecCalc = allOf(b.ppm) / k; }); }
+  // the EC from the doses by the ions (each ion's meq × its conductance × 0.83 – checked against the fertilizer calculator's 1.95);
+  // the source water is reverse osmosis. Not calibrated on Eldar's own reading, so a wrong sensor or a stock that is off shows as a gap.
+  out.forEach((b) => { const e = ecIonicC(b.ppm); if (e != null) b.ecCalc = e; });
   return out;
+}
+function ecIonicC(p) {
+  if (!p) return null; const g = (k) => +p[k] || 0, nh4 = g('NH4'), no3 = Math.max(0, g('N') - nh4);
+  if (!(g('K') || g('Ca') || g('Mg') || no3)) return null;
+  const s = nh4 / 14.007 * 73.5 + g('K') / 39.098 * 73.5 + g('Ca') / 20.04 * 59.5 + g('Mg') / 12.152 * 53 + no3 / 14.007 * 71.4 + g('P') / 30.974 * 36 + g('S') / 16.03 * 80 + g('Cl') / 35.45 * 76.3;
+  return s / 1000 * 0.83;
 }
 let ELDAR_AL = [], ELDAR_PLAN = false;
 async function eldarLoad(days) {
