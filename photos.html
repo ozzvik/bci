@@ -229,11 +229,18 @@ async function frames(ids, w, onProgress) {
     const ok = await bgFrames([...new Set(ids)], need, w, (m) => { $('tMsg').textContent = m + ' · ' + total + ' ' + 'תמונות'; });
     if (ok !== null) { const got = await fdbGet(need.map((id) => w + id)); Object.keys(got).forEach((k) => { S.frames[k] = got[k]; }); need = need.filter((id) => !S.frames[w + id]); had = total - need.length; }
   }
-  for (let i = 0; i < need.length; i += 20) {
-    const j = await tlTry(() => apiPost({ action: 'tlframes', w, items: need.slice(i, i + 20).map((id) => ({ id })) }), (m) => { if (onProgress) $('tMsg').textContent = m + ' · ' + (had + i) + ' / ' + total; }), put = {};
-    (j.frames || []).forEach((f) => { if (f.b64) { S.frames[w + f.id] = put[w + f.id] = 'data:image/jpeg;base64,' + f.b64; } });
-    fdbPut(put);
-    if (onProgress) onProgress(had + Math.min(need.length, i + 20), total);
+  // 3 requests at a time; a photo that did not come is asked again (twice more) – a missing one would show blurry or not at all
+  const per = w > 700 ? 8 : 20;
+  for (let pass = 0; pass < 3 && need.length; pass++) {
+    const chunks = []; for (let i = 0; i < need.length; i += per) chunks.push(need.slice(i, i + per));
+    let next = 0;
+    const worker = async () => { while (next < chunks.length) { const c = chunks[next++];
+      try { const j = await tlTry(() => apiPost({ action: 'tlframes', w, items: c.map((id) => ({ id })) }), (m) => { if (onProgress) $('tMsg').textContent = m; }), put = {};
+        (j.frames || []).forEach((f) => { if (f.b64) { S.frames[w + f.id] = put[w + f.id] = 'data:image/jpeg;base64,' + f.b64; } });
+        fdbPut(put); } catch (e) {}
+      if (onProgress) onProgress(total - need.filter((id) => !S.frames[w + id]).length, total); } };
+    await Promise.all([worker(), worker(), worker()]);
+    need = need.filter((id) => !S.frames[w + id]);
   }
 }
 async function srcOf(p, w) {
@@ -371,14 +378,15 @@ async function loadTl() {
     await frames(ids, 640, (a, n) => { $('tMsg').textContent = 'טוען תמונות ' + a + ' / ' + n; });
     // the sharpness: the day packs are 480 px; a short range comes again in 960 / 1600 (once – kept in the phone)
     const qv = $('tQ').value, nn = list.length, QW = qv === 'auto' ? (nn <= 120 ? 1600 : nn <= 260 ? 960 : 0) : +qv;
-    if (QW) { try { await frames(ids, QW, (a, n) => { $('tMsg').textContent = 'טוען בחדות ' + QW + ' · ' + a + ' / ' + n; }); } catch (e) { note.push('החדות הגבוהה לא נטענה'); } }
+    const isAlt = $('tCam').value === 'alt', aN = +$('tAltN').value || 5, hdIds = isAlt ? list.map((p, i) => Math.floor(i / aN) % 2 ? p.id2 : p.id).filter(Boolean) : ids;   // two cameras in turn: only the photo that is shown
+    if (QW) { try { await frames(hdIds, QW, (a, n) => { $('tMsg').textContent = 'טוען בחדות ' + QW + ' · ' + a + ' / ' + n; }); } catch (e) { note.push('החדות הגבוהה לא נטענה'); } }
     const WK = (id) => QW && S.frames[QW + id] ? QW : 640;
     $('tMsg').textContent = 'מכין…';
     S.tl = []; let dropped = 0;
     const alt = $('tCam').value === 'alt', altN = +$('tAltN').value || 5;
-    for (const p of list) {
+    for (const [li, p] of list.entries()) {
       // two cameras in turn: camera 1 for altN frames, then camera 2 for altN frames, and so on
-      const useB = alt && Math.floor(S.tl.length / altN) % 2 === 1, cam = alt ? S.cams[useB ? 1 : 0] : null;
+      const useB = alt && Math.floor(li / altN) % 2 === 1, cam = alt ? S.cams[useB ? 1 : 0] : null;
       const src = alt ? S.frames[WK(useB ? p.id2 : p.id) + (useB ? p.id2 : p.id)] : await srcOf(p, WK(p.id)), im = await loadImg(src); if (!im) continue;
       if (lim != null && lumOf(im) < lim) { dropped++; continue; }                // a dark photo in an hour that is usually lit
       S.tl.push({ im, p, cam });
@@ -386,11 +394,15 @@ async function loadTl() {
     if (!S.tl.length) { $('tMsg').textContent = 'התמונות לא נטענו'; return; }
     // the brightness of every frame: a dark one (lights going on/off, a dark camera frame) is left out; the rest are evened out
     S.tl.forEach((f) => { f.lum = lumOf(f.im); });
+    // each camera on its own (two cameras see different scenes): its dark frames out, its brightness evened along its own frames
+    const byCam = {}; S.tl.forEach((f) => { (byCam[f.cam || ''] = byCam[f.cam || ''] || []).push(f); });
     if ($('tFlat').checked && S.tl.length > 4) {
-      const med = S.tl.map((f) => f.lum).filter(isFinite).sort((a, b) => a - b)[Math.floor(S.tl.length / 2)] || 0, before = S.tl.length;
-      S.tl = S.tl.filter((f) => !(f.lum < med * 0.55)); dropped += before - S.tl.length;
+      const bad = new Set(); Object.values(byCam).forEach((L) => { const v = L.map((f) => f.lum).filter(isFinite).sort((a, b) => a - b), med = v[Math.floor(v.length / 2)] || 0; L.forEach((f) => { if (f.lum < med * 0.55) bad.add(f); }); });
+      const before = S.tl.length; S.tl = S.tl.filter((f) => !bad.has(f)); dropped += before - S.tl.length;
+      Object.keys(byCam).forEach((k) => { byCam[k] = byCam[k].filter((f) => !bad.has(f)); });
     }
-    S.tl.forEach((f, i) => { const W7 = S.tl.slice(Math.max(0, i - 4), i + 5).map((g) => g.lum).filter(isFinite), ref = W7.reduce((a, b) => a + b, 0) / (W7.length || 1); f.gain = f.lum > 0 ? Math.max(0.8, Math.min(1.25, ref / f.lum)) : 1; });
+    Object.values(byCam).forEach((L) => L.forEach((f, i) => { const W7 = L.slice(Math.max(0, i - 4), i + 5).map((g) => g.lum).filter(isFinite), ref = W7.reduce((a, b) => a + b, 0) / (W7.length || 1); f.gain = f.lum > 0 ? Math.max(0.85, Math.min(1.18, ref / f.lum)) : 1; }));
+    const lowRes = S.tl.filter((f) => f.im.width < big0(S.tl) * 0.9).length; if (lowRes) note.push(lowRes + ' תמונות לא ירדו בחדות הגבוהה');
     if (dropped) note.push(dropped + ' תמונות חשוכות הוסרו');
     const [g, sy] = await envP;
     S.tl.forEach((f) => { f.env = g ? envAt(g, sy, f.p.t) : null; });
@@ -406,6 +418,7 @@ async function loadTl() {
 }
 const rr = (x, a, b, w, h, r) => { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); };
 const STC = { good: '#3ddc97', warn: '#f5b942', bad: '#ff6b6b', '': 'rgba(255,255,255,.25)', off: 'rgba(255,255,255,.25)' };
+const big0 = (L) => L.reduce((m, f) => Math.max(m, f.im.width), 0);
 const CANF = (() => { try { return 'filter' in document.createElement('canvas').getContext('2d'); } catch (e) { return false; } })();
 function drawFrame(x, f, W, H, a) {
   x.globalAlpha = a; if (CANF && $('tFlat').checked && f.gain && Math.abs(f.gain - 1) > 0.01) x.filter = 'brightness(' + f.gain.toFixed(3) + ')';
@@ -414,10 +427,10 @@ function drawFrame(x, f, W, H, a) {
 function drawTl() {
   if (S.pos == null || Math.abs(S.pos - S.k) >= 1) S.pos = S.k;
   const n = S.tl.length, k0 = Math.floor(S.pos) % n, fr = S.pos - Math.floor(S.pos), f0 = S.tl[k0]; if (!f0) return;
-  const k1 = (k0 + 1) % n, f = fr >= 0.5 && k1 ? S.tl[k1] : f0;              // the texts follow the nearer frame
+  const k1 = (k0 + 1) % n, f = fr >= 0.5 && k1 && (S.tl[k1].cam || '') === (f0.cam || '') ? S.tl[k1] : f0;              // the texts follow the nearer frame
   const cv = $('tCv'), x = cv.getContext('2d'), W = cv.width, H = cv.height, fs = Math.max(12, Math.round(W / 34)), pad = Math.round(fs * .7);
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H); drawFrame(x, f0, W, H, 1);
-  if ($('tSmooth').checked && fr > 0.02 && k1) drawFrame(x, S.tl[k1], W, H, fr);
+  if ($('tSmooth').checked && fr > 0.02 && k1 && (S.tl[k1].cam || '') === (f0.cam || '')) drawFrame(x, S.tl[k1], W, H, fr);   // a switch to the other camera = a cut, not a blend
   gridCanvas(x, W, H);
   if (f.cam) { const fc = Math.max(11, Math.round(W / 42)), t = '📷 ' + f.cam; x.font = '700 ' + fc + 'px Heebo, sans-serif'; const tw = x.measureText(t).width; rr(x, fc * .6, fc * .6, tw + fc, fc * 1.6, fc * .5); x.fillStyle = 'rgba(10,14,20,.65)'; x.fill(); x.fillStyle = '#fff'; x.textAlign = 'left'; x.direction = 'ltr'; x.textBaseline = 'middle'; x.fillText(t, fc * 1.1, fc * 1.4); x.textBaseline = 'alphabetic'; }
   const E = $('tData').checked ? f.env : null, bh = E ? fs * 4.4 : fs * 2.6;
