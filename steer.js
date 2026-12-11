@@ -240,10 +240,10 @@ function steerChart(el, d, adv, o) {
   // the targets: green = how dry between the day's irrigations, purple = how dry by the next morning
   const band = (a, b, va, vb, col, lab) => { a = Math.max(t0, a); b = Math.min(t1, b); if (b <= a) return; const ya = Y(va), yb = Y(vb);
     s += '<rect x="' + X(a).toFixed(1) + '" y="' + ya.toFixed(1) + '" width="' + (X(b) - X(a)).toFixed(1) + '" height="' + (yb - ya).toFixed(1) + '" fill="' + col + '" opacity=".16"/>' +
-      '<text x="' + (X(b) - 4).toFixed(1) + '" y="' + (yb - 4).toFixed(1) + '" text-anchor="end" style="fill:' + col + ';font-size:10px;font-weight:700">' + lab + '</text>'; };
+      (X(b) - X(a) > 70 ? '<text x="' + (X(a) + 4).toFixed(1) + '" y="' + (ya + 11).toFixed(1) + '" text-anchor="start" style="fill:' + col + ';font-size:10px;font-weight:700">' + lab + '</text>' : ''); };
   const p2from = d.p1 ? d.p1.to : (adv && adv.firstAt) || d.L0 + tg.first * 60000, lastAt = adv ? adv.lastAt : (last || d.L1 - tg.last * 3600000);
-  band(p2from, lastAt, tg.p2[0], tg.p2[1], '#3ddc97', 'יעד בין השקיות ' + tg.p2[0] + '–' + tg.p2[1] + '%');
-  band(last && last > lastAt ? last : lastAt, today ? t1 : d.N0, p3a, p3b, '#9d8cff', 'יעד הלילה ' + tg.p3[0] + '–' + tg.p3[1] + '%');
+  band(p2from, lastAt, tg.p2[0], tg.p2[1], '#3ddc97', 'בין השקיות ' + tg.p2[0] + '–' + tg.p2[1] + '%');
+  band(last && last > lastAt ? last : lastAt, today ? t1 : d.N0, p3a, p3b, '#9d8cff', 'לילה ' + tg.p3[0] + '–' + tg.p3[1] + '%');
   // notes of the room (📝 + number; the texts are listed under the chart)
   (typeof notesIn === 'function' ? notesIn(t0, t1, 'steer') : []).forEach((n, k) => { const x = X(n.t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f5b942" stroke-width="1.4" stroke-dasharray="5 3"/><text x="' + x + '" y="' + (T + 14) + '" text-anchor="middle" style="font-size:11px">📝<tspan style="fill:#f5b942;font-size:9px;font-weight:800">' + (k + 1) + '</tspan></text>'; });
   // the axis: 0 = full
@@ -251,10 +251,10 @@ function steerChart(el, d, adv, o) {
   s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="var(--ink,#e8eef7)" opacity=".7"/><text x="' + (L + 3) + '" y="' + (Y(0) - 3).toFixed(1) + '" style="fill:var(--ink,#e8eef7);font-size:10px;font-weight:700">מלא</text>';
   for (let t = Math.ceil(t0 / 7200000) * 7200000; t <= t1; t += (today ? 2 : 3) * 3600000) s += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 2) + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + hm(t) + '</text>';
   // the first drain of the day (Seymour's trays): a coloured line + the time at the bottom of the chart
-  Object.keys(d.drain || {}).forEach((k, i) => { const t = d.drain[k]; if (t < t0 || t > t1) return; const x = X(t), col = SUB_COL[k], yb = H - B - 6 - i * 17, lab = '🚰 נקז ' + (k === 'S' ? 'דרום' : 'צפון') + ' ' + hm(t);
-    s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="' + (o.lite ? 1 : 2) + '"' + (o.lite ? ' opacity=".6"' : '') + '/><rect x="' + (x - 46).toFixed(1) + '" y="' + (yb - 11) + '" width="92" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
+  Object.keys(d.drain || {}).forEach((k, i) => { const t = d.drain[k]; if (t < t0 || t > t1) return; const x = X(t), col = SUB_COL[k] || '#22c3e6', y = T + 9 + i * 16;   // the first drain: a small badge at the top (ד = south, צ = north), a short tick under it
+    s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (y + 7) + '" y2="' + (y + 16) + '" stroke="' + col + '" stroke-width="2"/><circle cx="' + x.toFixed(1) + '" cy="' + y + '" r="7.5" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + (y + 3.5) + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + (k === 'S' ? 'ד' : 'צ') + '</text><title>נקז ראשון ' + (k === 'S' ? 'דרום' : 'צפון') + ' ' + hm(t) + '</title>'; });
   // the irrigations: blue drops at the top
-  d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += (o.lite ? '' : '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#3b8cff" stroke-width="1" opacity=".35"/>') + '<text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
+  d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
   // the substrate sensors (thin): % below their highest reading of the day
   Object.keys(SUBS).forEach((k) => { let q = ''; SUBS[k].pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.min(bot, p[1] * sc[k])).toFixed(1); });
     if (q) s += '<path d="' + q + '" fill="none" stroke="' + (SUB_COL[k] || '#888') + '" stroke-width="' + (o.lite ? 1.6 : 1.4) + '" stroke-linejoin="round" opacity="' + (o.lite ? .6 : .85) + '"' + (/^ec/.test(k) ? ' stroke-dasharray="2 3"' : '') + '/>'; });
@@ -273,7 +273,7 @@ function steerChart(el, d, adv, o) {
     if (adv.phase === 'P0' && adv.firstAt > adv.nowT) marks.push([adv.firstAt, '#f5b942', 'ראשונה ' + hm(adv.firstAt)]);
     if (adv.phase === 'P2' && adv.nextAt) marks.push([adv.nextAt, '#f5b942', 'הבאה ' + hm(adv.nextAt)]);
     if (adv.phase !== 'P3') marks.push([adv.lastAt, '#e879f9', 'אחרונה ' + hm(adv.lastAt)]);
-    marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = H - B - 6 - mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
+    marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = T + 46 + mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (yb + 5) + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
     const right = xn < W * 0.6;
     s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +
       '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">מתחת למלא ' + f1(Math.max(0, vn)) + '%</text>';
@@ -361,7 +361,7 @@ function steerToggles(d, fc, LY) {
   return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">' +
     '<span style="font-size:12.5px;font-weight:700">━ הקו הלבן = ייבוש מאז מלא (0% = ' + fmt(fc) + ' g)</span>' +
     T.map(([k, n, c]) => { const on = LY && LY[k]; return '<button data-ly="' + k + '" style="' + btn + 'border:1px solid ' + (on ? c : 'var(--line)') + ';background:' + (on ? 'var(--card2)' : 'transparent') + ';color:' + (on ? 'var(--ink)' : 'var(--muted)') + '">' + (on ? '✓ ' : '+ ') + n + '</button>'; }).join('') +
-    '</div><div class="muted small" style="margin-top:3px">💧 השקיה · 🚰 הנקז הראשון במגשים · ירוק = יעד בין השקיות · סגול = יעד הלילה</div>';
+    '</div><div class="muted small" style="margin-top:3px">💧 השקיה · <b style="color:#d89a5b">ד</b> / <b style="color:#22c3e6">צ</b> = הנקז הראשון בדרום / בצפון · ירוק = יעד ייבוש בין השקיות · סגול = יעד ייבוש בלילה · הנקודה האדומה = עכשיו</div>';
 }
 function steerToggleWire(el, d, adv, o) {
   el.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { const L = steerLayers(); L[b.dataset.ly] = !L[b.dataset.ly]; store.set('stLayers', L); steerChart(el, d, adv, o); }; });
