@@ -240,7 +240,7 @@ function steerChart(el, d, adv, o) {
   // the targets: green = how dry between the day's irrigations, purple = how dry by the next morning
   const band = (a, b, va, vb, col, lab) => { a = Math.max(t0, a); b = Math.min(t1, b); if (b <= a) return; const ya = Y(va), yb = Y(vb);
     s += '<rect x="' + X(a).toFixed(1) + '" y="' + ya.toFixed(1) + '" width="' + (X(b) - X(a)).toFixed(1) + '" height="' + (yb - ya).toFixed(1) + '" fill="' + col + '" opacity=".16"/>' +
-      (X(b) - X(a) > 70 ? '<text x="' + (X(a) + 4).toFixed(1) + '" y="' + (ya + 11).toFixed(1) + '" text-anchor="start" style="fill:' + col + ';font-size:10px;font-weight:700">' + lab + '</text>' : ''); };
+      (X(b) - X(a) > 70 ? '<text x="' + (X(a) + 4).toFixed(1) + '" y="' + (yb - 3).toFixed(1) + '" text-anchor="start" style="fill:' + col + ';font-size:10px;font-weight:700">' + lab + '</text>' : ''); };
   const p2from = d.p1 ? d.p1.to : (adv && adv.firstAt) || d.L0 + tg.first * 60000, lastAt = adv ? adv.lastAt : (last || d.L1 - tg.last * 3600000);
   band(p2from, lastAt, tg.p2[0], tg.p2[1], '#3ddc97', 'בין השקיות ' + tg.p2[0] + '–' + tg.p2[1] + '%');
   band(last && last > lastAt ? last : lastAt, today ? t1 : d.N0, p3a, p3b, '#9d8cff', 'לילה ' + tg.p3[0] + '–' + tg.p3[1] + '%');
@@ -273,10 +273,10 @@ function steerChart(el, d, adv, o) {
     if (adv.phase === 'P0' && adv.firstAt > adv.nowT) marks.push([adv.firstAt, '#f5b942', 'ראשונה ' + hm(adv.firstAt)]);
     if (adv.phase === 'P2' && adv.nextAt) marks.push([adv.nextAt, '#f5b942', 'הבאה ' + hm(adv.nextAt)]);
     if (adv.phase !== 'P3') marks.push([adv.lastAt, '#e879f9', 'אחרונה ' + hm(adv.lastAt)]);
-    marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = T + 46 + mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (yb + 5) + '" y2="' + (H - B) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
+    marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = H - B - 6 - mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (T + 18) + '" y2="' + (yb - 11) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
     const right = xn < W * 0.6;
     s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +
-      '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">מתחת למלא ' + f1(Math.max(0, vn)) + '%</text>';
+      '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800;stroke:#0b1220;stroke-width:4px;paint-order:stroke">עכשיו ' + f1(Math.max(0, vn)) + '%</text>';
   }
   s += '<line class="stx" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink,#e8eef7)" stroke-width="1" opacity="0" pointer-events="none"/></svg>';
   const legend = steerToggles(d, fc, LY);
