@@ -212,10 +212,12 @@ function steerChart(el, d, adv, o) {
   Object.keys(d.sub || {}).forEach((k) => { let xy = 0, yy = 0, n = 0; d.sub[k].pts.forEach((p) => { if (p[0] < t0 || p[0] > t1) return; const q = near(p[0]); if (!q) return; xy += dry(q.w) * p[1]; yy += p[1] * p[1]; n++; });
     sc[k] = n >= 10 && yy > 0 ? Math.max(0.05, Math.min(2, xy / yy)) : 1; });
   // lite (the monitor): our 4 EC sensors as one line (their average) – each one is still listed when hovering
-  const SUBS = Object.assign({}, d.sub || {});
+  const SUBS = Object.assign({}, d.sub || {}), LY = o.lite ? null : steerLayers();
+  // the room page: only the pot by default – the substrate sensors and the second scale are layers you turn on under the chart
+  if (LY) Object.keys(SUBS).forEach((k) => { if (/^ec/.test(k) ? !LY.ec : !LY.drain) delete SUBS[k]; });
   if (o.lite) { const ek = Object.keys(SUBS).filter((k) => /^ec/.test(k)); if (ek.length > 1) { const B = {}; ek.forEach((k) => SUBS[k].pts.forEach((p) => { const b = Math.round(p[0] / 300000); (B[b] = B[b] || []).push(p[1] * sc[k]); }));
     SUBS.ecAvg = { pts: Object.keys(B).map(Number).sort((a, b) => a - b).map((b) => [b * 300000, B[b].reduce((x, y) => x + y, 0) / B[b].length]) }; sc.ecAvg = 1; ek.forEach((k) => delete SUBS[k]); } }
-  const sv = []; Object.keys(d.sub || {}).forEach((k) => d.sub[k].pts.forEach((p) => { if (p[0] >= t0 && p[0] <= t1) sv.push(p[1] * sc[k]); }));
+  const sv = []; Object.keys(SUBS).forEach((k) => SUBS[k].pts.forEach((p) => { if (p[0] >= t0 && p[0] <= t1) sv.push(p[1] * (sc[k] || 1)); }));
   const top = Math.min(-1, ...pv), bot = Math.min(40, Math.max(tg.p2[1] + 2, Math.min(p3b + 1, 30), ...pv, ...sv)) + 1;
   const X = (t) => L + (Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0) * (W - L - Rr), Y = (v) => T + (v - top) / (bot - top) * (H - T - B);
   const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
@@ -257,7 +259,7 @@ function steerChart(el, d, adv, o) {
   Object.keys(SUBS).forEach((k) => { let q = ''; SUBS[k].pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.min(bot, p[1] * sc[k])).toFixed(1); });
     if (q) s += '<path d="' + q + '" fill="none" stroke="' + (SUB_COL[k] || '#888') + '" stroke-width="' + (o.lite ? 1.6 : 1.4) + '" stroke-linejoin="round" opacity="' + (o.lite ? .6 : .85) + '"' + (/^ec/.test(k) ? ' stroke-dasharray="2 3"' : '') + '/>'; });
   // the second scale (its own % below its full weight of the day)
-  if (d.pot2) { let q = ''; d.pot2.pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.max(top, Math.min(bot, p[1]))).toFixed(1); });
+  if (d.pot2 && (!LY || LY.pot2)) { let q = ''; d.pot2.pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.max(top, Math.min(bot, p[1]))).toFixed(1); });
     if (q) s += '<path d="' + q + '" fill="none" stroke="var(--ink,#e8eef7)" stroke-width="1.6" stroke-dasharray="6 4" opacity=".55"/>'; }
   // the pot
   let path = ''; d.pts.forEach((p, i) => { if (p.t < t0 || p.t > t1) return; path += (path && p.t - d.pts[i - 1].t < 30 * 60000 ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(dry(p.w)).toFixed(1); });
@@ -277,10 +279,10 @@ function steerChart(el, d, adv, o) {
       '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800">מתחת למלא ' + f1(Math.max(0, vn)) + '%</text>';
   }
   s += '<line class="stx" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink,#e8eef7)" stroke-width="1" opacity="0" pointer-events="none"/></svg>';
-  const legend = '<div class="muted small" style="margin-top:4px;line-height:1.5">הקו = כמה העציץ התייבש מאז שהיה מלא (0% = מלא, ' + fmt(fc) + ' גרם' + (d.fcRef ? ' – לפי הימים הקודמים' : '') + '; למטה = יבש יותר) ' + Object.keys(d.sub || {}).map((k) => ' · <span style="color:' + SUB_COL[k] + '">━ ' + SUB_NAME[k] + '</span>').join('') + (Object.keys(d.sub || {}).length ? ' (חיישני המצע מותאמים לסקאלה של המשקל – רואים אם הם הולכים יחד)' : '') + (d.pot2 ? ' · ┅ משקל 2 (' + esc(d.pot2.dev) + ', לתצוגה בלבד)' : '') + ' · 💧 = השקיה · 🚰 = הנקז הראשון במגשי Seymour · הפס הירוק = יעד הייבוש בין השקיות · הפס הסגול = יעד הייבוש עד הבוקר</div>';
+  const legend = steerToggles(d, fc, LY);
   el.__st = { d, fc, L, W, Rr, t0, t1, Z, sc };
   if (o.noChips) { el.innerHTML = s + (o.lite ? steerLegend(d, SUBS) : ''); steerHover(el); return; }
-  if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; steerHover(el); return; }
+  if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; steerHover(el); steerToggleWire(el, d, adv, o); return; }
   const live = today && adv && adv.phase !== 'P3';
   el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px">' +
     '<span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span>' +
@@ -290,7 +292,7 @@ function steerChart(el, d, adv, o) {
     '<span class="chip"><span>P2</span>' + (d.p2 && d.p2.max != null ? fmt(d.p2.max, 1) + '% (יעד ' + tg.p2[0] + '–' + tg.p2[1] + ')' : 'עוד לא') + '</span>' +
     '<span class="chip"><span>' + (live ? 'אחרונה עד עכשיו' : 'אחרונה') + '</span>' + hm(last) + (live ? '' : ' · ' + fmt(d.last, 1) + ' ש׳ לפני כיבוי (יעד ' + tg.last + ')') + '</span>' +
     '<span class="chip"><span>P3</span>' + (d.p3 ? fmt(d.p3.pct, 1) + '%' + (d.p3.ongoing ? ' עד עכשיו' : '') + ' (יעד ' + tg.p3[0] + '–' + tg.p3[1] + ')' : 'בלילה') + '</span></div>';
-  steerHover(el);
+  steerHover(el); steerToggleWire(el, d, adv, o);
 }
 /* the small legend in the corner of the monitor's chart */
 function steerLegend(d, SUBS) {
@@ -347,4 +349,20 @@ function steerNow(D) {
   const last = d.shots.length ? d.shots[d.shots.length - 1] : prev ? prev.shots[prev.shots.length - 1] : null;
   return { A, dry: A.dry, full: d.fc ? Math.max(0, (d.fc - A.wNow) / d.fc * 100) : null, phase: A.phase, band: b, last,
     cls: A.dry > b[1] + 3 ? 'bad' : A.dry > b[1] ? 'warn' : 'good', steps: (d.steps || []).filter((x) => !x.water).length };
+}
+
+/* the layers of the room page's chart: the pot always; the second scale, the drain sensors and our EC substrate sensors on demand */
+function steerLayers() { return Object.assign({ pot2: false, drain: false, ec: false }, store.get('stLayers') || {}); }
+function steerToggles(d, fc, LY) {
+  const keys = Object.keys(d.sub || {}), has = { pot2: !!d.pot2, drain: keys.some((k) => !/^ec/.test(k)), ec: keys.some((k) => /^ec/.test(k)) };
+  const col = (g) => { const k = keys.find((x) => (g === 'ec') === /^ec/.test(x)); return k ? SUB_COL[k] || '#888' : '#888'; };
+  const T = [['pot2', 'משקל 2', 'var(--ink,#e8eef7)'], ['drain', 'חיישני נקז', col('drain')], ['ec', 'חיישני EC מצע', col('ec')]].filter((x) => has[x[0]]);
+  const btn = 'font:inherit;font-size:12.5px;font-weight:700;border-radius:99px;padding:4px 11px;cursor:pointer;';
+  return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">' +
+    '<span style="font-size:12.5px;font-weight:700">━ הקו הלבן = ייבוש מאז מלא (0% = ' + fmt(fc) + ' g)</span>' +
+    T.map(([k, n, c]) => { const on = LY && LY[k]; return '<button data-ly="' + k + '" style="' + btn + 'border:1px solid ' + (on ? c : 'var(--line)') + ';background:' + (on ? 'var(--card2)' : 'transparent') + ';color:' + (on ? 'var(--ink)' : 'var(--muted)') + '">' + (on ? '✓ ' : '+ ') + n + '</button>'; }).join('') +
+    '</div><div class="muted small" style="margin-top:3px">💧 השקיה · 🚰 הנקז הראשון במגשים · ירוק = יעד בין השקיות · סגול = יעד הלילה</div>';
+}
+function steerToggleWire(el, d, adv, o) {
+  el.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { const L = steerLayers(); L[b.dataset.ly] = !L[b.dataset.ly]; store.set('stLayers', L); steerChart(el, d, adv, o); }; });
 }
