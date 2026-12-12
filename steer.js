@@ -212,7 +212,7 @@ function steerChart(el, d, adv, o) {
   Object.keys(d.sub || {}).forEach((k) => { let xy = 0, yy = 0, n = 0; d.sub[k].pts.forEach((p) => { if (p[0] < t0 || p[0] > t1) return; const q = near(p[0]); if (!q) return; xy += dry(q.w) * p[1]; yy += p[1] * p[1]; n++; });
     sc[k] = n >= 10 && yy > 0 ? Math.max(0.05, Math.min(2, xy / yy)) : 1; });
   // lite (the monitor): our 4 EC sensors as one line (their average) – each one is still listed when hovering
-  const SUBS = Object.assign({}, d.sub || {}), LY = o.lite ? null : steerLayers();
+  const SUBS = Object.assign({}, d.sub || {}), LY = o.lite ? { pot2: false, drain: false, ec: false } : steerLayers();   // the monitor: the pot alone
   // the room page: only the pot by default – the substrate sensors and the second scale are layers you turn on under the chart
   if (LY) Object.keys(SUBS).forEach((k) => { if (/^ec/.test(k) ? !LY.ec : !LY.drain) delete SUBS[k]; });
   if (o.lite) { const ek = Object.keys(SUBS).filter((k) => /^ec/.test(k)); if (ek.length > 1) { const B = {}; ek.forEach((k) => SUBS[k].pts.forEach((p) => { const b = Math.round(p[0] / 300000); (B[b] = B[b] || []).push(p[1] * sc[k]); }));
@@ -245,7 +245,7 @@ function steerChart(el, d, adv, o) {
   band(p2from, lastAt, tg.p2[0], tg.p2[1], '#3ddc97', 'בין השקיות ' + tg.p2[0] + '–' + tg.p2[1] + '%');
   band(last && last > lastAt ? last : lastAt, today ? t1 : d.N0, p3a, p3b, '#9d8cff', 'לילה ' + tg.p3[0] + '–' + tg.p3[1] + '%');
   // notes of the room (📝 + number; the texts are listed under the chart)
-  (typeof notesIn === 'function' ? notesIn(t0, t1, 'steer') : []).forEach((n, k) => { const x = X(n.t).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f5b942" stroke-width="1.4" stroke-dasharray="5 3"/><text x="' + x + '" y="' + (T + 14) + '" text-anchor="middle" style="font-size:11px">📝<tspan style="fill:#f5b942;font-size:9px;font-weight:800">' + (k + 1) + '</tspan></text>'; });
+  (typeof notesIn === 'function' ? notesIn(t0, t1, 'steer') : []).forEach((n, k) => { if (n.t2) s += '<rect x="' + X(n.t).toFixed(1) + '" y="' + T + '" width="' + Math.max(1, X(n.t2) - X(n.t)).toFixed(1) + '" height="' + (H - T - B) + '" fill="#f5b942" opacity=".1"/>'; const x = X(Math.max(t0, n.t)).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f5b942" stroke-width="1.4" stroke-dasharray="5 3"/><text x="' + x + '" y="' + (T + 14) + '" text-anchor="middle" style="font-size:11px">📝<tspan style="fill:#f5b942;font-size:9px;font-weight:800">' + (k + 1) + '</tspan></text>'; });
   // the axis: 0 = full
   niceTicks(Math.max(0, top), bot, 4).forEach((v) => { const y = Y(v); s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--grid,#ffffff14)"/><text x="' + (L - 4) + '" y="' + y.toFixed(1) + '" dy="3.5" text-anchor="end" style="fill:var(--muted);font-size:10px">' + v + '%</text>'; });
   s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="var(--ink,#e8eef7)" opacity=".7"/><text x="' + (L + 3) + '" y="' + (Y(0) - 3).toFixed(1) + '" style="fill:var(--ink,#e8eef7);font-size:10px;font-weight:700">מלא</text>';
@@ -281,7 +281,8 @@ function steerChart(el, d, adv, o) {
   s += '<line class="stx" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink,#e8eef7)" stroke-width="1" opacity="0" pointer-events="none"/></svg>';
   const legend = steerToggles(d, fc, LY);
   el.__st = { d, fc, L, W, Rr, t0, t1, Z, sc };
-  if (o.noChips) { el.innerHTML = s + (o.lite ? steerLegend(d, SUBS) : ''); steerHover(el); return; }
+  el.__st.LY = LY;
+  if (o.noChips) { el.innerHTML = s; steerHover(el); return; }
   if (!last) { el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px"><span class="chip"><span>שלב</span>' + esc(d.phase || '—') + '</span><span class="chip"><span>היום</span>עוד לא היו השקיות</span></div>'; steerHover(el); steerToggleWire(el, d, adv, o); return; }
   const live = today && adv && adv.phase !== 'P3';
   el.innerHTML = s + legend + '<div class="chips" style="margin-top:6px">' +
@@ -315,9 +316,11 @@ function steerHover(el) {
     const r = svg.getBoundingClientRect(), x = (cx - r.left) / r.width * S.W; if (x < S.L || x > S.W - S.Rr) { tip.hidden = true; xl.setAttribute('opacity', 0); return; }
     const t = S.t0 + (x - S.L) / (S.W - S.L - S.Rr) * (S.t1 - S.t0), out = [];
     const p = near(d.pts, t, (q) => q.t); if (p) out.push(row('#e8eef7', 'משקל 1', fmt(p.w) + ' g · ' + fmt(Math.max(0, (S.fc - p.w) / S.fc * 100), 1) + '%'));
-    if (d.pot2) { const q = near(d.pot2.pts, t, (z) => z[0]); if (q) out.push(row('#e8eef7', 'משקל 2', fmt(d.pot2.full * (1 - q[1] / 100)) + ' g · ' + fmt(Math.max(0, q[1]), 1) + '%')); }
-    Object.keys(d.sub || {}).forEach((k) => { const q = near(d.sub[k].raw || [], t, (z) => z[0]); if (q) out.push(row(SUB_COL[k] || '#888', SUB_NAME[k] || k, /^ec/.test(k) ? fmt(q[1], 2) + ' mS' : fmt(q[1], 1) + '%')); });
+    const LYh = S.LY || {};
+    if (d.pot2 && LYh.pot2) { const q = near(d.pot2.pts, t, (z) => z[0]); if (q) out.push(row('#e8eef7', 'משקל 2', fmt(d.pot2.full * (1 - q[1] / 100)) + ' g · ' + fmt(Math.max(0, q[1]), 1) + '%')); }
+    Object.keys(d.sub || {}).filter((k) => /^ec/.test(k) ? LYh.ec : LYh.drain).forEach((k) => { const q = near(d.sub[k].raw || [], t, (z) => z[0]); if (q) out.push(row(SUB_COL[k] || '#888', SUB_NAME[k] || k, /^ec/.test(k) ? fmt(q[1], 2) + ' mS' : fmt(q[1], 1) + '%')); });
     const sh = d.shots.filter((z) => Math.abs(z - t) < 6 * 60000); if (sh.length) out.push('<div><span>💧 השקיה</span><b>' + hm(sh[0]) + '</b></div>');
+    (typeof notesIn === 'function' ? notesIn(t - 6 * 60000, t + 6 * 60000, 'steer') : []).slice(0, 2).forEach((n) => out.push('<div style="display:block;max-width:240px;white-space:normal"><span style="color:#f5b942">📝 ' + esc(n.text) + '</span>' + (n.cond && typeof condText === 'function' ? '<br><span style="font-size:11px">' + condText(n.cond) + '</span>' : '') + '</div>'));
     if (!out.length) { tip.hidden = true; xl.setAttribute('opacity', 0); return; }
     xl.setAttribute('x1', x.toFixed(1)); xl.setAttribute('x2', x.toFixed(1)); xl.setAttribute('opacity', .5);
     tip.innerHTML = '<div style="margin-bottom:3px"><b>' + hm(t) + '</b></div>' + out.join(''); tip.hidden = false;
