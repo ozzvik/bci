@@ -602,7 +602,7 @@ async function noteCond(t, t2) {
   try { const g = await mxGet('grow' + d, () => api('action=grow&days=' + d)), P = (g.points || []).filter((p) => p.t != null && p.h != null);
     C.temp = avgIn(P.map((p) => [Date.parse(p.at), p.t])); C.rh = avgIn(P.map((p) => [Date.parse(p.at), p.h])); if (C.temp != null && C.rh != null) C.vpd = vpdOf(C.temp, C.rh); } catch (e) {}
   try { C.co2 = avgIn(await seyIn1(d, 'co2')); C.ppfd = avgIn(await seyIn1(d, 'ppfd')); } catch (e) {}
-  try { const B = (await eldarLoad(d)).filter((x) => x.t <= b && x.ec >= 0.4), f = B[B.length - 1];   // a fertigation fill (not a water-only one) if (f) { C.ec = f.ec; C.ph = f.ph; if (f.ppm) C.fe = f.ppm.Fe; } } catch (e) {}
+  try { const B = (await eldarLoad(d)).filter((x) => x.t <= b && x.ec >= 0.4), f = B[B.length - 1];   /* a fertigation fill (not a water-only one) */ if (f) { C.ec = f.ec; C.ph = f.ph; if (f.ppm) C.fe = f.ppm.Fe; } } catch (e) {}
   Object.keys(C).forEach((k) => { if (C[k] == null || !isFinite(C[k])) delete C[k]; else C[k] = Math.round(C[k] * 100) / 100; });
   return C;
 }
