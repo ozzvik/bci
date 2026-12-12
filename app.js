@@ -165,7 +165,8 @@ function chart(el, o) {
   });
   (o.markers || []).forEach((m) => { const X = x(m.t).toFixed(1); s += '<line x1="' + X + '" x2="' + X + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + m.color + '" stroke-opacity=".3"/><circle cx="' + X + '" cy="' + (T + 5) + '" r="4" fill="' + m.color + '"/>'; });
   // notes: an amber dashed line with 📝 and its number (the list with the texts is under the chart)
-  (o.notes || []).forEach((n, k) => { if (n.t < o.t0 || n.t > o.t1) return; const X = x(n.t).toFixed(1); s += '<line x1="' + X + '" x2="' + X + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f5b942" stroke-width="1.5" stroke-dasharray="5 3"/><text x="' + X + '" y="' + (T + 12) + '" text-anchor="middle" style="font-size:12px">📝</text><text x="' + (+X + 9) + '" y="' + (T + 12) + '" style="fill:#f5b942;font-size:10px;font-weight:800">' + (k + 1) + '</text>'; });
+  (o.notes || []).forEach((n, k) => { if (n.t2 && n.t2 > o.t0 && n.t < o.t1) { const xa = x(Math.max(o.t0, n.t)), xb = x(Math.min(o.t1, n.t2)); s += '<rect x="' + xa.toFixed(1) + '" y="' + T + '" width="' + Math.max(1, xb - xa).toFixed(1) + '" height="' + (H - T - B) + '" fill="#f5b942" opacity=".1"/>'; }
+    if (n.t < o.t0 || n.t > o.t1) return; const X = x(n.t).toFixed(1); s += '<line x1="' + X + '" x2="' + X + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f5b942" stroke-width="1.5" stroke-dasharray="5 3"/><text x="' + X + '" y="' + (T + 12) + '" text-anchor="middle" style="font-size:12px">📝</text><text x="' + (+X + 9) + '" y="' + (T + 12) + '" style="fill:#f5b942;font-size:10px;font-weight:800">' + (k + 1) + '</text>'; });
   s += '<line class="cx" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--muted)" stroke-dasharray="3 3" style="display:none"/><circle class="cd" r="4.5" fill="var(--card)" stroke="var(--green)" stroke-width="2" style="display:none"/>';
   s += '<rect x="' + L + '" y="0" width="' + (W - L - R) + '" height="' + H + '" fill="transparent"/></svg>' + (o.tip ? '<div class="tip" style="display:none"></div>' : '');
   el.innerHTML = s;
@@ -592,23 +593,40 @@ async function notesLoad(force) {
   try { const j = await api('action=chartnotes&room=' + encodeURIComponent(room)); NOTES.room = room; NOTES.list = j.notes || []; NOTES.at = Date.now(); } catch (e) { NOTES.list = NOTES.list || []; }
   return NOTES.list;
 }
-const notesIn = (t0, t1, key) => (NOTES.list || []).filter((n) => n.t >= t0 && n.t <= t1 && (!n.keys || !n.keys.length || !key || n.keys.includes(key)));
+const notesIn = (t0, t1, key) => (NOTES.list || []).filter((n) => n.t <= t1 && (n.t2 || n.t) >= t0 && (!n.keys || !n.keys.length || !key || n.keys.includes(key)));
+/* the conditions in the room at a note's time (its period, or ±15 min around a single moment): air from our station,
+   CO₂ and light from Seymour, and the last tank fill before it – saved with the note, so it reads later as "what was then" */
+async function noteCond(t, t2) {
+  const a = t2 ? Math.min(t, t2) : t - 15 * 60000, b = t2 ? Math.max(t, t2) : t + 15 * 60000, d = Math.min(30, Math.ceil((Date.now() - a) / DAY) + 1), C = {};
+  const avgIn = (L) => { const v = (L || []).filter((p) => p[0] >= a && p[0] <= b && p[1] != null && isFinite(p[1])).map((p) => +p[1]); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  try { const g = await mxGet('grow' + d, () => api('action=grow&days=' + d)), P = (g.points || []).filter((p) => p.t != null && p.h != null);
+    C.temp = avgIn(P.map((p) => [Date.parse(p.at), p.t])); C.rh = avgIn(P.map((p) => [Date.parse(p.at), p.h])); if (C.temp != null && C.rh != null) C.vpd = vpdOf(C.temp, C.rh); } catch (e) {}
+  try { C.co2 = avgIn(await seyIn1(d, 'co2')); C.ppfd = avgIn(await seyIn1(d, 'ppfd')); } catch (e) {}
+  try { const B = (await eldarLoad(d)).filter((x) => x.t <= b), f = B[B.length - 1]; if (f) { C.ec = f.ec; C.ph = f.ph; if (f.ppm) C.fe = f.ppm.Fe; } } catch (e) {}
+  Object.keys(C).forEach((k) => { if (C[k] == null || !isFinite(C[k])) delete C[k]; else C[k] = Math.round(C[k] * 100) / 100; });
+  return C;
+}
+const COND_TX = [['temp', '°', 1, ''], ['rh', '%', 0, ''], ['vpd', '', 2, 'VPD '], ['co2', '', 0, 'CO₂ '], ['ppfd', '', 0, 'PPFD '], ['ec', '', 2, 'EC '], ['ph', '', 2, 'pH '], ['fe', '', 2, 'Fe ']];
+const condText = (c) => c ? COND_TX.filter((x) => c[x[0]] != null).map((x) => x[3] + fmt(c[x[0]], x[2]) + x[1]).join(' · ') : '';
+const noteWhen = (n) => dm(n.t) + ' ' + hm(n.t) + (n.t2 ? '–' + (dayKey(n.t2) === dayKey(n.t) ? '' : dm(n.t2) + ' ') + hm(n.t2) : '');
 /** the list of the notes of a chart + "add a note" (box = an element; key = this chart; redraw = draws the chart again) */
 function notesBox(box, key, t0, t1, redraw) {
   const L = notesIn(t0, t1, key), pad = (n) => String(n).padStart(2, '0'), nowLocal = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-  box.innerHTML = (L.length ? '<div class="small" style="margin:6px 0 4px">' + L.map((n, k) => '<div style="display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid var(--line)"><b style="color:#f5b942">📝' + (k + 1) + '</b><span class="muted">' + dm(n.t) + ' ' + hm(n.t) + '</span><span style="flex:1">' + (n.reset ? '⚖️ ' : '') + esc(n.text) + (n.keys && n.keys.length ? ' <span class="muted">(רק בגרף הזה)</span>' : '') + (n.by ? ' <span class="muted">· ' + esc(n.by) + '</span>' : '') + '</span>' +
+  box.innerHTML = (L.length ? '<div class="small" style="margin:6px 0 4px">' + L.map((n, k) => '<div style="display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid var(--line)"><b style="color:#f5b942">📝' + (k + 1) + '</b><span class="muted">' + noteWhen(n) + '</span><span style="flex:1">' + (n.reset ? '⚖️ ' : '') + esc(n.text) + (n.cond && condText(n.cond) ? '<br><span class="muted" style="font-size:11.5px">📊 ' + condText(n.cond) + '</span>' : '') + (n.keys && n.keys.length ? ' <span class="muted">(רק בגרף הזה)</span>' : '') + (n.by ? ' <span class="muted">· ' + esc(n.by) + '</span>' : '') + '</span>' +
     ((isManager() || (USER && n.by === USER.name)) ? '<button class="linkbtn" data-ndel="' + esc(n.id) + '" style="background:none;border:0;color:var(--muted);cursor:pointer" aria-label="מחק הערה">✕</button>' : '') + '</div>').join('') + '</div>' : '') +
     '<button class="btn" data-nadd style="margin-top:4px">📝 הוסף הערה לגרף</button><div data-nform hidden style="margin-top:6px;display:grid;gap:6px">' +
-    '<input type="datetime-local" data-nt style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px">' +
+    '<label class="small">מתי<input type="datetime-local" data-nt style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px;margin-inline-start:6px"></label>' +
+    '<label class="small">עד (לא חובה – לפרק זמן)<input type="datetime-local" data-nt2 style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px;margin-inline-start:6px"></label>' +
     '<textarea data-ntx rows="2" maxlength="300" placeholder="מה קרה? למשל: הוכנסו 2 יבשנים גדולים לחדר" style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px"></textarea>' +
-    '<label class="small"><input type="checkbox" data-nonly> רק בגרף הזה (בלי סימון – יופיע בכל הגרפים של החדר)</label><label class="small"><input type="checkbox" data-nreset> ⚖️ התחלה מחדש של המשקל (הוחלף הצמח / הוזז העציץ) – מה שנמדד לפני הרגע הזה לא נכנס לחישובי הייבוש</label><div style="display:flex;gap:6px"><button class="btn primary" data-nsave>שמור</button><button class="btn" data-ncancel>ביטול</button><span class="muted small" data-nmsg></span></div></div>';
+    '<label class="small"><input type="checkbox" data-ncond checked> 📊 לצרף את התנאים באותו זמן (טמפ׳, לחות, VPD, CO₂, PPFD, EC, pH, ברזל)</label><label class="small"><input type="checkbox" data-nonly> רק בגרף הזה (בלי סימון – יופיע בכל הגרפים של החדר)</label><label class="small"><input type="checkbox" data-nreset> ⚖️ התחלה מחדש של המשקל (הוחלף הצמח / הוזז העציץ) – מה שנמדד לפני הרגע הזה לא נכנס לחישובי הייבוש</label><div style="display:flex;gap:6px"><button class="btn primary" data-nsave>שמור</button><button class="btn" data-ncancel>ביטול</button><span class="muted small" data-nmsg></span></div></div>';
   const q = (a) => box.querySelector('[' + a + ']');
   q('data-nadd').onclick = () => { q('data-nform').hidden = false; q('data-nadd').hidden = true; q('data-nt').value = nowLocal(); q('data-ntx').focus(); };
   q('data-ncancel').onclick = () => { q('data-nform').hidden = true; q('data-nadd').hidden = false; };
   q('data-nsave').onclick = async () => {
-    const t = Date.parse(q('data-nt').value), text = q('data-ntx').value.trim(); if (!isFinite(t) || !text) { q('data-nmsg').textContent = 'צריך זמן וטקסט'; return; }
-    q('data-nmsg').textContent = 'שומר…';
-    try { await apiPost({ action: 'chartnote', room: noteRoom(), t, text, keys: q('data-nonly').checked ? [key] : [], reset: q('data-nreset').checked, by: USER ? USER.name : '' }); track('note', key); await notesLoad(true); redraw(); }
+    const t = Date.parse(q('data-nt').value), t2v = Date.parse(q('data-nt2').value), t2 = isFinite(t2v) && t2v > t ? t2v : null, text = q('data-ntx').value.trim(); if (!isFinite(t) || !text) { q('data-nmsg').textContent = 'צריך זמן וטקסט'; return; }
+    q('data-nmsg').textContent = q('data-ncond').checked ? 'אוסף את התנאים…' : 'שומר…';
+    const cond = q('data-ncond').checked ? await noteCond(t, t2).catch(() => null) : null; q('data-nmsg').textContent = 'שומר…';
+    try { await apiPost({ action: 'chartnote', room: noteRoom(), t, t2, cond, text, keys: q('data-nonly').checked ? [key] : [], reset: q('data-nreset').checked, by: USER ? USER.name : '' }); track('note', key); await notesLoad(true); redraw(); }
     catch (e) { q('data-nmsg').textContent = 'לא נשמר – ' + e.message; }
   };
   box.querySelectorAll('[data-ndel]').forEach((b) => b.onclick = async () => { if (!confirm('למחוק את ההערה?')) return; try { await apiPost({ action: 'chartnote', del: b.dataset.ndel }); await notesLoad(true); redraw(); } catch (e) { alert(e.message); } });
