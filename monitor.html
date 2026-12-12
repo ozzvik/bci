@@ -243,13 +243,13 @@ function drawSteer() {
   steerChart(el, d, A, { h: el.clientHeight || 200, zoom: Math.max(1, Math.min(2.2, innerHeight / 480, innerWidth / 700)), noChips: true, lite: true });
   const t = d.tgt, last = d.shots.length ? d.shots[d.shots.length - 1] : null, pr = (SD.D || []).find((x) => x.p3 && !x.p3.ongoing);
   const PI = steerPhaseInfo(M.grow && M.grow.cycle), nx = PI && PI.next && PI.next.inDays <= 10 ? PI.next : null;
-  $('sth').innerHTML = '<span class="ph">🌱 ' + (A ? A.phase : '') + '</span>' + (PI ? '<span class="md" title="' + esc(PI.cur.note) + '">' + esc(PI.cur.name) + ' · <b>' + esc(PI.cur.mode) + '</b></span>' : '') +
-    (nx ? '<span class="nx" title="יעדי ' + esc(nx.name) + ': בין השקיות ' + nx.tgt.p2.join('–') + '%, לילה ' + nx.tgt.p3.join('–') + '%, ראשונה ' + nx.tgt.first + ' דק׳ אחרי הדלקה, אחרונה ' + nx.tgt.last + ' ש׳ לפני כיבוי">⏭ ' + esc(nx.name) + (nx.inDays <= 0 ? ' היום' : ' בעוד ' + nx.inDays + ' ימים') + ' (לילה ' + nx.tgt.p3.join('–') + '%)</span>' : '') + (A && A.dry != null ? '<span>עכשיו <b>' + fmt(A.dry, 1) + '%</b></span>' : '') +
-    (d.p2 && d.p2.max != null ? '<span>P2 <b>' + fmt(d.p2.max, 1) + '%</b> (' + t.p2[0] + '–' + t.p2[1] + ')</span>' : '') +
-    (pr ? '<span class="' + (pr.p3.pct > t.p3[1] || (M.sw && (M.sw.issues || []).some((i) => i.k === 'night')) ? 'blinkr' : '') + '">ייבוש לילה אחרון <b>' + fmt(pr.p3.pct, 1) + '%</b> (יעד ' + t.p3[0] + '–' + t.p3[1] + ')</span>' : '') +
-    '<span>השקיות היום <b>' + d.shots.length + '</b>' + (last ? ' · אחרונה ' + hm(last) : '') + '</span>' +
+  // the line over the chart: the phase, now against its target, the last night, the next and the last irrigation – nothing more
+  const bandNow = A && A.phase === 'P2' ? t.p2 : t.p3, okNow = !(A && A.dry != null) || (A.dry >= bandNow[0] - 0.5 && A.dry <= bandNow[1] + 0.5);
+  $('sth').innerHTML = '<span class="ph">🌱 ' + (A ? A.phase : '') + (PI ? ' · ' + esc(PI.cur.name) : '') + '</span>' +
+    (A && A.dry != null ? '<span>עכשיו <b' + (okNow ? '' : ' style="color:#ff9aa4"') + '>' + fmt(A.dry, 1) + '%</b> (יעד ' + bandNow[0] + '–' + bandNow[1] + ')</span>' : '') +
+    (pr ? '<span class="' + (pr.p3.pct > t.p3[1] || (M.sw && (M.sw.issues || []).some((i) => i.k === 'night')) ? 'blinkr' : '') + '">לילה אחרון <b>' + fmt(pr.p3.pct, 1) + '%</b> (' + t.p3[0] + '–' + t.p3[1] + ')</span>' : '') +
     (A && A.phase === 'P0' ? '<span>ראשונה <b>' + hm(A.firstAt) + '</b></span>' : '') + (A && A.nextAt && A.phase === 'P2' ? '<span>הבאה <b>~' + hm(A.nextAt) + '</b></span>' : '') +
-    (A ? '<span>אחרונה מומלצת <b>~' + hm(A.lastAt) + '</b></span>' : '');
+    (A && A.phase !== 'P3' ? '<span>אחרונה <b>~' + hm(A.lastAt) + '</b></span>' : '');
 }
 addEventListener('resize', () => { clearTimeout(window.__rs); window.__rs = setTimeout(drawSteer, 300); });
 snapRestore(); load(); photos();
