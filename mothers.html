@@ -130,6 +130,8 @@
   .mrec { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; } .mr2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .mrb { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 14px; line-height: 1.5; } .mrb h4 { margin: 0 0 4px; font-size: 13px; color: var(--muted); } .mrb .big { font-size: 20px; font-weight: 800; }
   .mrl { margin: 0; padding: 0; list-style: none; } .mrl li { padding: 5px 0; border-top: 1px solid var(--line); } .mrl li:first-child { border-top: 0; } .mph { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; } .mph img { width: 100%; height: 76px; object-fit: cover; border-radius: 10px; background: #000; cursor: zoom-in; } .mph small { display: block; font-size: 11px; color: var(--muted); }
   @media (max-width: 720px) { .rkh { display: none; } .rkr { grid-template-columns: minmax(0, 1fr) auto; } .rkr .ev, .rkr .rt { grid-column: 1 / -1; } #tabs { display: flex; } #tabs button { flex: 1; padding: 9px 4px; } .mr2 { grid-template-columns: 1fr; } .tst { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; } .tst small { font-size: 10.5px; } .tst button { padding: 5px 1px; } }
+  .lmg { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--line); } .lmg b.o { font-size: 20px; direction: ltr; } .lmg small { color: var(--muted); grid-column: 1 / -1; }
+  .lmf { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 10px; font-weight: 600; } .lmf .srch { margin: 0; width: 130px; } .lmf .srch.w { flex: 1; width: auto; min-width: 0; } .lmf input[type=checkbox] { width: 24px; height: 24px; }
 </style>
 </head>
 <body>
@@ -141,6 +143,7 @@
 </header>
 <main class="wrap">
   <div class="seg" id="tabs" style="margin-top:2px"><button data-v="room"></button><button data-v="mothers"></button><button data-v="survey"></button></div>
+  <div id="lamps"></div>
   <div id="view"></div>
   <div id="labels"></div>
   <div class="msg" id="msg"></div>
@@ -279,6 +282,17 @@ const AN_TR = [
   { k: 'iss', he: 'בעיות', en: 'Problems', sub: [['🐛 מזיקים · 🍂 מחלה · 🟡 חוסר · 🌀 עיוות · 🦠 HLVd · 🥢 שביר = \u200e−1', '🐛 pests · 🍂 disease · 🟡 deficiency · 🌀 deformed · 🦠 HLVd · 🥢 brittle = −1']], v: (M) => M.some((c) => AN_NEG.includes(c)) ? -1 : 0 },
 ];
 </script>
+<script id="lamplogic">
+/* mother room lights: what the page says about a card. No network and no page here, so the tests run it. */
+const LAMP = {
+  LATE: 4 * 60000,
+  /** the state of a card: none = never reported, late = silent, wait = the last change did not reach it yet, clock = its clock is not set, ok */
+  state(c, j) { const s = c.st; if (!s) return 'none'; if (j.now - s.at > LAMP.LATE) return 'late'; if (s.rev !== j.rev) return 'wait'; return s.clock ? 'ok' : 'clock'; },
+  /** the end of the spray mode of a group, or null when there is none */
+  sprayEnd(g, j) { const e = g.sp ? g.sp + j.sprayH * 3600000 : 0; return e > j.now && g.pct > j.min ? e : null; },
+  groups(j, room) { const L = []; j.cards.filter((c) => c.room === room).forEach((c) => c.g.forEach((g, i) => L.push({ c, i, g, out: c.st && c.st.out ? c.st.out[i] : null, state: LAMP.state(c, j), end: LAMP.sprayEnd(g, j) }))); return L; },
+};
+</script>
 <script>
 /* ---------- the two languages of this page (the main app follows later) ---------- */
 let LANG = store.get('lang') || 'he';
@@ -320,6 +334,7 @@ const STRAIN_COL = ['#3ddc97', '#3b8cff', '#f5b942', '#e879f9', '#22c3e6', '#ff8
 /* old links (?v=mom|grow|rank) and values kept in the phone open the matching new tab; mom / grow also open the report of that room */
 const QV = new URLSearchParams(location.search).get('v'), OLDV = store.get('momView');
 const D = { mothers: [], notes: [], cycle: null, view: ML.viewOf(QV) || ML.viewOf(OLDV) || 'room', q: '', strain: '', open: null, pane: ['mom', 'grow'].find((x) => x === QV) || store.get('momPane') || ['mom', 'grow'].find((x) => x === OLDV) || 'info' };
+let LM = null, LMT = null;   /* the lights, see lampLoad */
 const LX = (he, en) => LANG === 'en' ? en : he;
 const who = () => (typeof USER !== 'undefined' && USER && USER.name) || '';
 const strainCol = (s) => { const L = [...new Set(D.mothers.map((m) => m.strain))].sort(); return STRAIN_COL[Math.max(0, L.indexOf(s)) % STRAIN_COL.length]; };
@@ -330,7 +345,7 @@ function applyLang() {
   $('tabs').querySelectorAll('button').forEach((b) => { b.textContent = T(b.dataset.v); b.classList.toggle('on', b.dataset.v === D.view); });
 }
 $('lang').onclick = () => { LANG = LANG === 'en' ? 'he' : 'en'; store.set('lang', LANG); location.reload(); };
-$('refresh').innerHTML = ICON.refresh; $('back').innerHTML = ICON.back; $('refresh').onclick = () => load(true);
+$('refresh').innerHTML = ICON.refresh; $('back').innerHTML = ICON.back; $('refresh').onclick = () => { load(true); lampLoad(); };
 $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; D.view = b.dataset.v; store.set('momView', D.view); applyLang(); render(); };
 
 /* the grow room now: cycle, phase, week, day – stored with every grow-room report */
@@ -356,6 +371,7 @@ async function load(force) {
 }
 
 function render() {
+  lampDraw();
   if (D.view !== 'survey') svFanOff();
   if (D.view === 'room') return renderRoom();
   if (D.view === 'survey') return renderSurvey();
@@ -1098,6 +1114,58 @@ async function labels() {
   setTimeout(() => window.print(), 400);
 }
 applyLang(); load();
+
+/* ---------- the lights of the mother rooms: percent per group, hours per room, spray mode (server: lamp…, card: firmware/mother-lamp) ---------- */
+const lampSt = { none: ['⚪', 'הכרטיס עוד לא דיווח', 'The card has not reported yet'], late: ['🔴', 'אין קשר עם הכרטיס. הוא ממשיך לפי ההגדרות האחרונות שקיבל', 'No contact with the card. It keeps its last settings'],
+  wait: ['🟡', 'השינוי בדרך לכרטיס, עד כ-2 דקות', 'The change is on its way to the card, up to about 2 minutes'], clock: ['🟡', 'השעון של הכרטיס לא מכוון: האור נשאר דולק', 'The clock of the card is not set: the light stays on'], ok: ['🟢', 'מחובר', 'Connected'] };
+async function lampLoad() {
+  clearTimeout(LMT);
+  if (!document.hidden) try { LM = await api('action=lamp'); lampDraw(); } catch (e) {}   // a server without the lights: the card just does not show
+  LMT = setTimeout(lampLoad, LM && LM.cards.some((c) => c.room && LAMP.state(c, LM) === 'wait') ? 15000 : 60000);
+}
+function lampDraw() {
+  const b = $('lamps'); if (!LM || D.view === 'survey') { b.innerHTML = ''; return; }
+  const mgr = USER && USER.role === 'manager', fresh = LM.cards.filter((c) => !c.room), rooms = LM.rooms.map((r) => [r, LAMP.groups(LM, r.id)]).filter((x) => x[1].length);
+  b.innerHTML = rooms.map(([r, L]) => '<div class="card rc"><h2>💡 ' + esc(r.name) + '<span class="r" dir="ltr">' + esc(r.on) + '–' + esc(r.off) + '</span></h2>' + L.map((x) => { const s = lampSt[x.state];
+      return '<div class="lmg"><b>' + esc(x.g.n) + '</b><b class="o">' + (x.out == null || x.state === 'late' ? '—' : x.out + '%') + '</b><small>' + LX('יעד', 'Target') + ' ' + x.g.pct + '% · ' + s[0] + ' ' + LX(s[1], s[2]) + (x.state === 'late' ? ' (' + ago(x.c.st.at) + ')' : '') +
+        (x.end ? '<br>💦 ' + LX('ריסוס: חוזר בהדרגה ל-', 'Spray: climbs back to ') + x.g.pct + '% ' + LX('עד', 'by') + ' ' + dm(x.end) + ' ' + hm(x.end) : '') + '</small></div>'; }).join('') +
+      '<div class="ctx"><button class="btn primary" data-lsp="' + esc(r.id) + '">💦 ' + LX('ריסוס', 'Spray') + '</button>' + (L.some((x) => x.end) ? '<button class="btn" data-lsx="' + esc(r.id) + '">' + LX('ביטול ריסוס', 'Cancel spray') + '</button>' : '') + (mgr ? '<button class="btn" data-led="' + esc(r.id) + '">⚙️ ' + LX('שעות ועוצמה', 'Hours and percent') + '</button>' : '') + '</div></div>').join('') +
+    (mgr ? fresh.map((c) => '<div class="card rc"><h2>💡 ' + LX('כרטיס תאורה חדש', 'New light card') + ' <span class="nm">' + esc(c.id) + '</span></h2><div class="ctx"><button class="btn primary" data-las="' + esc(c.id) + '">' + LX('לשייך לחדר', 'Give it a room') + '</button></div></div>').join('') : '');
+  const on = (k, f) => b.querySelectorAll('[data-' + k + ']').forEach((e) => { e.onclick = () => f(e.dataset[k]); });
+  on('lsp', (id) => lampSpray(id, true)); on('lsx', (id) => lampSpray(id, false)); on('led', lampEdit); on('las', lampAssign);
+}
+/* a sheet with the fields, the PIN and one button. read() gives what to send, or throws what is wrong */
+function lampAsk(title, fields, go, read) {
+  if (!USER) { toast(LX('צריך להיכנס עם משתמש', 'Sign in first')); return; }
+  const o = document.createElement('div'); o.className = 'sheet';
+  o.innerHTML = '<div class="in"><h3>' + esc(title) + '<button class="x" aria-label="close">✕</button></h3>' + fields + '<label class="lmf">' + LX('הקוד של', 'PIN of') + ' ' + esc(USER.name) + '<input class="srch" type="password" inputmode="numeric" autocomplete="off" maxlength="8" data-f="pin"></label><div class="msg"></div><div class="sbar"><button class="btn primary">' + esc(go) + '</button></div></div>';
+  document.body.appendChild(o); const q = (s) => o.querySelector(s), close = () => o.remove();
+  q('.x').onclick = close; o.onclick = (e) => { if (e.target === o) close(); };
+  q('.sbar .btn').onclick = async () => {
+    const b = q('.sbar .btn'); b.disabled = true; q('.msg').textContent = '';
+    try { const j = await apiPost(Object.assign(read(o), { user: USER.id, pin: q('[data-f=pin]').value })); LM = j; close(); lampDraw(); lampLoad(); toast(LX('נשמר. מגיע לכרטיס תוך עד כ-2 דקות', 'Saved. Reaches the card within about 2 minutes')); }
+    catch (e) { q('.msg').textContent = e.message; b.disabled = false; }
+  };
+}
+function lampSpray(id, start) {
+  const L = LAMP.groups(LM, id).filter((x) => start || x.end);
+  lampAsk(start ? '💦 ' + LX('ריסוס', 'Spray') : LX('ביטול ריסוס', 'Cancel spray'),
+    '<p class="small">' + (start ? LX('האור יורד ל-' + LM.min + '% וחוזר בהדרגה לעוצמה הרגילה תוך ' + LM.sprayH + ' שעות. בשעות החושך הוא כבוי. לפני שמרססים, לוודא שהאור באמת ירד.', 'The light drops to ' + LM.min + '% and climbs back to its usual percent over ' + LM.sprayH + ' hours. It is off in the dark hours. Check that the light really dropped before you spray.') : LX('האור חוזר מיד לעוצמה הרגילה.', 'The light goes straight back to its usual percent.')) + '</p>' +
+    L.map((x, i) => '<label class="lmf">' + esc(x.g.n) + '<input type="checkbox" data-g="' + i + '" checked></label>').join(''), start ? LX('להתחיל', 'Start') : LX('לבטל', 'Cancel it'),
+    (o) => { const groups = L.filter((x, i) => o.querySelector('[data-g="' + i + '"]').checked).map((x) => ({ card: x.c.id, out: x.i })); if (!groups.length) throw new Error(LX('לא נבחרה קבוצה', 'No group chosen')); return { action: 'lampspray', on: start, groups }; });
+}
+function lampEdit(id) {
+  const r = LM.rooms.find((x) => x.id === id), L = LAMP.groups(LM, id), f = (k, t, v, x) => '<input class="srch" data-f="' + k + '" type="' + t + '" value="' + esc(v) + '" ' + (x || '') + '>';
+  lampAsk('⚙️ ' + r.name, '<label class="lmf">' + LX('שם החדר', 'Room name') + f('name', 'text', r.name, 'maxlength="40"') + '</label><label class="lmf">' + LX('הדלקה', 'On') + f('on', 'time', r.on) + '</label><label class="lmf">' + LX('כיבוי', 'Off') + f('off', 'time', r.off) + '</label>' +
+    L.map((x, i) => '<div class="lmf">' + f('n' + i, 'text', x.g.n, 'maxlength="30"').replace('"srch"', '"srch w"') + '<span dir="ltr">' + f('p' + i, 'number', x.g.pct, 'inputmode="numeric" min="' + LM.min + '" max="100" step="1" style="width:80px"') + ' %</span></div>').join('') +
+    '<p class="muted small">' + LX('אם התאורה וה-CO₂ מחוברים גם לשעון שבת, לכוון גם אותו לאותן שעות.', 'If the lights and the CO₂ also run on a timer, set it to the same hours.') + '</p>', LX('שמירה', 'Save'),
+    (o) => { const v = (k) => o.querySelector('[data-f=' + k + ']').value, cards = {}; L.forEach((x, i) => { (cards[x.c.id] = cards[x.c.id] || [])[x.i] = { n: v('n' + i), pct: Number(v('p' + i)) }; }); return { action: 'lampset', room: { id, name: v('name'), on: v('on'), off: v('off') }, cards }; });
+}
+function lampAssign(card) {
+  lampAsk(LX('כרטיס תאורה חדש', 'New light card') + ' ' + card, '<label class="lmf">' + LX('חדר', 'Room') + '<select class="srch w" data-f="room">' + LM.rooms.map((r) => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select></label><p class="muted small">' + LX('לוודא שהשם כאן זהה לשם שהכרטיס מציג.', 'Check that this is the name the card shows.') + '</p>', LX('לשייך', 'Assign'),
+    (o) => ({ action: 'lampassign', card, room: o.querySelector('[data-f=room]').value }));
+}
+lampLoad();
 </script>
 </body>
 </html>
