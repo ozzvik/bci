@@ -51,6 +51,21 @@ async function steerEcSubs(days) {
     (j.points || []).forEach((p) => { if (STEER_EC.ids.indexOf(+p.id) < 0) return; const v = Number(p.v[0]); if (!(v > 0.05)) return; (o['ec' + p.id] = o['ec' + p.id] || []).push([Date.parse(p.at), v]); });
     Object.keys(o).forEach((k) => o[k].sort((a, b) => a[0] - b[0])); return o; } catch (e) { return {}; }
 }
+/** the drying speed with the lights on, % of full an hour; null = not enough to call it measured.
+    gaps = the settled readings after each shot (from 12 min after it, when the drain has run out, to the next shot or the lights off).
+    One 45-min gap dries ~1% and the scale's noise is about the same, so a single gap says nothing. Every two readings 15–30 min
+    apart in the same gap give a slope, and the median of all the slopes of the day is the speed: noise and one odd gap do not move it,
+    and 30 min at most keeps the long stretch after the last shot from outweighing the rest. A pair across a step of the scale is skipped.
+    Measured = 2 settled hours at least (4 gaps of 45 min), and 2/3 of the slopes show drying (less than that is noise around zero). */
+function steerRate(gaps, steps, fc) {
+  const M = 60000, sl = []; let span = 0;
+  gaps.forEach((L) => { const n0 = sl.length;
+    L.forEach((a, i) => { for (let j = i + 1; j < L.length && L[j].t - a.t <= 30.5 * M; j++) { const b = L[j]; if (b.t - a.t >= 14.5 * M && !steps.some((x) => x.t > a.t && x.t <= b.t)) sl.push((a.w - b.w) / fc * 100 / (b.t - a.t) * 3600000); } });
+    if (sl.length > n0) span += L[L.length - 1].t - L[0].t; });
+  return span >= 2 * 3600000 && sl.filter((v) => v > 0).length >= sl.length * 2 / 3 ? midOf(sl) : null;
+}
+/* the true median (the mean of the two middle values when their number is even) */
+const midOf = (a) => { a = a.filter((v) => v != null && isFinite(v)).sort((x, y) => x - y); const n = a.length; return n ? (a[n >> 1] + a[(n - 1) >> 1]) / 2 : null; };
 function steerDays(events, points, nDays, subs) {
   const dev = ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', c = (R.grow && R.grow.cycle) || store.get('cycle') || {};
   const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, c).points : mine;
@@ -129,9 +144,8 @@ function steerDays(events, points, nDays, subs) {
     const sl = settle[settle.length - 1], ref = sl != null ? sl : peak[peak.length - 1] || fc; D.lastPeak = sl === null ? null : ref; D.lastRaw = peak[peak.length - 1];
     D.p3 = end != null && nowT > last + 40 * 60000 ? { pct: Math.max(0, (ref - end) / ref * 100), ongoing: !nextFirst, end } : null;
     D.first = (shots[0] - L0) / 60000; D.last = (L1 - last) / 3600000; D.nextFirst = nextFirst || null;
-    // drying speed (% of full an hour): with the lights on between P2 irrigations, and in the dark
-    const rd = []; for (let i = k1; i < shots.length - 1; i++) { const h = (shots[i + 1] - shots[i]) / 3600000; if (peak[i] != null && pre[i + 1] != null && h > 0.75 && top(i) != null) rd.push(Math.max(0, (top(i) - pre[i + 1]) / top(i) * 100 / (h - 0.28))); }
-    D.rateDay = rd.length ? rd.sort((a, b) => a - b)[Math.floor(rd.length / 2)] : null;
+    // drying speed (% of full an hour), with the lights on: see steerRate. In the dark: from the lights off to the lights on
+    D.rateDay = steerRate(shots.map((t, i) => wIn(Math.max(t + 12 * 60000, L0 + 45 * 60000), Math.min((shots[i + 1] || Infinity) - 60000, L1))), steps, fc);
     const wa = mn(wIn(Math.max(L1, last + 40 * 60000) - 10 * 60000, Math.max(L1, last + 40 * 60000) + 10 * 60000)), wb = mn(wIn(N0 - 10 * 60000, N0 + 5 * 60000)), dh = (N0 - Math.max(L1, last + 40 * 60000)) / 3600000;
     D.rateNight = wa != null && wb != null && dh > 2 ? Math.max(0, (wa - wb) / ref * 100 / dh) : null;
     // a jump of the scale (zeroed, the pot lifted) in the day makes the numbers of that day unreliable
@@ -155,39 +169,50 @@ const med = (a) => { a = a.filter((v) => v != null && isFinite(v)).sort((x, y) =
 function steerAdvice(D) {
   const d = D[0], t = d.tgt, now = Date.now(), pts = d.pts && d.pts.length ? d.pts : null, prevFc = (D.find((x) => x.fc) || {}).fc;
   const fc = d.fc || prevFc; if (!fc) return null;
-  const rd = med(D.slice(0, 5).filter((x) => !x.jump).map((x) => x.rateDay)) || 0.8, rn = med(D.slice(1, 6).filter((x) => !x.jump).map((x) => x.rateNight)) || 0.35;
+  // the measured drying speeds; null = not measured, and then nothing is calculated from them (no default number). The day speed is made of
+  // slopes inside the gaps between shots, so a jump of the scale that day does not spoil it; the night one is end to end, so it does
+  const rd = midOf(D.slice(0, 5).map((x) => x.rateDay)) || null, rn = med(D.slice(1, 6).filter((x) => !x.jump).map((x) => x.rateNight)) || null, both = rd != null && rn != null;
   // where the pot is now: against the weight right after the last irrigation (today's, or yesterday's last one)
   const yd = D.find((x, i) => i > 0 && x.lastPeak), settling = d.shots.length && d.lastPeak === null, ref = d.shots.length ? (d.lastPeak || d.lastRaw || fc) : (yd ? yd.lastPeak : fc);
   const inJump = now > d.L0 && now < d.L0 + 45 * 60000, md = (L) => { const v = L.map((p) => p.w).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
   const lastPt = pts ? pts[pts.length - 1] : null, wNow = pts ? (inJump && !d.shots.length ? md(pts.filter((p) => p.t >= d.L0 - 30 * 60000 && p.t < d.L0)) : md(pts.filter((p) => p.t > now - 16 * 60000))) || (lastPt && lastPt.w) : null;
   const A = { fc, ref, rd, rn, now, wNow, nowT: lastPt ? lastPt.t : now, dry: settling ? 0 : wNow != null ? Math.max(0, (ref - wNow) / ref * 100) : null, tips: [], inJump, settling };
   const p2mid = (t.p2[0] + t.p2[1]) / 2, p3mid = (t.p3[0] + t.p3[1]) / 2, darkH = (d.N0 - d.L1) / 3600000, firstH = t.first / 60;
-  A.interval = Math.round(p2mid / rd * 60);                                             // minutes between P2 irrigations for the P2 target
+  A.interval = rd == null ? null : Math.round(p2mid / rd * 60);   // minutes between P2 irrigations for the P2 target
   // the last irrigation = the stage's target (hours before lights off); the measured drying speed gives a second opinion (only in the tips)
   // the last shot: from the measured drying speeds (day and night) – late enough that the night ends at the P3 target; between
   // 4 h and 30 min before the lights go off. The stage's target is shown next to it.
-  const hCalc = Math.max(0, Math.min(8, (p3mid - rn * darkH - rd * firstH) / rd)), hOff = Math.max(0.5, Math.min(4, hCalc)); A.lastCalc = d.L1 - hCalc * 3600000; A.lastTarget = d.L1 - t.last * 3600000;
+  // Without both speeds measured: the stage's target itself.
+  const hCalc = both ? Math.max(0, Math.min(8, (p3mid - rn * darkH - rd * firstH) / rd)) : null, hOff = both ? Math.max(0.5, Math.min(4, hCalc)) : t.last; A.lastCalc = both ? d.L1 - hCalc * 3600000 : null; A.lastTarget = d.L1 - t.last * 3600000;
   A.lastAt = d.L1 - hOff * 3600000; A.hOff = hOff; A.firstAt = d.L0 + t.first * 60000;
   A.nextFirstAt = d.N0 + t.first * 60000;
-  A.p3proj = rd * hOff + rn * darkH + rd * firstH;
+  A.p3proj = both ? rd * hOff + rn * darkH + rd * firstH : null;
   const sh = d.shots, lastShot = sh.length ? sh[sh.length - 1] : null;
   if (now < d.L0) A.phase = 'P3';
   else if (!sh.length) A.phase = now < d.L1 ? 'P0' : 'P3';
   else if (d.p1 && now - d.p1.to < 30 * 60000 && (d.lastPeak || 0) < fc * 0.98) A.phase = 'P1';
   else if (now < A.lastAt + 30 * 60000 && now < d.L1) A.phase = 'P2'; else A.phase = 'P3';
-  // the next irrigation: when the pot will have dried the P2 target since the last one (at today's drying speed)
+  // the next irrigation: when the pot will have dried the P2 target since the last one (at the measured drying speed). Until a dryback
+  // is really seen (0.5%, under that it is the noise of the scale) the time is counted from the last shot, so it stays put instead of
+  // sliding with the clock. null = no time to suggest: no measured speed, no new weight for 20 min, the time went by, or nothing left before the last irrigation
+  A.nextAt = null;
   if (A.phase === 'P2' && lastShot && wNow != null) {
-    const dryNow = A.dry || 0, left = Math.max(0, p2mid - dryNow);
-    A.nextAt = Math.min(A.lastAt, now + left / rd * 3600000);
-    A.tips.push((left > 0 ? 'השקיה הבאה בערך ב-<b>' + hm(A.nextAt) + '</b>' : 'הגיע זמן להשקות – הייבוש כבר ' + fmt(dryNow, 1) + '%') + ' · ריווח ב-P2: כל <b>' + A.interval + ' דק׳</b> (לייבוש ' + fmt(p2mid, 1) + '% בקצב ' + fmt(rd, 2) + '%/ש׳)');
+    const dryNow = A.dry || 0, left = Math.max(0, p2mid - dryNow), stale = now - A.nowT > 20 * 60000, due = !stale && !left, seen = dryNow >= 0.5;
+    const est = due ? now : stale || rd == null ? null : seen ? now + left / rd * 3600000 : lastShot + A.interval * 60000, late = est != null && est < now, over = !due && est != null && !late && A.lastAt <= now;
+    A.nextAt = est == null || late || over ? null : due ? now : Math.min(A.lastAt, est);
+    const every = rd == null ? '' : ' · ריווח ב-P2: כל <b>' + A.interval + ' דק׳</b> (לייבוש ' + fmt(p2mid, 1) + '% בקצב ' + fmt(rd, 2) + '%/ש׳)';
+    A.tips.push((stale ? 'אין משקל חדש מאז ' + hm(A.nowT) + ' – אין הצעה לשעת ההשקיה הבאה' : due ? 'הגיע זמן להשקות – הייבוש כבר ' + fmt(dryNow, 1) + '%' : est == null ? 'אין מספיק נתונים למדידת קצב הייבוש ביום – אין הצעה לשעת ההשקיה הבאה ולריווח'
+      : late ? 'השעה המשוערת להשקיה הבאה (' + hm(est) + ') עברה והמשקל עוד לא ירד – אולי הייתה השקיה שעוד לא הגיעה מאלדר; אין כרגע שעה מוצעת'
+      : over ? 'שעת ההשקיה האחרונה להיום (' + hm(A.lastAt) + ') עברה – אין הצעה להשקיה נוספת' : 'השקיה הבאה בערך ב-<b>' + hm(A.nextAt) + '</b>') + every);
   }
   if (A.phase === 'P0') A.tips.push(now < A.firstAt ? 'השקיה ראשונה: <b>' + hm(A.firstAt) + '</b> (' + t.first + ' דק׳ אחרי הדלקה) · ואז השקיות P1 כל 15–20 דק׳ עד שהמשקל מפסיק לעלות'
     : 'ההשקיה הראשונה תוכננה ל-' + hm(A.firstAt) + ' – <b>עוד לא הגיעה בנתונים מאלדר</b>. MyField מוריד את הנתונים מהבקר באיחור של עד כחצי שעה; אם עד ' + hm(A.firstAt + 40 * 60000) + ' לא תופיע – לבדוק בבקר שתוכנית 15 רצה');
   if (inJump) A.tips.push('<span class="muted">בשעה הראשונה אחרי הדלקת האורות הטמפרטורה קופצת והמשקל זז איתה – "עכשיו" מחושב מהמשקל של חצי השעה לפני ההדלקה</span>');
   if (A.phase === 'P1') A.tips.push('P1 – להמשיך כל 15–20 דק׳ עד שהמשקל מגיע ל-' + fmt(fc) + ' g (עכשיו ' + fmt(wNow) + ')');
   if (settling) A.tips.push('<span class="muted">ההשקיה האחרונה הייתה לפני פחות מ-12 דק׳ – מחכה שהנקז יסתיים; הייבוש נמדד מהמשקל שאחרי הנקז</span>');
-  A.tips.push('השקיה אחרונה מומלצת <b>' + hm(A.lastAt) + '</b> – לפי קצב הייבוש שנמדד (יום ' + fmt(rd, 2) + '%/ש׳, לילה ' + fmt(rn, 2) + '%/ש׳), כדי שהלילה יגיע ל-' + fmt(p3mid, 1) + '%' + (A.lastCalc > d.L1 - 0.5 * 3600000 ? ' (הלילה מתייבש מהר – גם השקיה בסוף היום לא מספיקה; להוריד ייבוש בלילה באקלים)' : '') + ' · יעד השלב ' + hm(A.lastTarget) + ' (' + t.last + ' ש׳ לפני כיבוי)' + (lastShot && lastShot > A.lastAt + 20 * 60000 ? ' · <span style="color:var(--amber)">היום כבר הושקה ב-' + hm(lastShot) + ' – מאוחר יותר</span>' : ''));
-  if (A.phase === 'P3') A.tips.push('P3 – בלי השקיות עד מחר ב-<b>' + hm(now < d.L0 ? A.firstAt : A.nextFirstAt) + '</b> · צפוי ייבוש לילה ~' + fmt(Math.min(40, (d.p3 ? d.p3.pct : A.dry || 0) + rn * Math.max(0, (d.N0 - Math.max(now, d.L1)) / 3600000)), 1) + '%');
+  A.tips.push((both ? 'השקיה אחרונה מומלצת <b>' + hm(A.lastAt) + '</b> – לפי קצב הייבוש שנמדד (יום ' + fmt(rd, 2) + '%/ש׳, לילה ' + fmt(rn, 2) + '%/ש׳), כדי שהלילה יגיע ל-' + fmt(p3mid, 1) + '%' + (A.lastCalc > d.L1 - 0.5 * 3600000 ? ' (הלילה מתייבש מהר – גם השקיה בסוף היום לא מספיקה; להוריד ייבוש בלילה באקלים)' : '')
+    : 'השקיה אחרונה: אין מספיק נתונים על קצב הייבוש ' + (rd != null ? 'בלילה' : rn != null ? 'ביום' : 'ביום ובלילה') + ', לכן אין שעה מחושבת') + ' · יעד השלב ' + hm(A.lastTarget) + ' (' + t.last + ' ש׳ לפני כיבוי)' + (lastShot && lastShot > A.lastAt + 20 * 60000 ? ' · <span style="color:var(--amber)">היום כבר הושקה ב-' + hm(lastShot) + ' – מאוחר יותר</span>' : ''));
+  if (A.phase === 'P3') A.tips.push('P3 – בלי השקיות עד מחר ב-<b>' + hm(now < d.L0 ? A.firstAt : A.nextFirstAt) + '</b> · ' + (rn == null ? 'אין מספיק נתונים לצפי הייבוש בלילה' : 'צפוי ייבוש לילה ~' + fmt(Math.min(40, (d.p3 ? d.p3.pct : A.dry || 0) + rn * Math.max(0, (d.N0 - Math.max(now, d.L1)) / 3600000)), 1) + '%'));
   (D[0].steps || []).forEach((x) => A.tips.push('<span style="color:var(--amber)">ב-' + hm(x.t) + ' המשקל ' + (x.dw > 0 ? 'עלה' : 'ירד') + ' בבת אחת ב-' + fmt(Math.abs(x.dw)) + ' גרם בלי השקיה מאלדר' +
     (x.gap ? ' (בזמן הפסקה בנתונים / ריסט של התחנה)' : '') + (x.water ? ' – וגם חיישני המצע עלו: כנראה השקיה ידנית, נשאר בחישוב' : (x.checked ? ' וחיישני המצע לא זזו – נגיעה במשקל או הזזת העציץ' : ' (העציץ הוזז, המשקל אופס, או השקיה ידנית?)') + ' – תוקן אוטומטית, החישוב ממשיך מהמשקל שלפני הקפיצה') + '</span>'));
   const jd = D.slice(D[0].steps && D[0].steps.length ? 1 : 0, 3).find((x) => x.jump); if (jd) A.tips.push('<span style="color:var(--amber)">ב-' + dm(jd.L0) + ' המשקל קפץ באמצע היום (הראה 0 או הוזז) – המספרים של אותו יום פחות אמינים</span>');
@@ -267,7 +292,7 @@ function steerChart(el, d, adv, o) {
   if (adv && adv.wNow != null && today) {
     const xn = X(adv.nowT), vn = dry(adv.wNow), yn = Y(vn);
     // where it goes at the measured drying speed, and the suggested times
-    const proj = (until, rate) => { const te = Math.min(t1, until); if (te <= adv.nowT) return; const ve = vn + adv.ref / fc * rate * (te - adv.nowT) / 3600000; s += '<line x1="' + xn.toFixed(1) + '" y1="' + yn.toFixed(1) + '" x2="' + X(te).toFixed(1) + '" y2="' + Y(Math.min(bot, ve)).toFixed(1) + '" stroke="var(--ink,#e8eef7)" stroke-dasharray="4 4" stroke-width="1.6" opacity=".8"/>'; };
+    const proj = (until, rate) => { const te = Math.min(t1, until); if (te <= adv.nowT || rate == null) return; const ve = vn + adv.ref / fc * rate * (te - adv.nowT) / 3600000; s += '<line x1="' + xn.toFixed(1) + '" y1="' + yn.toFixed(1) + '" x2="' + X(te).toFixed(1) + '" y2="' + Y(Math.min(bot, ve)).toFixed(1) + '" stroke="var(--ink,#e8eef7)" stroke-dasharray="4 4" stroke-width="1.6" opacity=".8"/>'; };
     if (adv.phase === 'P2' && adv.nextAt) proj(adv.nextAt, adv.rd); else if (adv.phase === 'P3') proj(t1, adv.rd);
     const marks = [];
     if (adv.phase === 'P0' && adv.firstAt > adv.nowT) marks.push([adv.firstAt, '#f5b942', 'ראשונה ' + hm(adv.firstAt)]);
