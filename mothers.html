@@ -290,6 +290,8 @@ const LAMP = {
   state(c, j) { const s = c.st; if (!s) return 'none'; if (j.now - s.at > LAMP.LATE) return 'late'; if (s.rev !== j.rev) return 'wait'; return s.clock ? 'ok' : 'clock'; },
   /** the end of the spray mode of a group, or null when there is none */
   sprayEnd(g, j) { const e = g.sp ? g.sp + j.sprayH * 3600000 : 0; return e > j.now && g.pct > j.min ? e : null; },
+  /** the program of a card: '' = nothing to say, wait = an update is on its way, bad = it went back to the old one */
+  fw(c, j) { return !j.fw || !c.st || c.st.v >= j.fw.v ? '' : c.st.bad === j.fw.at ? 'bad' : 'wait'; },
   groups(j, room) { const L = []; j.cards.filter((c) => c.room === room).forEach((c) => c.g.forEach((g, i) => L.push({ c, i, g, out: c.st && c.st.out ? c.st.out[i] : null, state: LAMP.state(c, j), end: LAMP.sprayEnd(g, j) }))); return L; },
 };
 </script>
@@ -1129,10 +1131,11 @@ function lampDraw() {
   b.innerHTML = rooms.map(([r, L]) => '<div class="card rc"><h2>💡 ' + esc(r.name) + '<span class="r" dir="ltr">' + esc(r.on) + '–' + esc(r.off) + '</span></h2>' + L.map((x) => { const s = lampSt[x.state];
       return '<div class="lmg"><b>' + esc(x.g.n) + '</b><b class="o">' + (x.out == null || x.state === 'late' ? '—' : x.out + '%') + '</b><small>' + LX('יעד', 'Target') + ' ' + x.g.pct + '% · ' + s[0] + ' ' + LX(s[1], s[2]) + (x.state === 'late' ? ' (' + ago(x.c.st.at) + ')' : '') +
         (x.end ? '<br>💦 ' + LX('ריסוס: חוזר בהדרגה ל-', 'Spray: climbs back to ') + x.g.pct + '% ' + LX('עד', 'by') + ' ' + dm(x.end) + ' ' + hm(x.end) : '') + '</small></div>'; }).join('') +
-      '<div class="ctx"><button class="btn primary" data-lsp="' + esc(r.id) + '">💦 ' + LX('ריסוס', 'Spray') + '</button>' + (L.some((x) => x.end) ? '<button class="btn" data-lsx="' + esc(r.id) + '">' + LX('ביטול ריסוס', 'Cancel spray') + '</button>' : '') + (mgr ? '<button class="btn" data-led="' + esc(r.id) + '">⚙️ ' + LX('שעות ועוצמה', 'Hours and percent') + '</button>' : '') + '</div></div>').join('') +
+      LM.cards.filter((c) => c.room === r.id && c.st).map((c) => { const u = LAMP.fw(c, LM); return '<div class="lmg"><small><span class="nm">' + esc(c.id) + '</span> · ' + LX('גרסה', 'version') + ' ' + c.st.v + (u === 'wait' ? ' · 🟡 ' + LX('עדכון לגרסה', 'updating to version') + ' ' + LM.fw.v + LX(' בדרך, עד כ-10 דקות', ' takes up to about 10 minutes') : u === 'bad' ? ' · 🔴 ' + LX('העדכון לגרסה ' + LM.fw.v + ' לא הצליח, הכרטיס נשאר על הקודמת', 'The update to version ' + LM.fw.v + ' failed, the card kept the previous one') : '') + '</small></div>'; }).join('') +
+      '<div class="ctx"><button class="btn primary" data-lsp="' + esc(r.id) + '">💦 ' + LX('ריסוס', 'Spray') + '</button>' + (L.some((x) => x.end) ? '<button class="btn" data-lsx="' + esc(r.id) + '">' + LX('ביטול ריסוס', 'Cancel spray') + '</button>' : '') + (mgr ? '<button class="btn" data-led="' + esc(r.id) + '">⚙️ ' + LX('שעות ועוצמה', 'Hours and percent') + '</button><button class="btn" data-lfw="1">🔄 ' + LX('עדכון תוכנה', 'Update') + '</button>' : '') + '</div></div>').join('') +
     (mgr ? fresh.map((c) => '<div class="card rc"><h2>💡 ' + LX('כרטיס תאורה חדש', 'New light card') + ' <span class="nm">' + esc(c.id) + '</span></h2><div class="ctx"><button class="btn primary" data-las="' + esc(c.id) + '">' + LX('לשייך לחדר', 'Give it a room') + '</button></div></div>').join('') : '');
   const on = (k, f) => b.querySelectorAll('[data-' + k + ']').forEach((e) => { e.onclick = () => f(e.dataset[k]); });
-  on('lsp', (id) => lampSpray(id, true)); on('lsx', (id) => lampSpray(id, false)); on('led', lampEdit); on('las', lampAssign);
+  on('lsp', (id) => lampSpray(id, true)); on('lsx', (id) => lampSpray(id, false)); on('led', lampEdit); on('las', lampAssign); on('lfw', lampFw);
 }
 /* a sheet with the fields, the PIN and one button. read() gives what to send, or throws what is wrong */
 function lampAsk(title, fields, go, read) {
@@ -1160,6 +1163,9 @@ function lampEdit(id) {
     L.map((x, i) => '<div class="lmf">' + f('n' + i, 'text', x.g.n, 'maxlength="30"').replace('"srch"', '"srch w"') + '<span dir="ltr">' + f('p' + i, 'number', x.g.pct, 'inputmode="numeric" min="' + LM.min + '" max="100" step="1" style="width:80px"') + ' %</span></div>').join('') +
     '<p class="muted small">' + LX('אם התאורה וה-CO₂ מחוברים גם לשעון שבת, לכוון גם אותו לאותן שעות.', 'If the lights and the CO₂ also run on a timer, set it to the same hours.') + '</p>', LX('שמירה', 'Save'),
     (o) => { const v = (k) => o.querySelector('[data-f=' + k + ']').value, cards = {}; L.forEach((x, i) => { (cards[x.c.id] = cards[x.c.id] || [])[x.i] = { n: v('n' + i), pct: Number(v('p' + i)) }; }); return { action: 'lampset', room: { id, name: v('name'), on: v('on'), off: v('off') }, cards }; });
+}
+function lampFw() {
+  lampAsk('🔄 ' + LX('עדכון תוכנת הכרטיסים', 'Update the cards'), '<p class="small">' + LX('הגרסה החדשה שבתיקיית השרת תישלח לכל הכרטיסים בכל החדרים. בזמן העדכון האור יכול להבהב לרגע באור מלא. אם הגרסה לא עובדת, הכרטיס חוזר לקודמת.', 'The new version in the server folder goes to all the cards in all the rooms. The light can flash to full for a moment. If the version does not work, the card goes back to the previous one.') + '</p>', LX('לעדכן', 'Update'), () => ({ action: 'lampfw' }));
 }
 function lampAssign(card) {
   lampAsk(LX('כרטיס תאורה חדש', 'New light card') + ' ' + card, '<label class="lmf">' + LX('חדר', 'Room') + '<select class="srch w" data-f="room">' + LM.rooms.map((r) => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select></label><p class="muted small">' + LX('לוודא שהשם כאן זהה לשם שהכרטיס מציג.', 'Check that this is the name the card shows.') + '</p>', LX('לשייך', 'Assign'),
