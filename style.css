@@ -319,3 +319,16 @@ body.np-open { padding-bottom: 330px; }
 details.dt[open] > :not(summary) { animation: dtIn .25s ease-out; }
 details.dt.closing > :not(summary) { animation: mxOut .16s ease-in forwards; }
 @media (prefers-reduced-motion: reduce) { .mx, .mx .mxb, .mx.out, .mx.out .mxb, .lightbox.on, .lightbox.on img, .lightbox.out, details.dt[open] > :not(summary), details.dt.closing > :not(summary) { animation: none !important; } }
+
+/* the search of metrics (home, room): a line, and the results under it grouped by room */
+.ms { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 12px; margin: 4px 0 8px; } .ms:focus-within { border-color: var(--accent); }
+.ms input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--ink); background: none; border: 0; outline: 0; padding: 11px 0; } .ms input::-webkit-search-cancel-button { display: none; } .ms button { width: 36px; height: 36px; color: var(--muted); }
+#msR { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 6px 10px; } #msR:not(:empty) { margin-bottom: 14px; } #msR h3, #msR p { grid-column: 1 / -1; margin: 8px 4px 0; font-size: calc(14px * var(--fs, 1)); }
+.msr { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; align-items: baseline; text-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; } .msr:hover, .msr:focus-visible { border-color: var(--accent); }
+.msr .n { font-weight: 700; } .msr b { font-size: calc(19px * var(--fs, 1)); } .msr b small, .msr .s { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); font-weight: 500; } .msr .s { grid-column: 1 / -1; }
+.msr.good b { color: var(--green); } .msr.warn b { color: var(--amber); } .msr.bad b { color: var(--red); } .msr.old b { color: var(--muted); font-weight: 600; }
+/* the list of what to show and in which order (room, monitor) */
+.arr { display: grid; gap: 6px; } .arr .ar { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); }
+.arr .ar.g { border-inline-start: 5px solid var(--gc); font-weight: 700; margin-top: 8px; } .arr .ar.t { margin-inline-start: 18px; font-size: 13px; } .arr .ar.off span { opacity: .55; }
+.arr label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 34px; cursor: pointer; } .arr input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--accent-d); }
+.arr .ar button { background: none; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); min-width: 34px; height: 34px; cursor: pointer; }

@@ -28,6 +28,8 @@
   .ph .p .cap .old { color: #ffb020; font-weight: 700; }
   .ph .p .em { position: absolute; inset: 0; display: grid; place-items: center; color: #6f819c; font-size: 2.2vh; }
   .kt { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .6vw; }
+  /* some tiles are hidden: the rest fill the row (--c12 / --c6 / --c4 / --c2 = how many fit in one, see draw) */
+  .kt.sub { --n: var(--c12); --g: .6vw; display: flex; flex-wrap: wrap; gap: var(--g); } .kt.sub .k2 { flex: 1 1 calc((100% - (var(--n) - 1) * var(--g)) / var(--n) - .5px); }
   .k2 { background: #0d1420; border: 1px solid #1c2636; border-radius: 1.2vh; padding: 1vh .8vw; border-top: .5vh solid var(--c, #2a3547); min-width: 0; }
   .k2 .l { font-size: 1.8vh; color: #9fb0c8; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .k2 .v { font-size: 4.6vh; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; direction: ltr; text-align: right; white-space: nowrap; }
@@ -54,26 +56,26 @@
   .stw .sh { flex-wrap: wrap; row-gap: .3vh; } .mh .bt { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .blinkr { animation: tbad 2.8s ease-in-out infinite; border-radius: .6vh; padding: 0 .5vw; } @keyframes tbad { 50% { background: #4a0f18; color: #ff9aa4; } }
   /* portrait screens and phones: the page scrolls; the photos side by side at 4:3; sizes follow the width, not the height */
-  @media (min-aspect-ratio: 1/1) and (max-width: 1500px) { .kt { grid-template-columns: repeat(6, minmax(0, 1fr)); } }   /* 12 tiles do not fit one row on a laptop: two rows of 6 */
+  @media (min-aspect-ratio: 1/1) and (max-width: 1500px) { .kt { grid-template-columns: repeat(6, minmax(0, 1fr)); } .kt.sub { --n: var(--c6); } }   /* 12 tiles do not fit one row on a laptop: two rows of 6 */
   @media (max-aspect-ratio: 1/1) {
     body { overflow: auto; } .mon { height: auto; min-height: 100vh; grid-template-rows: none; gap: 2.2vw; padding: 2.4vw; }
     .mh { flex-wrap: wrap; gap: 1vw 3vw; } .mh .rn { font-size: 5.4vw; } .mh .bt { font-size: 3.4vw; order: 5; flex-basis: 100%; } .mh .ck { font-size: 6vw; } .mh .up, .mh button { font-size: 2.8vw; }
     .ph { grid-template-columns: 1fr 1fr; grid-template-rows: none; gap: 2vw; } .ph .p { aspect-ratio: 4 / 3; border-radius: 2vw; } .ph .p .cap { font-size: 2.8vw; padding: 4vw 2vw 1.2vw; } .ph .p .em { font-size: 3vw; }
-    .kt { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2vw; }
+    .kt { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2vw; } .kt.sub { --n: var(--c4); --g: 2vw; }
     .k2 { border-radius: 2vw; padding: 1.8vw 1.6vw; border-top-width: 1vw; } .k2 .l { font-size: 2.7vw; } .k2 .v { font-size: 6.4vw; } .k2 .v small { font-size: 2.6vw; } .k2 .s { font-size: 2.3vw; }
     .k2 .tip { min-width: 60vw; font-size: 3vw; }
     .stw { height: 72vw; border-radius: 2vw; padding: 1.6vw; } .stw .sh { font-size: 3vw; } .stw .sh .ph { font-size: 3.6vw; }
     .al span { font-size: 3.2vw; padding: 1vw 2.4vw; }
   }
   @media (max-aspect-ratio: 1/1) and (max-width: 640px) {
-    .kt { grid-template-columns: repeat(2, minmax(0, 1fr)); } .k2 .l { font-size: 3.8vw; } .k2 .v { font-size: 10vw; } .k2 .v small { font-size: 3.8vw; } .k2 .s { font-size: 3.3vw; }
+    .kt { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kt.sub { --n: var(--c2); } .k2 .l { font-size: 3.8vw; } .k2 .v { font-size: 10vw; } .k2 .v small { font-size: 3.8vw; } .k2 .s { font-size: 3.3vw; }
     .ph .p .cap { font-size: 3vw; padding: 5vw 1.6vw 1vw; } .al span { border-radius: 3vw; } .stw { height: 95vw; } .stw .sh { font-size: 3.6vw; } .stw .sh .ph { font-size: 4.4vw; } .mh .bt { font-size: 4vw; } .al span { font-size: 3.8vw; }
   }
 </style>
 </head>
 <body>
 <div class="mon">
-  <div class="mh"><span class="rn" id="rn">מוניטור</span><span class="bt" id="bt"></span><span class="up" id="up"></span><button id="fs">⛶ מסך מלא</button><span class="ck" id="ck"></span></div>
+  <div class="mh"><span class="rn" id="rn">מוניטור</span><span class="bt" id="bt"></span><span class="up" id="up"></span><button id="pick" hidden>🧩 מה להציג</button><button id="fs">⛶ מסך מלא</button><span class="ck" id="ck"></span></div>
   <div class="ph"><div class="p" id="c0"><div class="em">טוען תמונה…</div></div><div class="p" id="c1"><div class="em">טוען תמונה…</div></div></div>
   <div class="kt" id="kt"><div class="k2 off"><div class="l">טוען נתונים…</div><div class="v">—</div></div></div>
   <div class="stw"><div class="sh" id="sth"><span class="ph">🌱 Crop steering</span><span>טוען…</span></div><div id="stc"></div></div>
@@ -92,13 +94,33 @@ const M = { st: null, grow: null, ev: [], fills: [], dli: null, irr: { pots: 129
 const tick = () => { $('ck').textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
 tick(); setInterval(tick, 10000);
 $('fs').onclick = () => { const d = document.documentElement; (d.requestFullscreen ? d.requestFullscreen() : Promise.resolve()).catch(() => {}); };
-document.addEventListener('fullscreenchange', () => { $('fs').hidden = !!document.fullscreenElement; });
+document.addEventListener('fullscreenchange', () => { $('fs').hidden = !!document.fullscreenElement; pickBtn(); });
 // keep the screen on while the page is shown
 let WL = null; async function wake() { try { if ('wakeLock' in navigator && !WL) { WL = await navigator.wakeLock.request('screen'); WL.addEventListener('release', () => { WL = null; }); } } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); }); wake();
 
 const k2 = (label, value, unit, sub, cls, col) => '<div class="k2 ' + (cls || '') + '" style="--c:' + (col || '#2a3547') + '"><div class="l">' + label + '</div><div class="v">' + value + (unit ? '<small>' + unit + '</small>' : '') + '</div><div class="s">' + (sub || '&nbsp;') + '</div></div>';
 document.addEventListener('click', (e) => { const k = e.target.closest && e.target.closest('.k2'); document.querySelectorAll('.k2.tipon').forEach((x) => { if (x !== k) x.classList.remove('tipon'); }); if (k && k.querySelector('.tip')) k.classList.toggle('tipon'); });
+/* which tiles are shown: one choice for all the screens, kept on the server like the rubrics' order of a user, under the id of the screen.
+   Nothing kept = all of them */
+const TILES = [['air', 'אוויר', COL.vpd, [['vpd', 'VPD'], ['temp', 'טמפרטורה'], ['rh', 'לחות'], ['co2', 'CO₂']]], ['irr', 'השקיה וייבוש', COL.irr, [['dry', 'ייבוש'], ['irr', 'השקיה אחרונה']]],
+  ['fert', 'דישון', '#9d8cff', [['ec', 'EC מילוי'], ['ph', 'pH מילוי'], ['fe', 'Fe מילוי'], ['cl', 'Cl מילוי']]], ['light', 'קרינה', '#f5c400', [['dli', 'DLI'], ['ppfd', 'PPFD']]]].map(([g, name, col, L]) => ({ g, name, col, items: L.map(([key, html]) => ({ key, html })) }));
+const SCR = { id: 'screen.monitor', p: store.get('uip.screen.monitor') || {}, n: 0, tm: null, box: null };
+const tileG = {}; TILES.forEach((x) => x.items.forEach((i) => { tileG[i.key] = x.g; }));
+function pickBtn() { $('pick').hidden = !isManager() || !!document.fullscreenElement; }
+async function pickLoad() {
+  const n = SCR.n; try { const p = (await api('action=uiprefs&user=' + SCR.id)).prefs || {}; if (n !== SCR.n || SCR.tm || JSON.stringify(p) === JSON.stringify(SCR.p)) return; SCR.p = p; store.set('uip.' + SCR.id, p); redraw(); pickShow(); } catch (e) {}
+}
+function pickSet(hide) {
+  SCR.p = Object.assign({}, SCR.p, { hide }); SCR.n++; store.set('uip.' + SCR.id, SCR.p); draw(); pickShow(); const msg = (t) => { if (SCR.box) SCR.box.querySelector('.msg').textContent = t; }; msg('שומר…');
+  clearTimeout(SCR.tm); const tm = SCR.tm = setTimeout(() => apiPost({ action: 'uiprefs', user: SCR.id, prefs: SCR.p }).then(() => msg('✓ נשמר לכל המסכים'), (e) => msg('לא נשמר – ' + e.message)).then(() => { if (SCR.tm === tm) SCR.tm = null; }), 600);
+}
+function pickShow() { if (SCR.box) pickDraw(SCR.box.querySelector('.arr'), TILES, { groups: TILES.map((x) => x.g), get: () => SCR.p.hide || {}, set: pickSet }); }
+$('pick').onclick = () => {
+  const ov = SCR.box = document.createElement('div'); ov.className = 'mx';
+  ov.innerHTML = '<div class="mxb" style="max-width:520px;color:var(--ink)"><div class="mxh"><b>🧩 מה להציג במוניטור</b><span style="flex:1"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div><p class="muted small" style="margin:0 0 10px">הבחירה משותפת לכל המסכים. מדד מוסתר שיוצא מהיעד עדיין מופיע בשורת ההתראות.</p><div class="arr"></div><div class="msg"></div></div>';
+  document.body.appendChild(ov); pickShow(); ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) { SCR.box = null; ov.remove(); } };
+};
 /* Eldar's plan of today per program: the plan entered in the room page (IRR.plan), else yesterday's irrigations of that program */
 function irrPlanNow() {
   const now = Date.now(), d0 = new Date().setHours(0, 0, 0, 0), today = dayKey(now), rows = [];
@@ -120,9 +142,12 @@ function irrPlanNow() {
   return { rows, done: rows.reduce((t, r) => t + r.done, 0), left: unk ? null : rows.reduce((t, r) => t + Math.max(0, r.n - r.done), 0), next: nx.length ? Math.min(...nx) : null };
 }
 function draw() {
-  const c = (M.grow && M.grow.cycle) || {}, po = phaseOf(c), ph = po && po.ph, out = [], al = [];
+  const c = (M.grow && M.grow.cycle) || {}, po = phaseOf(c), ph = po && po.ph, out = [], al = [], hid = [];
   $('bt').textContent = [c.name, po ? phaseLabel(po) : '', ph && ph.name !== (po && po.stage.name) ? ph.name : ''].filter(Boolean).join(' · ');
   const P = M.grow ? plantNow(M.grow.points || [], c) : null, a0 = P && P.airNow, fresh0 = a0 && Date.now() - a0.t < 30 * 60000;
+  // a hidden tile that is out of its target would pulse red – nobody sees it, so it becomes a line in the alert strip
+  const hide = SCR.p.hide || {}, put = (id, html) => { if (VIS.shown(hide, tileG[id], id)) return out.push(html); if (!/^<div class="k2 bad"/.test(html)) return;
+    const d = document.createElement('div'), x = (c) => d.querySelector(c).textContent.trim(); d.innerHTML = html; hid.push(['', x('.l') + ' ' + x('.v') + (x('.s') ? ' · ' + x('.s') : '') + ' (האריח מוסתר)']); };
   // the air = the AVERAGE of the room's air sensors that report now (ours on the scale station + Seymour's, which the climate
   // controller works by); hovering (or tapping) a tile lists every sensor. One stopped → the other alone.
   const seyFresh = M.sey && Date.now() - M.sey.t < 30 * 60000, useSey = !fresh0 && seyFresh;
@@ -133,9 +158,9 @@ function draw() {
   const tip = (k, d, u) => '<div class="tip"><b>' + (live.length > 1 ? 'ממוצע של ' + live.length + ' חיישנים' : 'חיישן אחד') + '</b>' + SENS.map((q) => '<div><span>' + q.n + '</span><span>' + (q.x ? fmt(k === 'vpd' ? q.x.vpd : q.x[k], d) + u + (q.ok ? '' : ' <i>(לא מדווח מאז ' + hm(q.x.t) + ')</i>') : '—') + '</span></div>').join('') +
     (live.length > 1 ? '<div class="tip-d">הפרש בין החיישנים: ' + fmt(Math.abs(live[0].x[k] - live[1].x[k]), d) + u + '</div>' : '') + '</div>';
   // air
-  out.push(k2('VPD', fresh ? fmt(a.vpd, 2) : '—', 'kPa', (ph ? 'יעד ' + ph.vpd[0] + '–' + ph.vpd[1] : '') + src, fresh && ph ? band(a.vpd, ph.vpd, .15) || 'good' : 'off', COL.vpd).replace(/<\/div>$/, tip('vpd', 2, '') + '</div>'));
-  out.push(k2('טמפרטורה', fresh ? fmt(a.temp, 1) : '—', '°C', (ph ? 'יעד ' + ph.temp[0] + '–' + ph.temp[1] : '') + src, fresh && ph ? band(a.temp, ph.temp, 1.5) || 'good' : 'off', COL.temp).replace(/<\/div>$/, tip('temp', 1, '°') + '</div>'));
-  out.push(k2('לחות', fresh ? fmt(a.rh) : '—', '%', (ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '') + src, fresh && ph ? band(a.rh, ph.rh, 5) || 'good' : 'off', COL.rh).replace(/<\/div>$/, tip('rh', 0, '%') + '</div>'));
+  put('vpd', k2('VPD', fresh ? fmt(a.vpd, 2) : '—', 'kPa', (ph ? 'יעד ' + ph.vpd[0] + '–' + ph.vpd[1] : '') + src, fresh && ph ? band(a.vpd, ph.vpd, .15) || 'good' : 'off', COL.vpd).replace(/<\/div>$/, tip('vpd', 2, '') + '</div>'));
+  put('temp', k2('טמפרטורה', fresh ? fmt(a.temp, 1) : '—', '°C', (ph ? 'יעד ' + ph.temp[0] + '–' + ph.temp[1] : '') + src, fresh && ph ? band(a.temp, ph.temp, 1.5) || 'good' : 'off', COL.temp).replace(/<\/div>$/, tip('temp', 1, '°') + '</div>'));
+  put('rh', k2('לחות', fresh ? fmt(a.rh) : '—', '%', (ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '') + src, fresh && ph ? band(a.rh, ph.rh, 5) || 'good' : 'off', COL.rh).replace(/<\/div>$/, tip('rh', 0, '%') + '</div>'));
   // out of target: the tile pulses red (no line in the alert strip)
   if (!fresh0) al.push([useSey ? 'w' : '', 'חיישן האוויר של התחנה לא מדווח' + (a0 ? ' מאז ' + hm(a0.t) : '') + (useSey ? ' – מוצג חיישן Seymour' : '')]);
   const mt = SD.D ? steerMatch(SD.D) : {}; ['S', 'N'].forEach((k) => { if (mt[k] != null && mt[k] < 0.4) al.push(['w', 'המשקל וחיישן ' + (k === 'S' ? 'נקז דרום' : 'נקז צפון') + ' לא זזים יחד (r ' + fmt(mt[k], 2) + ')']); });
@@ -145,28 +170,29 @@ function draw() {
   const swOn = M.sw && Date.now() - M.sw.at < 40 * 60000 ? (M.sw.issues || []) : [], swK = (re) => swOn.find((i) => re.test(i.k));
   const swNight = swK(/^night$/), swLight = swK(/^light/);
   // how much the pot dried since the last irrigation (0 right after it; irrigate again at the P2 target). Red only when it is drier than the target now.
-  if (SN) out.push(k2('ייבוש מאז ההשקיה', fmt(SN.dry, 1), '%', (SN.phase === 'P3' || SN.phase === 'P0' ? 'לילה · יעד ' : 'משקים ב-') + SN.band[0] + '–' + SN.band[1] + '%' + (SN.full != null ? ' · מתחת למלא ' + fmt(SN.full, 1) + '%' : ''), SN.cls, COL.w));
-  else out.push(k2('ייבוש', P && P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P && P.db != null && ph ? (P.db > ph.db[1] + 3 ? 'bad' : P.db > ph.db[1] ? 'warn' : 'good') : 'off', COL.w));
+  if (SN) put('dry', k2('ייבוש מאז ההשקיה', fmt(SN.dry, 1), '%', (SN.phase === 'P3' || SN.phase === 'P0' ? 'לילה · יעד ' : 'משקים ב-') + SN.band[0] + '–' + SN.band[1] + '%' + (SN.full != null ? ' · מתחת למלא ' + fmt(SN.full, 1) + '%' : ''), SN.cls, COL.w));
+  else put('dry', k2('ייבוש', P && P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P && P.db != null && ph ? (P.db > ph.db[1] + 3 ? 'bad' : P.db > ph.db[1] ? 'warn' : 'good') : 'off', COL.w));
   // irrigation (Eldar)
   const S = M.ev.filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((x, y) => x - y), last = S[S.length - 1], d0 = new Date().setHours(0, 0, 0, 0);
   const IP = irrPlanNow();
-  out.push(k2('השקיה אחרונה', last ? hm(last) : '—', '', last ? (IP.next ? 'הבאה <b>' + hm(IP.next) + '</b> · ' : '') + IP.done + ' בוצעו' + (IP.left != null ? ' · ' + IP.left + ' נותרו' : '') : 'אין נתונים מאלדר', last ? '' : 'off', COL.irr)
+  put('irr', k2('השקיה אחרונה', last ? hm(last) : '—', '', last ? (IP.next ? 'הבאה <b>' + hm(IP.next) + '</b> · ' : '') + IP.done + ' בוצעו' + (IP.left != null ? ' · ' + IP.left + ' נותרו' : '') : 'אין נתונים מאלדר', last ? '' : 'off', COL.irr)
     .replace(/<\/div>$/, '<div class="tip"><b>תוכנית ההשקיה של היום</b>' + IP.rows.map((r) => '<div><span>תוכנית ' + r.p + (r.src ? ' <i>(' + r.src + ')</i>' : '') + '</span><span>' + r.done + '/' + r.n + (r.next ? ' · הבאה ' + hm(r.next) : ' · הסתיימה') + '</span></div>').join('') + '<div class="tip-d">מס׳ ההשקיות, השעה וההפרש – מהתוכנית שהוזנה בחדר ← השקיה, או לפי אתמול באלדר</div></div></div>'));
   // feeding: the last tank fill
   const f = M.fills[M.fills.length - 1];
-  out.push(k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? (f.ecRaw != null ? 'אלדר ' + fmt(f.ecRaw, 2) + ' · ' : '') + 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
-  out.push(k2('pH מילוי', f && f.ph != null ? fmt(f.ph, 2) : '—', '', f ? (f.reqph ? 'יעד ' + fmt(f.reqph, 1) : '') + ' · ' + dm(f.t) : '', f && f.ph != null && f.reqph ? (Math.abs(f.ph - f.reqph) > 0.5 ? 'bad' : Math.abs(f.ph - f.reqph) > 0.25 ? 'warn' : 'good') : 'off', '#e879f9'));
+  put('ec', k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? (f.ecRaw != null ? 'אלדר ' + fmt(f.ecRaw, 2) + ' · ' : '') + 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
+  put('ph', k2('pH מילוי', f && f.ph != null ? fmt(f.ph, 2) : '—', '', f ? (f.reqph ? 'יעד ' + fmt(f.reqph, 1) : '') + ' · ' + dm(f.t) : '', f && f.ph != null && f.reqph ? (Math.abs(f.ph - f.reqph) > 0.5 ? 'bad' : Math.abs(f.ph - f.reqph) > 0.25 ? 'warn' : 'good') : 'off', '#e879f9'));
   // iron and chloride of the last fill, from the doses (the fertilizer calculator's tanks) – iron for the micro uptake, chloride from the calcium chloride
   const pp = (f && f.ppm) || {};
-  out.push(k2('Fe מילוי', f && pp.Fe != null ? fmt(pp.Fe, 2) : '—', 'ppm', f ? 'מחושב מהמינונים · ' + hm(f.t) : '', f && pp.Fe != null ? (pp.Fe < 1 ? 'warn' : '') : 'off', '#ff8a5b'));
-  out.push(k2('Cl מילוי', f && pp.Cl != null ? fmt(pp.Cl) : '—', 'ppm', f ? 'מחושב מהמינונים · ' + hm(f.t) : '', f && pp.Cl != null ? (pp.Cl > 150 ? 'warn' : '') : 'off', '#22c3e6'));
-  out.push(k2('DLI', M.dli != null ? fmt(M.dli, 1) : '—', 'mol', swLight ? esc(swLight.msg.split('→')[0]) : '24 שע׳' + (M.dliSrc ? ' · ' + M.dliSrc : ''), swLight ? 'bad' : M.dli != null ? '' : 'off', '#f5c400'));
+  put('fe', k2('Fe מילוי', f && pp.Fe != null ? fmt(pp.Fe, 2) : '—', 'ppm', f ? 'מחושב מהמינונים · ' + hm(f.t) : '', f && pp.Fe != null ? (pp.Fe < 1 ? 'warn' : '') : 'off', '#ff8a5b'));
+  put('cl', k2('Cl מילוי', f && pp.Cl != null ? fmt(pp.Cl) : '—', 'ppm', f ? 'מחושב מהמינונים · ' + hm(f.t) : '', f && pp.Cl != null ? (pp.Cl > 150 ? 'warn' : '') : 'off', '#22c3e6'));
+  put('dli', k2('DLI', M.dli != null ? fmt(M.dli, 1) : '—', 'mol', swLight ? esc(swLight.msg.split('→')[0]) : '24 שע׳' + (M.dliSrc ? ' · ' + M.dliSrc : ''), swLight ? 'bad' : M.dli != null ? '' : 'off', '#f5c400'));
   // the light now (PPFD) and CO₂ – shown only (no targets yet), grey when they stopped reporting
   const lOn = (() => { const Lt = lightsOf(), m = new Date().getHours() * 60 + new Date().getMinutes(); return m >= hm2min(Lt.on) && m < hm2min(Lt.off); })();
-  out.push(k2('PPFD', M.ppfd != null ? fmt(M.ppfd) : '—', 'µmol', M.ppfd != null ? (M.ppfdAvg != null ? 'ממוצע היום ' + fmt(M.ppfdAvg) : lOn ? '' : 'אורות כבויים') + (M.dliSrc ? ' · ' + M.dliSrc : '') : 'אין קריאה עדכנית', M.ppfd != null ? '' : 'off', '#f5c400'));
+  put('ppfd', k2('PPFD', M.ppfd != null ? fmt(M.ppfd) : '—', 'µmol', M.ppfd != null ? (M.ppfdAvg != null ? 'ממוצע היום ' + fmt(M.ppfdAvg) : lOn ? '' : 'אורות כבויים') + (M.dliSrc ? ' · ' + M.dliSrc : '') : 'אין קריאה עדכנית', M.ppfd != null ? '' : 'off', '#f5c400'));
   const C = M.co2;
-  out.push(k2('CO₂', C && C.fresh ? fmt(C.v) : '—', 'ppm', C ? (C.fresh ? (C.avg != null ? 'ממוצע אור ' + fmt(C.avg) : '') + ' · Seymour' : 'לא מדווח מאז ' + hm(C.t)) : 'אין נתונים', C && C.fresh ? '' : 'off', '#94a3b8'));
-  $('kt').innerHTML = out.join('');
+  put('co2', k2('CO₂', C && C.fresh ? fmt(C.v) : '—', 'ppm', C ? (C.fresh ? (C.avg != null ? 'ממוצע אור ' + fmt(C.avg) : '') + ' · Seymour' : 'לא מדווח מאז ' + hm(C.t)) : 'אין נתונים', C && C.fresh ? '' : 'off', '#94a3b8'));
+  const per = (max) => Math.ceil(out.length / Math.ceil(out.length / max)) || 1; $('kt').className = 'kt' + (out.length < 12 ? ' sub' : ''); [12, 6, 4, 2].forEach((c) => $('kt').style.setProperty('--c' + c, per(c)));
+  $('kt').innerHTML = out.join(''); pickBtn();
   // alerts: stations that stopped, dosing problems of the last day, the Eldar link
   ((M.st && M.st.stations) || []).filter((s) => !s.hidden && (!ROOM || String(s.room || '') === ROOM)).forEach((s) => { if (!s.last || Date.now() - Date.parse(s.last) > 20 * 60000) al.push(['w', (s.name || s.id) + ' לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : '')]); });
   (typeof ELDAR_AL !== 'undefined' ? ELDAR_AL : []).filter((x) => f && Math.abs(x.t - f.t) < 60000 && Date.now() - x.t < 12 * 3600000).forEach((x) => x.items.filter((i) => i.lvl === 'bad').slice(0, 2).forEach((i) => al.push(['', '🧪 ' + i.msg])));
@@ -178,7 +204,7 @@ function draw() {
   }
   // the server's irrigation safety watch (no drain, drain EC, the coco overnight) – the same alerts go to Telegram
   swOn.filter((i) => !/^(night|light)/.test(i.k)).forEach((i) => al.unshift([i.lvl === 'bad' ? '' : 'w', i.msg]));
-  $('al').innerHTML = al.length ? al.slice(0, 6).map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') : '<span class="ok">✓ הכול תקין</span>';
+  $('al').innerHTML = al.length || hid.length ? al.slice(0, 6).concat(hid).map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') : '<span class="ok">✓ הכול תקין</span>';
   $('up').textContent = 'עודכן ' + hm(Date.now());
 }
 /* the photos: shown at once from the last ones kept in this screen, then the new ones */
@@ -252,9 +278,9 @@ function drawSteer() {
     (A && A.phase !== 'P3' ? '<span>אחרונה <b>~' + hm(A.lastAt) + '</b></span>' : '');
 }
 addEventListener('resize', () => { clearTimeout(window.__rs); window.__rs = setTimeout(drawSteer, 300); });
-snapRestore(); load(); photos();
+pickBtn(); snapRestore(); load(); photos(); pickLoad();
 setInterval(() => { for (const k in MXC) delete MXC[k]; load(); }, 60000);           // the numbers every minute
-setInterval(photos, 5 * 60000);                                                  // the photos every 5 minutes
+setInterval(() => { photos(); pickLoad(); }, 5 * 60000);                         // the photos (and which tiles to show) every 5 minutes
 setTimeout(() => location.reload(), 6 * 3600000);                                // a fresh page every 6 hours (new app versions too)
 </script>
 </body>

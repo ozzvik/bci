@@ -37,9 +37,6 @@
   .gw .grp { color: var(--gc); } .gw .grp::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--gc); }
   .gw .grp::after { background: color-mix(in srgb, var(--gc) 45%, var(--line)); }
   .gw .tile { border-inline-start: 4px solid var(--gc); background: color-mix(in srgb, var(--gc) 7%, var(--card)); }
-  .arr { display: grid; gap: 6px; } .arr .ar { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); }
-  .arr .ar.g { border-inline-start: 5px solid var(--gc); font-weight: 700; margin-top: 8px; } .arr .ar.t { margin-inline-start: 18px; font-size: 13px; }
-  .arr .ar.off { opacity: .45; } .arr .ar span { flex: 1; } .arr .ar button { background: none; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); min-width: 32px; height: 30px; cursor: pointer; }
   .rm-wrap { overflow-x: auto; direction: ltr; background: #0b0f15; border: 1px solid var(--line); border-radius: 12px; padding: 6px; margin-top: 8px; } .rm-wrap svg { display: block; }
   .rm-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; } .rm-acts .btn { text-decoration: none; }
   .rm-sec { margin: 14px 2px 6px; font-weight: 800; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; } .rm-sec .btn { padding: 2px 10px; }
@@ -58,6 +55,7 @@
 </header>
 <script>document.getElementById('monBtn').onclick = () => { const w = window.open('monitor.html?r=' + encodeURIComponent(new URLSearchParams(location.search).get('r') || ''), 'bcimon', 'popup,width=1280,height=720'); if (!w) location.href = 'monitor.html?r=' + encodeURIComponent(new URLSearchParams(location.search).get('r') || ''); };</script>
 <main class="wrap">
+  <div id="search"></div>
   <div id="stChips" style="margin:2px 0 8px"></div>
   <div id="irrAl"></div>
   <div id="sugg"></div>
@@ -77,7 +75,7 @@
   </section>
 
   <div class="muted small" style="margin:12px 4px 0;display:flex;gap:8px;align-items:center"><span style="flex:1">לחיצה על רובריקה = הגרף שלה · לחיצה ארוכה = בחירת כמה רובריקות לגרף משותף</span><button class="btn" id="arrBtn" style="padding:5px 10px">🧩 סידור</button></div>
-  <section class="card" id="arrCard" hidden><h2>🧩 הסידור שלי</h2><p class="muted small">▲▼ להזיז · 👁 להציג או להסתיר. הסידור שלך בלבד – כל משתמש מסדר לעצמו, והוא נשמר גם בטלפון אחר שתיכנס ממנו.</p><div class="arr" id="arrList"></div>
+  <section class="card" id="arrCard" hidden><h2>🧩 הסידור שלי</h2><p class="muted small">▲▼ להזיז · סימון = מוצג. הסידור שלך בלבד – כל משתמש מסדר לעצמו, והוא נשמר גם בטלפון אחר שתיכנס ממנו.</p><div class="arr" id="arrList"></div>
     <div class="links" style="margin-top:10px"><button class="btn primary" id="arrOk">✓ סיום</button><button class="btn" id="arrReset">↺ סדר רגיל</button><span class="muted small" id="arrMsg"></span></div></section>
   <div id="rub"><div class="msg">טוען…</div></div>
 
@@ -96,12 +94,6 @@ const roomName = (r) => /^\d+$/.test(r) ? 'חדר ' + r : r;
 document.title = roomName(ROOM) + ' · BCI'; $('title').textContent = roomName(ROOM);
 store.set('lastRoom', ROOM);
 const R = Object.assign({ st: null, grow: null, gp: null, vals: {}, at: {}, dli: store.get('roomDli') || {} }, (() => { const v = store.get('roomVals'); return v && Date.now() - v.t < 6 * 3600000 ? { vals: v.vals || {}, at: v.at || {} } : {}; })());
-const OFF_MIN = 20;
-const SENSOR = {
-  1:  [['PPFD', 0, 'µmol', 0, 'קרינה']],
-  12: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
-  14: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
-};
 const GROUPS = ['אוויר', 'צמח ומשקל', 'השקיה', 'מצע ונקז', 'קרינה', 'דישון', 'תקינות', 'אחר'];
 const GCOL = { 'אוויר': '#3b8cff', 'צמח ומשקל': '#3ddc97', 'השקיה': '#22c3e6', 'מצע ונקז': '#c08457', 'קרינה': '#f5b942', 'דישון': '#9d8cff', 'תקינות': '#94a3b8', 'אחר': '#7f93b5' };
 /* the rubrics' order of this user: {g: [group…], hide: {group|key: true}, t: {group: [key…]}} – on the server per user, a copy on the phone */
@@ -128,99 +120,32 @@ function formulaOf(po) {
   if (nm) { const p2 = PROGRAMS.find((x) => x.name === nm[1]); return '<a href="fert.html' + (p2 ? '#' + esc(p2.id) : '') + '">💧 ' + esc(nm[1]) + '</a>'; }
   return '<a href="fert.html' + (pr ? '#' + esc(pr.id) : '') + '">💧 ' + esc(pr ? pr.name : 'דישון') + (own ? ' (מותאם לאצווה)' : '') + '</a>';
 }
-/** every rubric: {g: group, key, label, value, unit, sub, cls, meta} */
-function rubrics() {
-  const out = [], grow = isGrowRoom(), c = (R.grow && R.grow.cycle) || {}, P = R.grow ? plantNow(R.grow.points || [], c) : null, ph = (phaseOf(c) || {}).ph;
-  window.PH_NOW = ph || null;
-  const add = (g, key, label, value, unit, sub, cls, meta) => out.push({ g, key, label, value, unit, sub, cls, meta });
-  if (grow && P) {
-    const a = P.airNow, fresh = a && Date.now() - a.t < 30 * 60000;
-    add('אוויר', 'vpd', 'VPD', fresh ? fmt(a.vpd, 2) : '—', 'kPa', ph ? 'יעד ' + ph.vpd[0] + '–' + ph.vpd[1] : '', fresh && ph ? band(a.vpd, ph.vpd, .15) : fresh ? '' : 'off');
-    add('אוויר', 'temp', 'טמפרטורה', fresh ? fmt(a.temp, 1) : '—', '°C', ph ? 'יעד ' + ph.temp[0] + '–' + ph.temp[1] : '', fresh && ph ? band(a.temp, ph.temp, 1.5) : '');
-    add('אוויר', 'rh', 'לחות', fresh ? fmt(a.rh) : '—', '%', ph ? 'יעד ' + ph.rh[0] + '–' + ph.rh[1] : '', fresh && ph ? band(a.rh, ph.rh, 5) : '');
-    const SN = STEER.days ? steerNow(STEER.days) : null;   // the same dryback as the crop steering, the monitor and the batch page
-    if (SN) add('צמח ומשקל', 'steer|dry', 'ייבוש מההשקיה האחרונה', fmt(SN.dry, 1), '%', 'יעד ' + SN.band[0] + '–' + SN.band[1] + ' (' + SN.phase + ')' + (SN.full != null ? ' · מהמלא ' + fmt(SN.full, 1) + '%' : '') + (SN.last ? ' · השקיה ' + hm(SN.last) : '') + (SN.steps ? ' · ⚠ קפיצה במשקל תוקנה' : ''), SN.cls);
-    else add('צמח ומשקל', 'db', 'ייבוש', P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P.db != null && P.db >= P.lim ? 'bad' : '');
-    add('צמח ומשקל', 'w', 'משקל', P.w != null ? fmt(P.w) : '—', 'g', P.t ? ago(P.t) : '');
-  }
-  myStations().forEach((s) => {
-    const nm = s.name && s.name !== s.id ? s.name : s.id, where = s.spot || nm, off = !s.last || Date.now() - Date.parse(s.last) > OFF_MIN * 60000;
-    const scale = grow && s.id === c.scale;
-    if (!scale && s.w != null) add('צמח ומשקל', 'pw|' + s.id + '|w', 'משקל', fmt(s.w), 'g', where, off ? 'off' : '');
-    if (!scale && s.t != null) {
-      add('אוויר', 'pw|' + s.id + '|t', 'טמפרטורה', fmt(s.t, 1), '°C', where, off ? 'off' : '');
-      add('אוויר', 'pw|' + s.id + '|h', 'לחות', fmt(s.h), '%', where, off ? 'off' : '');
-    }
-    Object.keys(s.sensors || {}).sort((a, b) => a - b).forEach((id) => {
-      const x = s.sensors[id], def = SENSOR[id], cal = (s.cal || {})[id];
-      (def || [['מכשיר ' + id, 0, '', 2, 'אחר']]).forEach(([lab, idx, unit, d, g, isEc]) => {
-        let v = Number(x.v[idx]); const useCal = isEc && cal;
-        if (useCal) v = Math.max(0, cal.a * v + (cal.b || 0));
-        add(g, 'st|' + s.id + '|' + id + '|' + idx + '|' + (useCal ? 1 : 0), lab, fmt(v, d), isEc && !useCal ? 'גולמי' : unit, where + (isEc && !useCal ? ' · לא מכויל' : ''), off ? 'off' : '',
-          { n: lab + ' · ' + where, u: isEc && !useCal ? 'גולמי' : unit, d });
-      });
-      if (String(id) === '1') { const k = 'dli|' + s.id + '|1', x = R.dli[k]; add('קרינה', k, 'DLI', x != null ? fmt(x, 1) : '…', 'mol/m²', '24 שעות אחרונות · ' + where, '', { n: where, u: 'mol/m²', d: 1 }); }
-    });
-  });
-  if (grow) {
-    const sy = (k, g, label, unit, d, sub) => { const at = R.at[k], old = at && Date.now() - at > 6 * 3600000;
-      add(g, k, label, R.vals[k] != null ? fmt(R.vals[k], d) : k in R.vals ? '—' : '…', unit, sub + (at && /^(ppm_|ec_fill|ph_fill|drain)/.test(k) ? ' · ' + dm(at) + ' ' + hm(at) : ''), old && /^(ppm_|ec_fill|ph_fill)/.test(k) ? 'warn' : ''); };
-    sy('leaf', 'אוויר', 'VPD עלה', 'kPa', 2, 'Seymour');
-    sy('leaft', 'אוויר', 'טמפ׳ עלה', '°C', 1, 'Seymour');
-    sy('co2', 'אוויר', 'CO₂', 'ppm', 0, 'Seymour');
-    sy('ppfd', 'קרינה', 'PPFD', 'µmol', 0, 'Seymour');
-    sy('br', 'קרינה', 'כחול : אדום', '', 2, 'Seymour');
-    sy('drainS', 'מצע ונקז', 'EC נקז דרום', 'mS/cm', 2, 'Seymour');
-    sy('drainN', 'מצע ונקז', 'EC נקז צפון', 'mS/cm', 2, 'Seymour');
-    sy('drainPhS', 'מצע ונקז', 'pH נקז דרום', '', 2, 'Seymour');
-    sy('drainPhN', 'מצע ונקז', 'pH נקז צפון', '', 2, 'Seymour');
-    sy('moistS', 'מצע ונקז', 'לחות מצע דרום', '%', 1, 'Seymour');
-    sy('moistN', 'מצע ונקז', 'לחות מצע צפון', '%', 1, 'Seymour');
-    ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי'));
-    sy('ppm_NH4', 'דישון', 'NH4', 'ppm', 1, 'חלק מה-N · מילוי');
-    sy('ec_fill', 'דישון', 'EC מילוי', 'mS/cm', 2, 'אלדר · אחרי ערבוב');
-    sy('ph_fill', 'דישון', 'pH מילוי', '', 2, 'אלדר · אחרי ערבוב');
-    // irrigation: how much of what Eldar gave stayed in the pot on the scale
-    const I = R.irr, done = I ? I.rows.filter((x) => x.ret != null && !x.unsure) : [], last = done[done.length - 1], d0 = new Date().setHours(0, 0, 0, 0), today = I ? I.rows.filter((x) => x.t >= d0) : [];
-    add('השקיה', 'irr_ret', 'נשאר במצע', last ? fmt(last.ret) : I ? '—' : '…', '%', last ? 'השקיה ' + hm(last.t) + ' · ' + fmt(Math.max(0, last.gain)) + ' מתוך ' + fmt(last.exp) + ' מ״ל' + (I.rows.length && I.rows[I.rows.length - 1].unsure ? ' · האחרונה לא נמדדה (טמפ׳ השתנתה)' : '') : I && I.rows.length ? 'השקיות היום לא נמדדו – הטמפ׳ השתנתה מהר' : 'השקיה אחרונה', last && last.ret < IRR_LOW ? 'bad' : '');
-    add('השקיה', 'irr_drain', 'נקז משוער', last ? fmt(Math.max(0, 100 - last.ret)) : I ? '—' : '…', '%', 'מה שלא נשאר במצע · ' + (last ? hm(last.t) : ''), '');
-    { const dr = I ? drainStart(I.rows) : null, flowOk = IRR.flow && IRR.flow.scale > 0 && IRR.flow.avg > 0;
-      // without the measured flow of the pot on the scale the "expected" water is the average pot's – then no time is shown (it would mislead)
-      if (!flowOk) add('השקיה', 'irr_first', 'נקז ראשון היום (משוער)', '—', '', 'צריך להזין את הספיקה של העציץ שעל המשקל ושל עציץ רגיל (טבלת ההשקיות, למטה)', '');
-      else add('השקיה', 'irr_first', 'נקז ראשון היום (משוער)', !dr ? '…' : dr.t ? hm(dr.t) : dr.n ? 'עוד לא' : '—', '', !dr ? '' : dr.t ? 'נשאר ' + fmt(dr.ret) + '% בהשקיה הזו · ' + dr.k + ' השקיות קלטו כמעט הכול לפניה' : dr.n ? dr.n + ' השקיות היום – העציץ קלט כמעט הכול' : 'עוד לא היו השקיות היום', !dr || !dr.n ? '' : dr.t ? 'good' : 'warn'); }
-    steerRubrics(add);
-    add('השקיה', 'irr_day', 'השקיות היום', I ? String(today.length) : '…', '', I ? fmt(today.reduce((a, x) => a + x.exp, 0) / 1000, 2) + ' ל׳ לעציץ · אלדר' : '', '');
-    // electrical noise of the scale: the jitter between readings that follow each other (g) and the broken readings (spikes)
-    const np = ((R.grow && R.grow.points) || []).filter((p) => p.device === (c.scale || 'M5-grow') && p.j != null), nl = np[np.length - 1];
-    if (nl) add('תקינות', 'noise', 'רעש חשמלי', fmt(+nl.j, 1), 'g', 'משקל · ' + (+nl.sp ? +nl.sp + ' קפיצות ב-5 דק׳' : 'בלי קפיצות') + ' · ' + hm(Date.parse(nl.at)), +nl.j > 10 || +nl.sp > 3 ? 'bad' : +nl.j > 6 || +nl.sp > 0 ? 'warn' : '');
-  }
-  return out;
-}
+const rubrics = () => { const c = (R.grow && R.grow.cycle) || {}; window.PH_NOW = (phaseOf(c) || {}).ph || null; return roomMetrics(ROOM); };   /* the list itself: app.js */
 function render() {
-  const L = rubrics(), on = myStations().filter((s) => s.last && Date.now() - Date.parse(s.last) <= OFF_MIN * 60000).length, c = (R.grow && R.grow.cycle) || {};
+  MS.draw();
+  const L = rubrics(), on = myStations().filter((s) => s.last && Date.now() - Date.parse(s.last) <= RM_OFF * 60000).length, c = (R.grow && R.grow.cycle) || {};
   const po = isGrowRoom() ? phaseOf(c) : null;
   $('sub').innerHTML = [isGrowRoom() && c.name ? '<a href="batch.html">🌿 ' + esc(c.name) + '</a>' : '', po ? esc(phaseLabel(po)) : '', po ? formulaOf(po) : '', on < myStations().length ? '⚠ ' + (myStations().length - on) + ' תחנות לא מדווחות' : ''].filter(Boolean).join(' · ');
   stationChips($('stChips'), myStations(), (R.st && R.st.stations) || [], (j) => { R.st = j; render(); });
   if (!L.length) { $('rub').innerHTML = '<p class="muted" style="margin:14px 4px">אין עדיין תחנות בחדר הזה. משייכים תחנה לחדר בהגדרות ← נתונים ← תחנות וחדרים.</p>'; return; }
   const picked = new Set(SEL.keys), H = UIP.hide || {};
   window.RUB_LAST = L; if (!$('arrCard').hidden) arrRender();
-  $('rub').innerHTML = orderedGroups(L).filter((G) => !H[G.g]).map(({ g, items }) => '<div class="gw" style="--gc:' + (GCOL[g] || '#7f93b5') + '"><div class="grp">' + g + '</div><div class="tiles">' +
-    items.filter((x) => !H[g + '|' + x.key]).map((x) => tile(x.label, x.value, x.unit, x.sub, x.cls)
-      .replace('<div class="tile', '<div data-chart="' + esc(x.key) + '"' + (x.meta ? ' data-chart-n="' + esc(x.meta.n) + '" data-chart-u="' + esc(x.meta.u) + '" data-chart-d="' + x.meta.d + '"' : '') + ' class="tile' + (picked.has(x.key) ? ' picked' : ''))).join('') + '</div></div>').join('');
+  $('rub').innerHTML = orderedGroups(L).filter((G) => VIS.state(H, G.g, G.items.map((x) => x.key)) !== 'none').map(({ g, items }) => '<div class="gw" style="--gc:' + (GCOL[g] || '#7f93b5') + '"><div class="grp">' + g + '</div><div class="tiles">' +
+    items.filter((x) => VIS.shown(H, g, x.key)).map((x) => tile(x.label, x.value, x.unit, x.sub, x.cls)
+      .replace('<div class="tile', '<div data-chart="' + esc(x.key) + '"' + (x.meta ? ' data-chart-n="' + esc(x.meta.n) + '" data-chart-u="' + esc(x.meta.u) + '" data-chart-d="' + x.meta.d + '"' : '') + ' class="tile' + (picked.has(x.key) ? ' picked' : ''))).join('') + '</div></div>').join('') || '<p class="muted" style="margin:14px 4px">כל המדדים מוסתרים. לבחירה: 🧩 סידור</p>';
 }
 /* ---------- arranging the rubrics (each user for himself) ---------- */
 function arrRender() {
-  const L = window.RUB_LAST || [], H = UIP.hide || {}, G = orderedGroups(L);
+  const L = window.RUB_LAST || [], G = orderedGroups(L);
   const nm = (x) => x.label + (x.sub && /·|^[^\d]/.test(x.sub) ? ' <small class="muted">' + esc(String(x.sub).split(' · ')[0]) + '</small>' : '');
-  $('arrList').innerHTML = G.map(({ g, items }, gi) => '<div class="ar g' + (H[g] ? ' off' : '') + '" style="--gc:' + GCOL[g] + '"><span>' + g + '</span><button data-gm="' + gi + '|-1">▲</button><button data-gm="' + gi + '|1">▼</button><button data-h="' + esc(g) + '">' + (H[g] ? '🚫' : '👁') + '</button></div>' +
-    (H[g] ? '' : items.map((x, i) => '<div class="ar t' + (H[g + '|' + x.key] ? ' off' : '') + '"><span>' + nm(x) + '</span><button data-tm="' + esc(g) + '|' + i + '|-1">▲</button><button data-tm="' + esc(g) + '|' + i + '|1">▼</button><button data-h="' + esc(g + '|' + x.key) + '">' + (H[g + '|' + x.key] ? '🚫' : '👁') + '</button></div>').join(''))).join('');
-  $('arrList').querySelectorAll('[data-gm]').forEach((b) => b.onclick = () => { const [gi, d] = b.dataset.gm.split('|').map(Number), ord = G.map((x) => x.g).concat(GROUPS.filter((g) => !G.some((x) => x.g === g))), j = gi + d; if (j < 0 || j >= G.length) return; [ord[gi], ord[j]] = [ord[j], ord[gi]]; UIP.g = ord; uipSave(); render(); arrRender(); });
-  $('arrList').querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { const [g, si, sd] = b.dataset.tm.split('|'), i = +si, j = i + +sd, ks = G.find((x) => x.g === g).items.map((x) => x.key); if (j < 0 || j >= ks.length) return; [ks[i], ks[j]] = [ks[j], ks[i]]; UIP.t = Object.assign({}, UIP.t, { [g]: ks }); uipSave(); render(); arrRender(); });
-  $('arrList').querySelectorAll('[data-h]').forEach((b) => b.onclick = () => { const k = b.dataset.h; UIP.hide = Object.assign({}, UIP.hide); if (UIP.hide[k]) delete UIP.hide[k]; else UIP.hide[k] = true; uipSave(); render(); arrRender(); });
+  pickDraw($('arrList'), G.map(({ g, items }) => ({ g, name: g, col: GCOL[g], items: items.map((x) => ({ key: x.key, html: nm(x) })) })), { groups: GROUPS, get: () => UIP.hide || {}, set: (h) => { UIP.hide = h; uipSave(); render(); },
+    arrows: (gi, i) => [[-1, '▲', 'למעלה'], [1, '▼', 'למטה']].map(([d, t, n]) => '<button aria-label="' + n + '" ' + (i == null ? 'data-gm="' + gi + '|' + d : 'data-tm="' + esc(G[gi].g) + '|' + i + '|' + d) + '">' + t + '</button>').join('') });
+  $('arrList').querySelectorAll('[data-gm]').forEach((b) => b.onclick = () => { const [gi, d] = b.dataset.gm.split('|').map(Number), ord = G.map((x) => x.g).concat(GROUPS.filter((g) => !G.some((x) => x.g === g))), j = gi + d; if (j < 0 || j >= G.length) return; [ord[gi], ord[j]] = [ord[j], ord[gi]]; UIP.g = ord; uipSave(); render(); });
+  $('arrList').querySelectorAll('[data-tm]').forEach((b) => b.onclick = () => { const [g, si, sd] = b.dataset.tm.split('|'), i = +si, j = i + +sd, ks = G.find((x) => x.g === g).items.map((x) => x.key); if (j < 0 || j >= ks.length) return; [ks[i], ks[j]] = [ks[j], ks[i]]; UIP.t = Object.assign({}, UIP.t, { [g]: ks }); uipSave(); render(); });
 }
 $('arrBtn').onclick = () => { $('arrCard').hidden = !$('arrCard').hidden; if (!$('arrCard').hidden) { arrRender(); $('arrCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
 $('arrOk').onclick = () => { $('arrCard').hidden = true; };
-$('arrReset').onclick = () => { UIP = {}; uipSave(); render(); arrRender(); };
+$('arrReset').onclick = () => { UIP = {}; uipSave(); render(); };
 function _noop() {
 }
 
@@ -247,8 +172,10 @@ $('rub').addEventListener('click', (e) => {                // runs before the ap
   const el = e.target.closest('[data-chart]'); if (!el) return;
   if (SEL.fired) { SEL.fired = false; e.stopPropagation(); e.preventDefault(); return; }
   if (SEL.on) { e.stopPropagation(); e.preventDefault(); selToggle(el); return; }
-  if (/^steer\|/.test(el.dataset.chart)) { e.stopPropagation(); e.preventDefault(); const d = $('dSteer'); if (d) { d.open = true; steerCard(); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+  if (/^steer\|/.test(el.dataset.chart)) { e.stopPropagation(); e.preventDefault(); steerOpen(); }
 });
+function steerOpen() { const d = $('dSteer'); if (d) { d.open = true; steerCard(); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+metricSearch($('search'), { room: ROOM, steer: (r) => { if (r === ROOM) steerOpen(); else location.href = 'room.html?r=' + encodeURIComponent(r) + '#steer'; } });
 $('selX').onclick = () => { SEL.on = false; SEL.keys = []; selUpdate(); };
 $('selGo').onclick = () => { openMulti(SEL.keys.map((k) => ({ key: k, meta: SEL.meta[k] })), window.PH_NOW || null); track('multi', SEL.keys.length); };
 
@@ -256,14 +183,9 @@ $('selGo').onclick = () => { openMulti(SEL.keys.map((k) => ({ key: k, meta: SEL.
 let VALS_AT = 0;
 async function loadVals() {
   if (!isGrowRoom() || Date.now() - VALS_AT < 4 * 60000) return; VALS_AT = Date.now();
-  const keys = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'drainPhS', 'drainPhN', 'moistS', 'moistN', 'ppm_N', 'ppm_NH4', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
   fertReady().then(() => render());
   api('action=batch').then((b) => { BATCH_FERT = (b && b.fert) || null; BATCH_ID = b && b.id; store.set('batchFert', BATCH_FERT); render(); feedSuggest(); }).catch(() => {});
-  await Promise.all(keys.map(async (k) => {
-    try { const M = METRICS[k], days = /^(ppm_|ec_|ph_)/.test(k) ? 4 : /^drain/.test(k) ? 3 : 1, pts = (await M.load(days)).filter((p) => p[1] != null && isFinite(p[1]));
-      R.vals[k] = pts.length ? pts[pts.length - 1][1] : null; R.at[k] = pts.length ? pts[pts.length - 1][0] : null; } catch (e) { R.vals[k] = null; }
-    if (!SEL.on) render();
-  }));
+  await roomVals(RM_VALS, () => { if (!SEL.on) render(); });
   store.set('roomVals', { t: Date.now(), vals: R.vals, at: R.at });
 }
 
@@ -311,52 +233,7 @@ async function feedSuggest() {
     $('sgNo').onclick = () => { store.set('suggNo', (store.get('suggNo') || []).concat(key).slice(-30)); $('sugg').innerHTML = ''; track('feedswitch', 'no'); };
   } catch (e) { /* next refresh */ }
 }
-/* ---------- irrigation check: every irrigation of the room in Eldar (programs 15-17) against the scale.
-   Expected per pot = the line's water ÷ the pots on the line (1 g = 1 ml). Stayed = the highest weight in the 25 min after the irrigation
-   (until the next one) minus the lowest in the 20 min before it. What did not stay is (about) the drain – the drain starts a little later,
-   so the weight still shows most of what came in when the substrate is dry, and little when it is already wet. ---------- */
-const IRR_LOW = 10;                                     // % – below it the water (almost) did not reach the pot on the scale
 let IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, store.get('irrcfg') || {});
-function irrCalc(events, points, dev) {
-  // the weight corrected for the temperature (the load cell drifts with it), and the air temperature – to flag the irrigations the drift spoils
-  const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, (R.grow && R.grow.cycle) || {}).points : mine;
-  const P = C.filter((p) => p.w != null && isFinite(+p.w)).map((p) => ({ t: Date.parse(p.at), w: +p.w, T: p.t != null ? +p.t : NaN })).sort((a, b) => a.t - b.t);
-  const E = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => ({ t: Date.parse(e.at), prog: +e.prog, water: +e.water })).sort((a, b) => a.t - b.t);
-  // the pot on the scale may get more or less than the average pot: its drippers measured (ml / min) against a regular pot's
-  const fl = IRR.flow || {}, fac = fl.scale > 0 && fl.avg > 0 ? fl.scale / fl.avg : 1;
-  // a "restart of the scale" note (another plant on it): the weights before it are not compared with the ones after
-  const resetT = (typeof NOTES !== 'undefined' && NOTES.list ? NOTES.list : []).filter((n) => n.reset && n.t <= Date.now()).reduce((m, n) => Math.max(m, n.t), 0);
-  return E.map((e, i) => {
-    const prev = i ? E[i - 1].t : -Infinity, next = i < E.length - 1 ? E[i + 1].t : Infinity, exp = e.water * 1e6 / (IRR.pots || 1), expS = exp * fac;   // water is in m³ → ml per pot
-    if (resetT && e.t - 20 * 60000 < resetT) return Object.assign(e, { exp, expS, gain: null, ret: null });
-    const b = P.filter((p) => p.t >= Math.max(prev + 5 * 60000, e.t - 20 * 60000) && p.t <= e.t + 2 * 60000), a = P.filter((p) => p.t >= e.t - 5 * 60000 && p.t <= Math.min(e.t + 25 * 60000, next + 2 * 60000));
-    const pend = next === Infinity && Date.now() - e.t < 25 * 60000;
-    if (pend || !b.length || !a.length) return Object.assign(e, { exp, expS, gain: null, ret: null, pend });
-    const gain = Math.max(...a.map((p) => p.w)) - Math.min(...b.map((p) => p.w)), TT = b.concat(a).map((p) => p.T).filter(isFinite);
-    const dT = TT.length ? Math.max(...TT) - Math.min(...TT) : 0;             // over ~1 °C in the window: the drift is as big as the water – not reliable
-    return Object.assign(e, { exp, expS, gain, ret: Math.max(0, gain / expS * 100), dT, unsure: dT > 1 });
-  });
-}
-async function irrData(days) {
-  const [e, p] = await Promise.all([mxGet('eldar' + days, () => api('action=eldar&days=' + days)), mxGet('pw' + days, () => api('action=plantweight&days=' + days))]);
-  if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
-  await notesLoad();
-  return irrCalc(e.events, p.points, ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow');
-}
-/** the first irrigation of the day after which the pot on the scale kept less than 85% of its water = the drain started then */
-const DRAIN_RET = 85;
-function drainStart(rows) {
-  const Lt = typeof lightsOf === 'function' ? lightsOf() : { on: '06:00' }, d0 = new Date(); d0.setHours(0, 0, 0, 0);
-  const L0 = d0.getTime() + (typeof hm2min === 'function' ? hm2min(Lt.on) : 360) * 60000;
-  const ok = (rows || []).filter((x) => x.t >= L0 - 2 * 3600000 && x.ret != null && !x.unsure).sort((a, b) => a.t - b.t);
-  const k = ok.findIndex((x) => x.ret < DRAIN_RET);
-  return k < 0 ? { n: ok.length } : { t: ok[k].t, ret: ok[k].ret, k, n: ok.length };
-}
-METRICS.irr_ret = { name: 'נשאר במצע אחרי השקיה (משקל ÷ אלדר)', unit: '%', color: COL.w, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null && !x.unsure).map((x) => [x.t, x.ret]) };
-METRICS.irr_drain = { name: 'נקז משוער (100% פחות מה שנשאר)', unit: '%', color: COL.rh, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null && !x.unsure).map((x) => [x.t, Math.max(0, 100 - x.ret)]) };
-METRICS.irr_first = Object.assign({}, METRICS.irr_ret || {}, { name: 'נשאר במצע בכל השקיה – כשיורד מתחת ל-' + DRAIN_RET + '% מתחיל נקז' });
-METRICS.irr_day = { name: 'מים לעציץ ביום (אלדר)', unit: 'ל׳', color: COL.rh, d: 2, dots: true, load: async (d) => { const D = {}; (await irrData(d)).forEach((x) => { const k = new Date(x.t).setHours(12, 0, 0, 0); D[k] = (D[k] || 0) + x.exp / 1000; }); return Object.keys(D).map(Number).sort().map((k) => [k, D[k]]); } };
-METRICS.noise = { name: 'רעש חשמלי במשקל (קפיצה בין קריאות)', unit: 'g', color: '#94a3b8', d: 1, load: (d) => plantW(((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', d, 'j') };
 let IRR_AT = 0;
 async function loadIrr() {
   if (!isGrowRoom() || Date.now() - IRR_AT < 4 * 60000) return; IRR_AT = Date.now();
@@ -401,25 +278,9 @@ const STEER = { days: null, sel: 0, at: 0 };
 async function loadSteer(force) {
   if (!isGrowRoom() || (!force && Date.now() - STEER.at < 5 * 60000)) return; STEER.at = Date.now();
   try {
-    const sub = (k) => mxGet('smr' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture,runoffVolume', 9)).catch(() => ({}));   // the moisture + the drain (for the first-drain mark)
-    const [e, p, sS, sN, ec] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9')), sub('S'), sub('N'), steerEcSubs(9)]);
-    if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
-    await notesLoad(); STEER.days = steerDays(e.events, p.points, 8, Object.assign({ S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [] }, ec));   // the notes first: a "restart of the scale" note cuts the readings
+    R.steer = STEER.days = await steerFetch();
   } catch (err) { STEER.at = 0; }
   if (!SEL.on) render(); if ($('dSteer') && $('dSteer').open) steerCard();
-}
-const inBand = (v, b, soft) => v == null ? '' : v >= b[0] && v <= b[1] ? 'good' : v >= b[0] - soft && v <= b[1] + soft ? 'warn' : 'bad';
-/** the rubrics of the group "השקיה" */
-function steerRubrics(add) {
-  const D = STEER.days; if (!D) { add('השקיה', 'steer|p3', 'ייבוש לילה P3', '…', '%', 'crop steering', ''); return; }
-  const today = D[0], night = D.find((d) => d.p3 && !d.p3.ongoing) || null, t = today.tgt;
-  add('השקיה', 'steer|p3', 'ייבוש לילה P3', night ? fmt(night.p3.pct, 1) : '—', '%', night ? 'יעד ' + night.tgt.p3[0] + '–' + night.tgt.p3[1] + ' · הלילה של ' + dm(night.L0) : 'יעד ' + t.p3[0] + '–' + t.p3[1] + ' · אין עדיין לילה מלא', night ? inBand(night.p3.pct, night.tgt.p3, 2) : '');
-  add('השקיה', 'steer|p2', 'ייבוש P2', today.p2 && today.p2.max != null ? fmt(today.p2.max, 1) : '—', '%', 'יעד ' + t.p2[0] + '–' + t.p2[1] + ' · היום, בין השקיות', today.p2 && today.p2.max != null ? inBand(today.p2.max, t.p2, 1) : '');
-  add('השקיה', 'steer|p1', 'P1 עד רוויה', today.p1 ? String(today.p1.shots) : '—', today.p1 ? 'השקיות' : '', today.p1 ? hm(today.p1.from) + '–' + hm(today.p1.to) + ' · ראשונה ' + Math.round(today.first) + ' דק׳ אחרי הדלקה (יעד ' + t.first + ')' : 'עוד לא היו השקיות היום', '');
-  add('השקיה', 'steer|last', 'השקיה אחרונה', today.shots.length ? hm(today.shots[today.shots.length - 1]) : '—', '', today.shots.length ? fmt(today.last, 1) + ' ש׳ לפני כיבוי · יעד ' + t.last : '', today.shots.length && today.last != null ? (Math.abs(today.last - t.last) <= 0.5 ? 'good' : Math.abs(today.last - t.last) <= 1.5 ? 'warn' : 'bad') : '');
-  // the scale against the substrate sensors of Seymour: do they move together? (a jump of the scale, a sensor out of the substrate…)
-  const mt = steerMatch(D), rs = [mt.S, mt.N].filter((v) => v != null), rmin = rs.length ? Math.min(...rs) : null;
-  add('תקינות', 'steer|match', 'התאמה משקל–מצע', rmin != null ? fmt(rmin, 2) : '—', '', rs.length ? ['S', 'N'].filter((k) => mt[k] != null).map((k) => (k === 'S' ? 'דרום ' : 'צפון ') + fmt(mt[k], 2)).join(' · ') + ' · 24 ש׳ (1 = יחד)' : 'אין נתוני מצע', rmin == null ? '' : rmin >= 0.7 ? 'good' : rmin >= 0.4 ? 'warn' : 'bad');
 }
 /** the card: the chart of the day chosen, the table of the days, the targets */
 function steerCard() {
@@ -585,7 +446,12 @@ async function loadAll() {
   ]);
   loadDli();
   if (isGrowRoom()) {
-    cams(); more(); loadVals(); loadIrr(); loadSteer();
+    const steer = location.hash === '#steer'; cams(); more(); if (steer) { history.replaceState(null, '', location.pathname + location.search); steerOpen(); }
+    const L = [loadVals(), loadIrr(), loadSteer()];
+    if (steer) {                                            // scrolled to once more, as the squares above it grow while they load – unless the user already moved on
+      let moved = false; ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((e) => addEventListener(e, () => { moved = true; }, { once: true, passive: true }));
+      Promise.allSettled(L).then(() => { const d = $('dSteer'); if (!moved && d && d.open) d.scrollIntoView(); });
+    }
     const sc = store.get('stitchAt');                       // the cameras' alignment changes rarely – asked once a day (that answer carries photos, it is slow)
     if (sc && Date.now() - sc.t < DAY) { R.gp = { stitch: sc.stitch }; camLoad(); }
     else api('action=growphotos&days=1').then((j) => { R.gp = { stitch: j.stitch || null }; store.set('stitchAt', { t: Date.now(), stitch: j.stitch || null }); camLoad(); }).catch(() => camLoad());

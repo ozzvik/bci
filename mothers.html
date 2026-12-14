@@ -131,6 +131,11 @@
   .mrl { margin: 0; padding: 0; list-style: none; } .mrl li { padding: 5px 0; border-top: 1px solid var(--line); } .mrl li:first-child { border-top: 0; } .mph { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; } .mph img { width: 100%; height: 76px; object-fit: cover; border-radius: 10px; background: #000; cursor: zoom-in; } .mph small { display: block; font-size: 11px; color: var(--muted); }
   @media (max-width: 720px) { .rkh { display: none; } .rkr { grid-template-columns: minmax(0, 1fr) auto; } .rkr .ev, .rkr .rt { grid-column: 1 / -1; } #tabs { display: flex; } #tabs button { flex: 1; padding: 9px 4px; } .mr2 { grid-template-columns: 1fr; } .tst { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; } .tst small { font-size: 10.5px; } .tst button { padding: 5px 1px; } }
   .lmg { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--line); } .lmg b.o { font-size: 20px; direction: ltr; } .lmg small { color: var(--muted); grid-column: 1 / -1; }
+  .lmg .o2 { font-size: 13px; color: var(--muted); font-weight: 500; } .lmg .o2 b { color: var(--ink); }
+  .dim { grid-column: 1 / -1; max-width: 460px; display: grid; gap: 8px; margin-top: 6px; } .dim .q, .dim .pm { display: flex; gap: 6px; align-items: center; } .dim .btn { justify-content: center; min-height: 42px; padding: 6px 4px; direction: ltr; }
+  .dim .pm .btn { flex: 0 0 56px; font-size: 22px; line-height: 1; } .dim .pm b { min-width: 68px; text-align: center; font-size: 20px; direction: ltr; } .dim .q .btn { flex: 1 1 0; min-width: 0; } .dim .q .btn.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .lmg.dirty { border-inline-start: 4px solid var(--amber); padding-inline-start: 10px; } .dim .uns { font-weight: 700; font-size: 13px; }
+  .dimb { border: 1px solid var(--amber); border-radius: 12px; padding: 10px 12px; margin-top: 6px; background: color-mix(in srgb, var(--amber) 14%, transparent); } .dimb .ctx { margin-top: 8px; } #lamps .card { scroll-margin-top: 80px; }
   .lmf { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 10px; font-weight: 600; } .lmf .srch { margin: 0; width: 130px; } .lmf .srch.w { flex: 1; width: auto; min-width: 0; } .lmf input[type=checkbox] { width: 24px; height: 24px; }
 </style>
 </head>
@@ -293,6 +298,21 @@ const LAMP = {
   /** the program of a card: '' = nothing to say, wait = an update is on its way, bad = it went back to the old one */
   fw(c, j) { return !j.fw || !c.st || c.st.v >= j.fw.v ? '' : c.st.bad === j.fw.at ? 'bad' : 'wait'; },
   groups(j, room) { const L = []; j.cards.filter((c) => c.room === room).forEach((c) => c.g.forEach((g, i) => L.push({ c, i, g, out: c.st && c.st.out ? c.st.out[i] : null, state: LAMP.state(c, j), end: LAMP.sprayEnd(g, j) }))); return L; },
+  /* Percents chosen on the page and not saved yet: draft = { 'card|group': percent }, apart from what the server sent, so a redraw keeps them. */
+  key: (x) => x.c.id + '|' + x.i,
+  fit: (v, j) => Math.min(100, Math.max(j.min, Math.round(Number(v)))),
+  quick: (j) => [10, 20, 30, 50, 75, 100].filter((v) => v >= j.min),
+  /** the groups of a room whose draft differs from the target, each with .to = the new percent */
+  dirty(j, room, draft) { return LAMP.groups(j, room).filter((x) => LAMP.key(x) in draft && draft[LAMP.key(x)] !== x.g.pct).map((x) => Object.assign(x, { to: draft[LAMP.key(x)] })); },
+  /** forgets the drafts that became the target (saved), or whose card has no room any more */
+  prune(j, draft) { const keep = {}; j.rooms.forEach((r) => LAMP.dirty(j, r.id, draft).forEach((x) => { keep[LAMP.key(x)] = 1; })); Object.keys(draft).forEach((k) => { if (!keep[k]) delete draft[k]; }); },
+  /** what lampset gets for one room: its name and hours as they are, and both groups of every card, the changed ones with the new percent. null = nothing changed */
+  body(j, room, draft) {
+    const r = j.rooms.find((x) => x.id === room), ch = LAMP.dirty(j, room, draft), cards = {}; if (!r || !ch.length) return null;
+    ch.forEach((x) => { if (!Number.isInteger(x.to) || x.to < j.min || x.to > 100) throw new Error(j.min + '–100%'); });
+    LAMP.groups(j, room).forEach((x) => { const c = ch.find((y) => LAMP.key(y) === LAMP.key(x)); (cards[x.c.id] = cards[x.c.id] || [])[x.i] = { n: x.g.n, pct: c ? c.to : LAMP.fit(x.g.pct, j) }; });
+    return { action: 'lampset', room: { id: r.id, name: r.name, on: r.on, off: r.off }, cards };
+  },
 };
 </script>
 <script>
@@ -336,7 +356,8 @@ const STRAIN_COL = ['#3ddc97', '#3b8cff', '#f5b942', '#e879f9', '#22c3e6', '#ff8
 /* old links (?v=mom|grow|rank) and values kept in the phone open the matching new tab; mom / grow also open the report of that room */
 const QV = new URLSearchParams(location.search).get('v'), OLDV = store.get('momView');
 const D = { mothers: [], notes: [], cycle: null, view: ML.viewOf(QV) || ML.viewOf(OLDV) || 'room', q: '', strain: '', open: null, pane: ['mom', 'grow'].find((x) => x === QV) || store.get('momPane') || ['mom', 'grow'].find((x) => x === OLDV) || 'info' };
-let LM = null, LMT = null;   /* the lights, see lampLoad */
+let LM = null, LMT = null, LGO = /^#lamp-/.test(location.hash);   /* the lights, see lampLoad; LGO = a link straight to a room's lights */
+const DIM = {};   /* percents chosen and not saved yet, see LAMP.dirty */
 const LX = (he, en) => LANG === 'en' ? en : he;
 const who = () => (typeof USER !== 'undefined' && USER && USER.name) || '';
 const strainCol = (s) => { const L = [...new Set(D.mothers.map((m) => m.strain))].sort(); return STRAIN_COL[Math.max(0, L.indexOf(s)) % STRAIN_COL.length]; };
@@ -1125,20 +1146,46 @@ async function lampLoad() {
   if (!document.hidden) try { LM = await api('action=lamp'); lampDraw(); } catch (e) {}   // a server without the lights: the card just does not show
   LMT = setTimeout(lampLoad, LM && LM.cards.some((c) => c.room && LAMP.state(c, LM) === 'wait') ? 15000 : 60000);
 }
+/* a manager's percent control of one group: one step, quick percents, and what was chosen and not saved yet */
+function dimHtml(x) {
+  const k = LAMP.key(x), d = k in DIM, v = d ? DIM[k] : x.g.pct, bt = (cls, to, txt, lbl, off) => '<button class="btn' + cls + '" data-dk="' + esc(k) + '" data-dv="' + to + '"' + (off ? ' disabled' : '') + ' aria-label="' + esc(lbl + ' · ' + x.g.n) + '">' + txt + '</button>';
+  return '<div class="dim"><div class="pm">' + bt('', '-1', '−', LX('להחליש', 'Dimmer'), v <= LM.min) + '<b>' + v + '%</b>' + bt('', '+1', '+', LX('להגביר', 'Brighter'), v >= 100) +
+    (d ? '<span class="uns">🟠 ' + LX('לא נשמר', 'Not saved') + '</span>' : '') + '</div><div class="q">' + LAMP.quick(LM).map((q) => bt(q === v ? ' on' : '', q, q, q + '%')).join('') + '</div></div>';
+}
+function dimBar(r) {
+  const n = LAMP.dirty(LM, r.id, DIM), far = n.some((x) => x.state === 'late' || x.state === 'none'); if (!n.length) return '';
+  return '<div class="dimb"><b>🟠 ' + (n.length === 1 ? LX('שינוי אחד לא נשמר', '1 change not saved') : LX(n.length + ' שינויים לא נשמרו', n.length + ' changes not saved')) + '</b>' + (far ? '<div class="small">' + LX('אין קשר עם הכרטיס: אחרי השמירה השינוי יגיע רק כשהכרטיס יתחבר', 'No contact with the card: after saving, the change arrives only once the card connects') + '</div>' : '') +
+    '<div class="ctx"><button class="btn primary" data-dsv="' + esc(r.id) + '">' + LX('שמירה', 'Save') + '</button><button class="btn" data-dno="' + esc(r.id) + '">' + LX('ביטול השינויים', 'Discard') + '</button></div></div>';
+}
+function dimTap(k, v) {
+  const x = LM.rooms.flatMap((r) => LAMP.groups(LM, r.id)).find((y) => LAMP.key(y) === k); if (!x) return;
+  DIM[k] = LAMP.fit(/^[+-]/.test(v) ? (k in DIM ? DIM[k] : x.g.pct) + Number(v) : v, LM); lampDraw();
+}
+/* one PIN for all the changes of the room. The settings are read again first, so what did not change goes back as it is now */
+function dimSave(id) {
+  const r = LM.rooms.find((x) => x.id === id);
+  lampAsk('💡 ' + r.name, LAMP.dirty(LM, id, DIM).map((x) => '<div class="lmf"><span>' + esc(x.g.n) + '</span><b dir="ltr">' + x.g.pct + '% → ' + x.to + '%</b></div>').join(''), LX('שמירה', 'Save'),
+    async () => { const j = await api('action=lamp'), b = LAMP.body(j, id, DIM); if (!b) throw new Error(LX('אין מה לשמור: זה כבר היעד', 'Nothing to save: this is already the target')); return b; },
+    (j) => LAMP.groups(j, id).some((x) => x.state === 'late' || x.state === 'none') ? LX('נשמר. יגיע לכרטיס רק כשיתחבר', 'Saved. It reaches the card only once it connects') : '');
+}
 function lampDraw() {
-  const b = $('lamps'); if (!LM || D.view === 'survey') { b.innerHTML = ''; return; }
+  if (LM) LAMP.prune(LM, DIM);
+  const b = $('lamps'), f = document.activeElement, fk = f && b.contains(f) && f.dataset.dk ? [f.dataset.dk, f.dataset.dv] : null; if (!LM || D.view === 'survey') { b.innerHTML = ''; return; }
   const mgr = USER && USER.role === 'manager', fresh = LM.cards.filter((c) => !c.room), rooms = LM.rooms.map((r) => [r, LAMP.groups(LM, r.id)]).filter((x) => x[1].length);
-  b.innerHTML = rooms.map(([r, L]) => '<div class="card rc"><h2>💡 ' + esc(r.name) + '<span class="r" dir="ltr">' + esc(r.on) + '–' + esc(r.off) + '</span></h2>' + L.map((x) => { const s = lampSt[x.state];
-      return '<div class="lmg"><b>' + esc(x.g.n) + '</b><b class="o">' + (x.out == null || x.state === 'late' ? '—' : x.out + '%') + '</b><small>' + LX('יעד', 'Target') + ' ' + x.g.pct + '% · ' + s[0] + ' ' + LX(s[1], s[2]) + (x.state === 'late' ? ' (' + ago(x.c.st.at) + ')' : '') +
-        (x.end ? '<br>💦 ' + LX('ריסוס: חוזר בהדרגה ל-', 'Spray: climbs back to ') + x.g.pct + '% ' + LX('עד', 'by') + ' ' + dm(x.end) + ' ' + hm(x.end) : '') + '</small></div>'; }).join('') +
+  b.innerHTML = rooms.map(([r, L]) => '<div class="card rc" id="lamp-' + esc(r.id) + '"><h2>💡 ' + esc(r.name) + '<span class="r" dir="ltr">' + esc(r.on) + '–' + esc(r.off) + '</span></h2>' + L.map((x) => { const s = lampSt[x.state];
+      return '<div class="lmg' + (mgr && LAMP.key(x) in DIM ? ' dirty' : '') + '"><b>' + esc(x.g.n) + '</b><span class="o2">' + LX('בפועל', 'Actual') + ' <b class="o">' + (x.out == null || x.state === 'late' ? '—' : x.out + '%') + '</b></span><small>' + LX('יעד', 'Target') + ' ' + x.g.pct + '% · ' + s[0] + ' ' + LX(s[1], s[2]) + (x.state === 'late' ? ' (' + ago(x.c.st.at) + ')' : '') +
+        (x.end ? '<br>💦 ' + LX('ריסוס: חוזר בהדרגה ל-', 'Spray: climbs back to ') + x.g.pct + '% ' + LX('עד', 'by') + ' ' + dm(x.end) + ' ' + hm(x.end) : '') + (mgr && (x.state === 'late' || x.state === 'none') ? '<br>' + LX('שינוי יגיע לכרטיס רק כשיתחבר', 'A change reaches the card only once it connects') : '') + '</small>' + (mgr ? dimHtml(x) : '') + '</div>'; }).join('') + (mgr ? dimBar(r) : '') +
       LM.cards.filter((c) => c.room === r.id && c.st).map((c) => { const u = LAMP.fw(c, LM); return '<div class="lmg"><small><span class="nm">' + esc(c.id) + '</span> · ' + LX('גרסה', 'version') + ' ' + c.st.v + (u === 'wait' ? ' · 🟡 ' + LX('עדכון לגרסה', 'updating to version') + ' ' + LM.fw.v + LX(' בדרך, עד כ-10 דקות', ' takes up to about 10 minutes') : u === 'bad' ? ' · 🔴 ' + LX('העדכון לגרסה ' + LM.fw.v + ' לא הצליח, הכרטיס נשאר על הקודמת', 'The update to version ' + LM.fw.v + ' failed, the card kept the previous one') + (c.st.why ? ' <span dir="ltr">(' + esc(c.st.why) + ')</span>' : '') : '') + '</small></div>'; }).join('') +
       '<div class="ctx"><button class="btn primary" data-lsp="' + esc(r.id) + '">💦 ' + LX('ריסוס', 'Spray') + '</button>' + (L.some((x) => x.end) ? '<button class="btn" data-lsx="' + esc(r.id) + '">' + LX('ביטול ריסוס', 'Cancel spray') + '</button>' : '') + (mgr ? '<button class="btn" data-led="' + esc(r.id) + '">⚙️ ' + LX('שעות ועוצמה', 'Hours and percent') + '</button><button class="btn" data-lfw="1">🔄 ' + LX('עדכון תוכנה', 'Update') + '</button>' : '') + '</div></div>').join('') +
     (mgr ? fresh.map((c) => '<div class="card rc"><h2>💡 ' + LX('כרטיס תאורה חדש', 'New light card') + ' <span class="nm">' + esc(c.id) + '</span></h2><div class="ctx"><button class="btn primary" data-las="' + esc(c.id) + '">' + LX('לשייך לחדר', 'Give it a room') + '</button></div></div>').join('') : '');
   const on = (k, f) => b.querySelectorAll('[data-' + k + ']').forEach((e) => { e.onclick = () => f(e.dataset[k]); });
   on('lsp', (id) => lampSpray(id, true)); on('lsx', (id) => lampSpray(id, false)); on('led', lampEdit); on('las', lampAssign); on('lfw', lampFw);
+  on('dsv', dimSave); on('dno', (id) => { LAMP.groups(LM, id).forEach((x) => { delete DIM[LAMP.key(x)]; }); lampDraw(); });
+  b.querySelectorAll('[data-dk]').forEach((e) => { e.onclick = () => dimTap(e.dataset.dk, e.dataset.dv); if (fk && e.dataset.dk === fk[0] && e.dataset.dv === fk[1]) e.focus({ preventScroll: true }); });
+  if (LGO) { const c = document.getElementById(location.hash.slice(1)); LGO = false; if (c) c.scrollIntoView(); }
 }
-/* a sheet with the fields, the PIN and one button. read() gives what to send, or throws what is wrong */
-function lampAsk(title, fields, go, read) {
+/* a sheet with the fields, the PIN and one button. read() gives what to send, or throws what is wrong; said(answer) = another message than the usual one */
+function lampAsk(title, fields, go, read, said) {
   if (!USER) { toast(LX('צריך להיכנס עם משתמש', 'Sign in first')); return; }
   const o = document.createElement('div'); o.className = 'sheet';
   o.innerHTML = '<div class="in"><h3>' + esc(title) + '<button class="x" aria-label="close">✕</button></h3>' + fields + '<label class="lmf">' + LX('הקוד של', 'PIN of') + ' ' + esc(USER.name) + '<input class="srch" type="password" inputmode="numeric" autocomplete="off" maxlength="8" data-f="pin"></label><div class="msg"></div><div class="sbar"><button class="btn primary">' + esc(go) + '</button></div></div>';
@@ -1146,7 +1193,7 @@ function lampAsk(title, fields, go, read) {
   q('.x').onclick = close; o.onclick = (e) => { if (e.target === o) close(); };
   q('.sbar .btn').onclick = async () => {
     const b = q('.sbar .btn'); b.disabled = true; q('.msg').textContent = '';
-    try { const j = await apiPost(Object.assign(read(o), { user: USER.id, pin: q('[data-f=pin]').value })); LM = j; close(); lampDraw(); lampLoad(); toast(LX('נשמר. מגיע לכרטיס תוך עד כ-2 דקות', 'Saved. Reaches the card within about 2 minutes')); }
+    try { const j = await apiPost(Object.assign(await read(o), { user: USER.id, pin: q('[data-f=pin]').value })); LM = j; close(); lampDraw(); lampLoad(); toast((said && said(j)) || LX('נשמר. מגיע לכרטיס תוך עד כ-2 דקות', 'Saved. Reaches the card within about 2 minutes')); }
     catch (e) { q('.msg').textContent = e.message; b.disabled = false; }
   };
 }
