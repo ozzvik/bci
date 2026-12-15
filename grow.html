@@ -230,9 +230,9 @@ let SOIL_AT = 0;
 async function soilLoad() {
   if (Date.now() - SOIL_AT < 5 * 60000) return; SOIL_AT = Date.now();
   try {
-    const [N, S] = await Promise.all([seyKeys(SEY_DRAIN.N, 'irrigationCycleEC,soilMoisture', 3), seyKeys(SEY_DRAIN.S, 'irrigationCycleEC,soilMoisture', 3)]);
+    const [N, S] = await Promise.all([seyKeys(SEY_DRAIN.N, 'runoffCycleEC,soilMoisture', 3), seyKeys(SEY_DRAIN.S, 'runoffCycleEC,soilMoisture', 3)]);
     const last = (a) => a && a.length ? a[a.length - 1] : null;
-    const dN = last(N.irrigationCycleEC), dS = last(S.irrigationCycleEC), mS = last(S.soilMoisture), mN = last(N.soilMoisture);
+    const dN = last(N.runoffCycleEC), dS = last(S.runoffCycleEC), mS = last(S.soilMoisture), mN = last(N.soilMoisture);
     const when = (x) => x ? dm(x[0]) + ' ' + hm(x[0]) : 'אין נתון';
     $('soilTiles').innerHTML = [tile('EC נקז דרום', dS ? fmt(dS[1], 2) : '—', 'mS/cm', 'נקז אחרון ' + when(dS)), tile('EC נקז צפון', dN ? fmt(dN[1], 2) : '—', 'mS/cm', 'נקז אחרון ' + when(dN)),
       tile('לחות מצע', mS ? fmt(mS[1], 1) : '—', '%', 'דרום · ' + (mS ? ago(mS[0]) : '')), tile('לחות מצע צפון', mN ? fmt(mN[1], 1) : '—', '%', 'צפון · ' + (mN ? ago(mN[0]) : ''))].join('');

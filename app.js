@@ -533,6 +533,11 @@ async function seyKeys(id, keys, days) {
   const j = await mxGet('sr' + id + keys + days, () => api('action=seyraw&id=' + id + '&keys=' + keys + '&days=' + Math.min(30, days)));
   if (!j.ok) throw new Error(j.error || 'Seymour'); return j.data || {};
 }
+/** the pH of the irrigation water (Seymour has no pH of the drain). A reading with no water drawn (the north, often) is drain water left in the cup – left out */
+async function seyIrrPh(k, days) {
+  const d = await seyKeys(SEY_DRAIN[k], 'irrigationCyclePH,irrigationVolume', days), vol = new Map(d.irrigationVolume || []);
+  return (d.irrigationCyclePH || []).filter((p) => vol.get(p[0]) >= 0.1);
+}
 async function stSensor(dev, id, idx, days, useCal) {
   const [j, st] = await Promise.all([mxGet('ss' + dev + days, () => api('action=sensors&days=' + Math.min(60, days) + '&device=' + encodeURIComponent(dev))), useCal ? mxGet('stations', () => api('action=stations')) : null]);
   const c = useCal && st ? (((st.stations || []).find((x) => x.id === dev) || {}).cal || {})[id] : null;
@@ -557,10 +562,10 @@ const METRICS = {
     Object.keys(D).forEach((k) => D[k].forEach(([t, v]) => { (T[t] = T[t] || {})[k] = v; }));
     return Object.keys(T).map(Number).sort((a, b) => a - b).map((t) => { const v = T[t]; return v.PAR > 20 && v.incomingRed680nm != null ? [t, (v.incomingPurple415nm + v.incomingBlue445nm + v.incomingCyan480nm) / ((v.incomingOrange630nm + v.incomingRed680nm) || 1)] : [t, null]; });
   } },
-  drainN: { name: 'EC נקז · צפון (Seymour)', unit: 'mS/cm', color: COL.rh, d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'irrigationCycleEC', d)).irrigationCycleEC || [] },
-  drainS: { name: 'EC נקז · דרום (Seymour)', unit: 'mS/cm', color: COL.rh, d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'irrigationCycleEC', d)).irrigationCycleEC || [] },
-  drainPhN: { name: 'pH נקז · צפון (Seymour)', unit: 'pH', color: '#e879f9', d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'irrigationCyclePH', d)).irrigationCyclePH || [] },
-  drainPhS: { name: 'pH נקז · דרום (Seymour)', unit: 'pH', color: '#e879f9', d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'irrigationCyclePH', d)).irrigationCyclePH || [] },
+  drainN: { name: 'EC נקז · צפון (Seymour)', unit: 'mS/cm', color: COL.rh, d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'runoffCycleEC', d)).runoffCycleEC || [] },
+  drainS: { name: 'EC נקז · דרום (Seymour)', unit: 'mS/cm', color: COL.rh, d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'runoffCycleEC', d)).runoffCycleEC || [] },
+  drainPhN: { name: 'pH השקיה · צפון (Seymour)', unit: 'pH', color: '#e879f9', d: 2, dots: true, load: (d) => seyIrrPh('N', d) },
+  drainPhS: { name: 'pH השקיה · דרום (Seymour)', unit: 'pH', color: '#e879f9', d: 2, dots: true, load: (d) => seyIrrPh('S', d) },
   moistS: { name: 'לחות מצע · דרום (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'soilMoisture', d)).soilMoisture || [] },
   moistN: { name: 'לחות מצע · צפון (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'soilMoisture', d)).soilMoisture || [] },
 };
@@ -1051,10 +1056,10 @@ async function exportAll(days, say, ai) {
   // 5. Seymour runoff + substrate (north / south) and the light spectrum – every reading up to 7 days, 10-minute averages beyond
   const iv = days > 7 ? 10 : 0, raw = (id, keys, ivv) => api('action=seyraw&id=' + id + '&keys=' + keys + '&days=' + days + '&iv=' + ivv);
   const putRaw = (D, dev, units) => Object.keys(D || {}).forEach((k) => (D[k] || []).forEach(([t, v]) => add(t, 'seymour', dev, k, v, units[k] || '')));
-  const U = { irrigationCycleEC: 'mS/cm', irrigationCyclePH: 'pH', irrigationVolume: 'L', irrigationCycleMinutes: 'min', soilMoisture: '%', soilPoreWaterEC: 'mS/cm', soilBulkEC: 'mS/cm', soilTemperature: '°C', PAR: 'µmol/m²/s', DLI: 'mol/m²/d' };
+  const U = { runoffCycleEC: 'mS/cm', runoffCycleVolume: 'L', irrigationCycleEC: 'mS/cm', irrigationCyclePH: 'pH', irrigationVolume: 'L', irrigationCycleMinutes: 'min', soilMoisture: '%', soilPoreWaterEC: 'mS/cm', soilBulkEC: 'mS/cm', soilTemperature: '°C', PAR: 'µmol/m²/s', DLI: 'mol/m²/d' };
   for (const [side, id] of Object.entries(SEY_DRAIN)) {
     say('Seymour – נקז ומצע ' + (side === 'N' ? 'צפון' : 'דרום') + '…');
-    const a = await safe('drain ' + side, () => raw(id, 'irrigationCycleEC,irrigationCyclePH,irrigationVolume,irrigationCycleMinutes', 0)); if (a && a.ok) putRaw(a.data, 'אינדור 1 - נגר ' + (side === 'N' ? 'צפון' : 'דרום'), U);
+    const a = await safe('drain ' + side, () => raw(id, 'runoffCycleEC,runoffCycleVolume,irrigationCycleEC,irrigationCyclePH,irrigationVolume,irrigationCycleMinutes', 0)); if (a && a.ok) putRaw(a.data, 'אינדור 1 - נגר ' + (side === 'N' ? 'צפון' : 'דרום'), U);
     const b = await safe('soil ' + side, () => raw(id, 'soilMoisture,soilPoreWaterEC,soilBulkEC,soilTemperature', iv)); if (b && b.ok) putRaw(b.data, 'אינדור 1 - נגר ' + (side === 'N' ? 'צפון' : 'דרום'), U);
   }
   say('Seymour – ספקטרום…');
@@ -1081,7 +1086,7 @@ async function exportAll(days, say, ai) {
       'The weight of GROW1 rises when the light comes on (radiant heat on the load cell), not only from water.',
       'sensor M5-scale2#14 = Culception EC probe in the substrate: a BULK EC reading that follows substrate moisture; ec_cal = calibration in liquid (Bluelab), not valid for substrate.',
       'sensor PAR-B0A9#1 = TSL2591 light board, ppfd = lux x factor (not calibrated against Seymour yet unless a factor was set).',
-      'Seymour irrigationCycleEC/PH/Volume = one value per irrigation cycle with runoff (runoff EC). soil* = substrate sensors next to the runoff stations.',
+      'Seymour runoffCycleEC / runoffCycleVolume = the drain of one irrigation. irrigationCycleEC/PH = the irrigation water; with irrigationVolume under 0.1 L nothing was drawn and they are drain water left in the cup. soil* = substrate sensors next to the runoff stations.',
       'Spectrum channels are relative counts of the Seymour sensor, not absolute energy.',
       'irrigation_detected = irrigations found by the app from jumps in the weight (value = grams added: peak minus the weight before).',
     ],
@@ -1156,7 +1161,8 @@ async function eldarLoad(days) {
   const pr = ELDAR.progs || [0, 999];                               // the fill programs of this room (10-19 = indoor); other rooms' fills are left out
   // Eldar's EC sensor reads off: × the factor set from a hand measurement (room → irrigation); ecRaw = what Eldar read
   const f = (j.irr && j.irr.ecf && j.irr.ecf.f) || 1;
-  return eldarBatches(j.events || []).filter((b) => b.prog >= pr[0] && b.prog <= pr[1]).map((b) => { if (f !== 1 && b.ec != null) { b.ecRaw = b.ec; b.ec = Math.round(b.ec * f * 100) / 100; } return b; });
+  /* left out before the fills are built, so the mixing of another tank (61…) does not join our fill */
+  return eldarBatches((j.events || []).filter((e) => e.prog >= pr[0] && e.prog <= pr[1])).map((b) => { if (f !== 1 && b.ec != null) { b.ecRaw = b.ec; b.ec = Math.round(b.ec * f * 100) / 100; } return b; });
 }
 /* the dosing plan the server checks every new fill against: g of every element per litre of every tank, the pump map, and for every
    phase of the batch with the sensors its dates, planned L/m3 (the batch's own values, else the program) and ppm targets.
@@ -1325,8 +1331,8 @@ function roomMetrics(room, all) {
     sy('br', 'קרינה', 'כחול : אדום', '', 2, 'Seymour');
     sy('drainS', 'מצע ונקז', 'EC נקז דרום', 'mS/cm', 2, 'Seymour');
     sy('drainN', 'מצע ונקז', 'EC נקז צפון', 'mS/cm', 2, 'Seymour');
-    sy('drainPhS', 'מצע ונקז', 'pH נקז דרום', '', 2, 'Seymour');
-    sy('drainPhN', 'מצע ונקז', 'pH נקז צפון', '', 2, 'Seymour');
+    sy('drainPhS', 'מצע ונקז', 'pH השקיה דרום', '', 2, 'Seymour');
+    sy('drainPhN', 'מצע ונקז', 'pH השקיה צפון', '', 2, 'Seymour');
     sy('moistS', 'מצע ונקז', 'לחות מצע דרום', '%', 1, 'Seymour');
     sy('moistN', 'מצע ונקז', 'לחות מצע צפון', '%', 1, 'Seymour');
     ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי'));
@@ -1364,7 +1370,7 @@ const MS_WORDS = {
   NH4: ['nh4', 'אמון', 'אמוניום', 'ammonium'], Fe: ['fe', 'ברזל', 'iron'], Mn: ['mn', 'מנגן', 'manganese'], Zn: ['zn', 'אבץ', 'zinc'], B: ['b', 'בור', 'boron'], Cu: ['cu', 'נחושת', 'copper'], Mo: ['mo', 'מוליבדן', 'molybdenum'],
 };
 const MS_TAGS = { vpd: 'vpd air', temp: 'temp air', rh: 'rh air', leaf: 'vpd leaf', leaft: 'temp leaf', co2: 'co2 air', ppfd: 'ppfd light', br: 'spectrum light', db: 'dry weight', w: 'weight', noise: 'noise weight',
-  drainS: 'ec drain', drainN: 'ec drain', drainPhS: 'ph drain', drainPhN: 'ph drain', moistS: 'moist substrate', moistN: 'moist substrate', ec_fill: 'ec fert', ec_fillcalc: 'ec fert', ph_fill: 'ph fert', ppm_NH4: 'NH4 N fert',
+  drainS: 'ec drain', drainN: 'ec drain', drainPhS: 'ph irr', drainPhN: 'ph irr', moistS: 'moist substrate', moistN: 'moist substrate', ec_fill: 'ec fert', ec_fillcalc: 'ec fert', ph_fill: 'ph fert', ppm_NH4: 'NH4 N fert',
   irr_ret: 'irr substrate', irr_drain: 'irr drain', irr_first: 'irr drain', irr_day: 'irr', 'steer|dry': 'dry weight irr', 'steer|p3': 'dry irr', 'steer|p2': 'dry irr', 'steer|p1': 'irr', 'steer|last': 'irr', 'steer|match': 'weight substrate' };
 const MS_FIELD = { t: 'temp air', h: 'rh air', v: 'vpd air', w: 'weight', vpd: 'vpd air', ppfd: 'ppfd light', leaf: 'temp leaf', co2: 'co2 air', vpdLeaf: 'vpd leaf' };
 const msNorm = (s) => String(s == null ? '' : s).toLowerCase().replace(/₂/g, '2').replace(/[׳״'"`´’]/g, '').replace(/[^\p{L}\p{N}.]+/gu, ' ').trim();
