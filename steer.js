@@ -71,10 +71,11 @@ function steerDays(events, points, nDays, subs) {
   const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, c).points : mine;
   const P = C.filter((p) => p.w != null && isFinite(+p.w) && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w, hasT: p.wRaw != null })).sort((a, b) => a.t - b.t);   // 0 = the scale was zeroed / lifted
   // a note "restart of the scale" (the plant on it was replaced / the pot moved): nothing measured before it counts
-  const resetT = (typeof NOTES !== 'undefined' && NOTES.list ? NOTES.list : []).filter((n) => n.reset && n.t <= Date.now()).reduce((m, n) => Math.max(m, n.t), 0);
+  // – for that scale only: a restart of scale 2 leaves the history of scale 1 alone
+  const resetT = resetAt(dev);
   if (resetT) for (let i = P.length - 1; i >= 0; i--) if (P[i].t < resetT) P.splice(i, 1);
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
-  const dev2 = c.scale2 || (dev === STEER_EC.dev ? '' : STEER_EC.dev), P2 = dev2 ? (points || []).filter((p) => p.device === dev2 && p.w != null && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w })).sort((a, b) => a.t - b.t) : [];
+  const dev2 = c.scale2 || (dev === STEER_EC.dev ? '' : STEER_EC.dev), reset2 = dev2 ? resetAt(dev2) : 0, P2 = dev2 ? (points || []).filter((p) => p.device === dev2 && p.w != null && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w })).filter((p) => p.t >= reset2).sort((a, b) => a.t - b.t) : [];
   // a step of the scale: within 12 minutes, with no irrigation then, the weight moves more than an irrigation can move it
   // (the pot lifted or moved, the scale zeroed, water poured by hand). From that point the readings are shifted back by the
   // step, so the dryback keeps its meaning; the day is marked. The readings BEFORE the step are moved, so the newest ones stay

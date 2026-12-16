@@ -619,24 +619,31 @@ async function noteCond(t, t2) {
 const COND_TX = [['temp', '°', 1, ''], ['rh', '%', 0, ''], ['vpd', '', 2, 'VPD '], ['co2', '', 0, 'CO₂ '], ['ppfd', '', 0, 'PPFD '], ['ec', '', 2, 'EC '], ['ph', '', 2, 'pH '], ['fe', '', 2, 'Fe ']];
 const condText = (c) => c ? COND_TX.filter((x) => c[x[0]] != null).map((x) => x[3] + fmt(c[x[0]], x[2]) + x[1]).join(' · ') : '';
 const noteWhen = (n) => dm(n.t) + ' ' + hm(n.t) + (n.t2 ? '–' + (dayKey(n.t2) === dayKey(n.t) ? '' : dm(n.t2) + ' ') + hm(n.t2) : '');
+/* the scales of the grow room. A "restart of the scale" note belongs to one of them (n.scale); an old note without it counts for the main scale */
+const SCALES = [['M5-grow', 'משקל 1'], ['M5-scale2', 'משקל 2']];
+const mainScale = () => (typeof R !== 'undefined' && R.grow && R.grow.cycle && R.grow.cycle.scale) || 'M5-grow';
+/** the time of the last restart of this scale (0 = none): nothing it measured before counts */
+const resetAt = (dev) => (NOTES.list || []).filter((n) => n.reset && n.t <= Date.now() && (n.scale || mainScale()) === dev).reduce((m, n) => Math.max(m, n.t), 0);
 /** the list of the notes of a chart + "add a note" (box = an element; key = this chart; redraw = draws the chart again) */
 function notesBox(box, key, t0, t1, redraw) {
   const L = notesIn(t0, t1, key), pad = (n) => String(n).padStart(2, '0'), nowLocal = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-  box.innerHTML = (L.length ? '<div class="small" style="margin:6px 0 4px">' + L.map((n, k) => '<div style="display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid var(--line)"><b style="color:#f5b942">📝' + (k + 1) + '</b><span class="muted">' + noteWhen(n) + '</span><span style="flex:1">' + (n.reset ? '⚖️ ' : '') + esc(n.text) + (n.cond && condText(n.cond) ? '<br><span class="muted" style="font-size:11.5px">📊 ' + condText(n.cond) + '</span>' : '') + (n.keys && n.keys.length ? ' <span class="muted">(רק בגרף הזה)</span>' : '') + (n.by ? ' <span class="muted">· ' + esc(n.by) + '</span>' : '') + '</span>' +
+  box.innerHTML = (L.length ? '<div class="small" style="margin:6px 0 4px">' + L.map((n, k) => '<div style="display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid var(--line)"><b style="color:#f5b942">📝' + (k + 1) + '</b><span class="muted">' + noteWhen(n) + '</span><span style="flex:1">' + (n.reset ? '⚖️ ' + (n.scale ? esc((SCALES.find((x) => x[0] === n.scale) || [0, n.scale])[1]) + ' · ' : '') : '') + esc(n.text) + (n.cond && condText(n.cond) ? '<br><span class="muted" style="font-size:11.5px">📊 ' + condText(n.cond) + '</span>' : '') + (n.keys && n.keys.length ? ' <span class="muted">(רק בגרף הזה)</span>' : '') + (n.by ? ' <span class="muted">· ' + esc(n.by) + '</span>' : '') + '</span>' +
     ((isManager() || (USER && n.by === USER.name)) ? '<button class="linkbtn" data-ndel="' + esc(n.id) + '" style="background:none;border:0;color:var(--muted);cursor:pointer" aria-label="מחק הערה">✕</button>' : '') + '</div>').join('') + '</div>' : '') +
     '<button class="btn" data-nadd style="margin-top:4px">📝 הוסף הערה לגרף</button><div data-nform hidden style="margin-top:6px;display:grid;gap:6px">' +
     '<label class="small">מתי<input type="datetime-local" data-nt style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px;margin-inline-start:6px"></label>' +
     '<label class="small">עד (לא חובה – לפרק זמן)<input type="datetime-local" data-nt2 style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px;margin-inline-start:6px"></label>' +
     '<textarea data-ntx rows="2" maxlength="300" placeholder="מה קרה? למשל: הוכנסו 2 יבשנים גדולים לחדר" style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px"></textarea>' +
-    '<label class="small"><input type="checkbox" data-ncond checked> 📊 לצרף את התנאים באותו זמן (טמפ׳, לחות, VPD, CO₂, PPFD, EC, pH, ברזל)</label><label class="small"><input type="checkbox" data-nonly> רק בגרף הזה (בלי סימון – יופיע בכל הגרפים של החדר)</label><label class="small"><input type="checkbox" data-nreset> ⚖️ התחלה מחדש של המשקל (הוחלף הצמח / הוזז העציץ) – מה שנמדד לפני הרגע הזה לא נכנס לחישובי הייבוש</label><div style="display:flex;gap:6px"><button class="btn primary" data-nsave>שמור</button><button class="btn" data-ncancel>ביטול</button><span class="muted small" data-nmsg></span></div></div>';
+    '<label class="small"><input type="checkbox" data-ncond checked> 📊 לצרף את התנאים באותו זמן (טמפ׳, לחות, VPD, CO₂, PPFD, EC, pH, ברזל)</label><label class="small"><input type="checkbox" data-nonly> רק בגרף הזה (בלי סימון – יופיע בכל הגרפים של החדר)</label><label class="small"><input type="checkbox" data-nreset> ⚖️ התחלה מחדש של המשקל (הוחלף הצמח / הוזז העציץ) – מה שנמדד לפני הרגע הזה לא נכנס לחישובי הייבוש</label><label class="small" data-nscw hidden>איזה משקל?<select data-nsc style="font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px;margin-inline-start:6px"><option value="">לבחור…</option>' + SCALES.map((x) => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select></label><div style="display:flex;gap:6px"><button class="btn primary" data-nsave>שמור</button><button class="btn" data-ncancel>ביטול</button><span class="muted small" data-nmsg></span></div></div>';
   const q = (a) => box.querySelector('[' + a + ']');
   q('data-nadd').onclick = () => { q('data-nform').hidden = false; q('data-nadd').hidden = true; q('data-nt').value = nowLocal(); q('data-ntx').focus(); };
   q('data-ncancel').onclick = () => { q('data-nform').hidden = true; q('data-nadd').hidden = false; };
+  q('data-nreset').onchange = () => { q('data-nscw').hidden = !q('data-nreset').checked; };
   q('data-nsave').onclick = async () => {
     const t = Date.parse(q('data-nt').value), t2v = Date.parse(q('data-nt2').value), t2 = isFinite(t2v) && t2v > t ? t2v : null, text = q('data-ntx').value.trim(); if (!isFinite(t) || !text) { q('data-nmsg').textContent = 'צריך זמן וטקסט'; return; }
+    const reset = q('data-nreset').checked, scale = reset ? q('data-nsc').value : ''; if (reset && !scale) { q('data-nmsg').textContent = 'לבחור איזה משקל'; return; }
     q('data-nmsg').textContent = q('data-ncond').checked ? 'אוסף את התנאים…' : 'שומר…';
     const cond = q('data-ncond').checked ? await noteCond(t, t2).catch(() => null) : null; q('data-nmsg').textContent = 'שומר…';
-    try { await apiPost({ action: 'chartnote', room: noteRoom(), t, t2, cond, text, keys: q('data-nonly').checked ? [key] : [], reset: q('data-nreset').checked, by: USER ? USER.name : '' }); track('note', key); await notesLoad(true); redraw(); }
+    try { await apiPost({ action: 'chartnote', room: noteRoom(), t, t2, cond, text, keys: q('data-nonly').checked ? [key] : [], reset, scale, by: USER ? USER.name : '' }); track('note', key); await notesLoad(true); redraw(); }
     catch (e) { q('data-nmsg').textContent = 'לא נשמר – ' + e.message; }
   };
   box.querySelectorAll('[data-ndel]').forEach((b) => b.onclick = async () => { if (!confirm('למחוק את ההערה?')) return; try { await apiPost({ action: 'chartnote', del: b.dataset.ndel }); await notesLoad(true); redraw(); } catch (e) { alert(e.message); } });
@@ -1228,7 +1235,7 @@ function irrCalc(events, points, dev) {
   // the pot on the scale may get more or less than the average pot: its drippers measured (ml / min) against a regular pot's
   const fl = IRR.flow || {}, fac = fl.scale > 0 && fl.avg > 0 ? fl.scale / fl.avg : 1;
   // a "restart of the scale" note (another plant on it): the weights before it are not compared with the ones after
-  const resetT = (typeof NOTES !== 'undefined' && NOTES.list ? NOTES.list : []).filter((n) => n.reset && n.t <= Date.now()).reduce((m, n) => Math.max(m, n.t), 0);
+  const resetT = resetAt(dev);
   return E.map((e, i) => {
     const prev = i ? E[i - 1].t : -Infinity, next = i < E.length - 1 ? E[i + 1].t : Infinity, exp = e.water * 1e6 / (IRR.pots || 1), expS = exp * fac;   // water is in m³ → ml per pot
     if (resetT && e.t - 20 * 60000 < resetT) return Object.assign(e, { exp, expS, gain: null, ret: null });
