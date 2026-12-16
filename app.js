@@ -5,7 +5,11 @@ const API = 'https://script.google.com/macros/s/AKfycbyOsuvirg1KZs6F2uKJ0KAy2tVH
 const DAY = 86400000;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const store = { get(k) { try { return JSON.parse(localStorage.getItem('bci.' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('bci.' + k, JSON.stringify(v)); } catch (e) {} } };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('bci.' + k)); } catch (e) { return null; } }, 
+  /** true = kept. When the browser's memory is full the big copies that come again from the server make room (never a draft or a setting) */
+  set(k, v) { const put = () => { try { localStorage.setItem('bci.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }; if (put()) return true; if (SPARE.includes(k)) return false;
+    return SPARE.some((x) => { try { if (localStorage.getItem('bci.' + x) == null) return false; localStorage.removeItem('bci.' + x); } catch (e) { return false; } return put(); }); } };
+const SPARE = ['monSnap', 'monPhotos', 'growphotos', 'grow7', 'grow3', 'grow', 'leaf', 'giCache'];
 
 async function api(query) {
   let txt = '';
@@ -1614,7 +1618,7 @@ function i18nStart() {
   if (APP_LANG !== 'en') return;
   document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr';
   const c = store.get('i18n'); if (c && c.d) i18nRun(c.d);
-  api('action=i18n').then((j) => { if (!c || c.v !== j.v) { store.set('i18n', { v: j.v, d: j.d }); if (!window.__i18n) i18nRun(j.d); else if (c && c.v !== j.v) location.reload(); } }).catch(() => {});
+  api('action=i18n').then((j) => { if (!c || c.v !== j.v) { const kept = store.set('i18n', { v: j.v, d: j.d }); if (!window.__i18n) i18nRun(j.d); else if (kept) location.reload(); /* not kept = the next load would find the old one again and reload without end */ } }).catch(() => {});
 }
 if (document.readyState !== 'loading') i18nStart(); else document.addEventListener('DOMContentLoaded', i18nStart);
 
