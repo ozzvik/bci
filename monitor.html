@@ -275,12 +275,23 @@ function showPhotos(j) {
 /* the open photo: PV.L = the photos of the day per camera, PV.cur = the one shown. Nothing that comes later (a list, a sharper
    version, new numbers) moves the user: a photo is put up only while PV.cur is still that photo */
 function pvList(cam, L) {
-  if (!cam) return; const by = new Map((PV.L[cam] || []).concat(L).map((x) => [x.id, x])); PV.L[cam] = [...by.values()].sort((a, b) => a.t - b.t); pvBar();
+  if (!cam) return; const by = new Map((PV.L[cam] || []).concat(L).map((x) => [x.id, x])); PV.L[cam] = [...by.values()].sort((a, b) => a.t - b.t);
+  if (PV.el && PV.cur && !PV.lit && cam === PV.cam && PV.L[cam].some((x) => litFrom(x.t))) { pvStart(); pvPack(cam); } else pvBar();   // a dark photo was open only because no other was known yet
 }
-/** the photos on the bar: from 00:00 of the day it was opened (no photo yet today = the day of the newest one) to the newest */
-const pvDay = () => (PV.L[PV.cam] || []).filter((x) => x.t >= PV.d0);
+/** when the lights went on, for a time with the lights on (the hours of the irrigation settings); 0 = dark */
+function litFrom(t) {
+  const Lt = lightsOf(), on = hm2min(Lt.on), off = hm2min(Lt.off), d = new Date(t), m = d.getHours() * 60 + d.getMinutes(), at = (k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - k, 0, on).getTime();
+  return on === off ? at(m < on ? 1 : 0) : on < off ? (m >= on && m < off ? at(0) : 0) : m >= on ? at(0) : m < off ? at(1) : 0;
+}
+/** the photos on the bar: from lights on of the day it was opened to the newest, without the dark hours (a dark photo only when there is no other) */
+const pvDay = (cam) => (PV.L[cam || PV.cam] || []).filter((x) => x.t >= PV.d0 && (!PV.lit || litFrom(x.t)));
+/** the last photo with the lights on, and its day: at night that is the day that ended */
+function pvStart() {
+  const L = PV.L[PV.cam], x = L.filter((p) => litFrom(p.t)).pop(), y = x || L[L.length - 1], d0 = x ? litFrom(x.t) : new Date(y.t).setHours(0, 0, 0, 0);
+  if (d0 !== PV.d0) PV.pk = {}; PV.d0 = d0; PV.lit = !!x; pvGo(y);
+}
 function pvOpen(cam) {
-  const L = PV.L[cam] || [], x = L[L.length - 1]; if (PV.el || !x) return; PV.cam = cam; PV.d0 = Math.min(new Date().setHours(0, 0, 0, 0), new Date(x.t).setHours(0, 0, 0, 0)); PV.back = document.activeElement;
+  if (PV.el || !(PV.L[cam] || []).length) return; PV.cam = cam; PV.back = document.activeElement;
   const el = PV.el = document.createElement('div'); el.className = 'pv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'תמונה מוגדלת');
   el.innerHTML = '<div class="pvt">' + PV.cams.map((c) => '<button data-cam="' + esc(c) + '">📷 ' + esc(c) + '</button>').join('') + '<span class="tm"></span><span class="hd"></span><span class="sp"></span><button data-ov>📊 נתונים</button>' + (isManager() ? '<button data-pick>🧩 מה להציג</button>' : '') + '<button data-x aria-label="סגור">✕</button></div>' +
     '<div class="pvm"><div class="pvs"><img alt=""></div><div class="pvd"></div></div><div class="pvb"><span class="a"></span><input type="range" min="0" step="1" aria-label="שעת הצילום"><span class="b"></span></div>';
@@ -288,7 +299,7 @@ function pvOpen(cam) {
   el.onclick = (e) => { const b = e.target.closest('button'), st = el.querySelector('.pvs'); if (e.target === PV.im) return PV.im.classList.contains('wait') && !st.classList.contains('zoom') ? null : pvZoom(e, st, PV.im); if (!b) return;
     if (b.dataset.cam) pvCam(b.dataset.cam); else if (b.hasAttribute('data-ov')) { store.set('monOv', store.get('monOv') === false); pvData(); } else if (b.hasAttribute('data-pick')) pickOpen(true); else if (b.hasAttribute('data-x')) pvClose(); };
   PV.r.oninput = () => pvGo(pvDay()[+PV.r.value]);
-  pvGo(x); PV.r.focus(); needAll(); pvPack(cam).then(() => PV.cams.forEach(pvPack));
+  pvStart(); PV.r.focus(); needAll(); pvPack(cam).then(() => PV.cams.forEach(pvPack));
 }
 function pvClose() { if (!PV.el) return; clearTimeout(PV.t1); clearTimeout(PV.t2); PV.el.remove(); PV.el = PV.cur = PV.im = PV.r = null; document.body.style.overflow = ''; if (PV.back && PV.back.focus) PV.back.focus(); drawSteer(); }
 document.addEventListener('keydown', (e) => { if (!PV.el) return; if (SCR.box) { if (e.key === 'Escape') pickClose(); return; } const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -1e9, End: 1e9 }[e.key];
@@ -320,7 +331,7 @@ async function pvPack(cam) {
   if (!cam || Date.now() - (PV.pk[cam] || 0) < 15 * 60000) return; PV.pk[cam] = Date.now();
   try { const d = dayKey(PV.d0), j = await api('action=tlpack&cam=' + encodeURIComponent(cam) + '&day=' + d); (((j.days || {})[d] || {}).frames || []).forEach((f) => { if (f.b64) HP.fr[f.id] = 'data:image/jpeg;base64,' + f.b64; });
     if (PV.cur && PV.im.classList.contains('wait') && HP.fr[PV.cur.id]) { PV.im.src = HP.fr[PV.cur.id]; PV.im.classList.remove('wait'); }
-    const miss = (PV.L[cam] || []).filter((x) => x.t >= PV.d0 && !HP.fr[x.id]).map((x) => x.id).reverse(); for (let i = 0; i < miss.length && PV.el; i += 24) await hpFrames(miss.slice(i, i + 24)); } catch (e) { PV.pk[cam] = 0; }
+    const miss = pvDay(cam).filter((x) => !HP.fr[x.id]).map((x) => x.id).reverse(); for (let i = 0; i < miss.length && PV.el; i += 24) await hpFrames(miss.slice(i, i + 24)); } catch (e) { PV.pk[cam] = 0; }
 }
 /** the chosen values at the time of the photo */
 function pvData() {
