@@ -71,6 +71,20 @@
     .kt { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kt.sub { --n: var(--c2); } .k2 .l { font-size: 3.8vw; } .k2 .v { font-size: 10vw; } .k2 .v small { font-size: 3.8vw; } .k2 .s { font-size: 3.3vw; }
     .ph .p .cap { font-size: 3vw; padding: 5vw 1.6vw 1vw; } .al span { border-radius: 3vw; } .stw { height: 95vw; } .stw .sh { font-size: 3.6vw; } .stw .sh .ph { font-size: 4.4vw; } .mh .bt { font-size: 4vw; } .al span { font-size: 3.8vw; }
   }
+  /* many tiles were picked: smaller, so the photos keep their place (a screen that does not scroll); past four rows the tiles scroll by themselves */
+  @media (min-aspect-ratio: 1/1) { .kt.many .k2 { padding: .6vh .5vw; border-top-width: .4vh; } .kt.many .k2 .l { font-size: 1.5vh; -webkit-line-clamp: 1; } .kt.many .k2 .v { font-size: 2.9vh; } .kt.many .k2 .v small { font-size: 1.5vh; } .kt.many .k2 .s { font-size: 1.3vh; -webkit-line-clamp: 1; } .kt.many { max-height: 33vh; overflow-y: auto; } }
+  .ph .p[role=button] { cursor: zoom-in; }
+  /* the open photo: the bar on top, the photo, the time bar under it. The values stand at the left side, over the black margin on a wide screen */
+  .pv { position: fixed; inset: 0; height: 100dvh; z-index: 60; background: #000; color: #e8eef7; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; animation: mxIn .2s ease-out; }
+  .pv button { font: inherit; font-weight: 700; color: #e8eef7; background: #1b2636; border: 1px solid #33465f; border-radius: 10px; min-height: 40px; padding: 0 12px; cursor: pointer; } .pv button.on { background: #14533a; border-color: #3ddc97; }
+  .pvt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; } .pvt .tm { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; } .pvt .hd { color: #9fb0c8; font-size: 14px; } .pvt .sp { flex: 1; }
+  .pvm { position: relative; min-height: 0; }
+  .pvs { position: absolute; inset: 0; direction: ltr; display: grid; place-items: center; overflow: hidden; } .pvs img { width: 100%; height: 100%; min-height: 0; object-fit: contain; cursor: zoom-in; } .pvs img.wait { opacity: .2; }
+  .pvs.zoom { display: block; overflow: auto; } .pvs.zoom img { height: auto; max-width: none; cursor: zoom-out; display: block; }
+  .pvd { position: absolute; left: 8px; top: 8px; max-height: calc(100% - 16px); overflow-y: auto; max-width: min(250px, 60vw); background: rgba(5, 8, 13, .58); border-radius: 10px; padding: 6px 10px; font-size: 15px; } .pvd:empty { display: none; }
+  .pvd div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 2px 0; } .pvd span { color: #c9d6e8; } .pvd b { direction: ltr; white-space: nowrap; font-variant-numeric: tabular-nums; } .pvd small { color: #9fb0c8; font-weight: 600; } .pvd i { font-style: normal; font-size: 12px; color: #f5b942; margin-inline-start: 5px; }
+  .pvb { direction: ltr; display: flex; align-items: center; gap: 10px; padding: 4px 14px calc(8px + env(safe-area-inset-bottom)); font-variant-numeric: tabular-nums; color: #9fb0c8; } .pvb input { flex: 1; min-width: 0; height: 36px; margin: 0; accent-color: #3ddc97; cursor: pointer; touch-action: none; }
+  @media (max-aspect-ratio: 1/1) { .pvm { display: grid; grid-template-rows: minmax(0, 1fr) auto; } .pvs { position: relative; inset: auto; } .pvd { position: static; max-width: none; max-height: 34vh; border-radius: 0; background: #0d1420; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; font-size: 14px; } .pvd div { gap: 6px; } }
 </style>
 </head>
 <body>
@@ -107,20 +121,60 @@ const TILES = [['air', 'אוויר', COL.vpd, [['vpd', 'VPD'], ['temp', 'טמפ�
   ['fert', 'דישון', '#9d8cff', [['ec', 'EC מילוי'], ['ph', 'pH מילוי'], ['fe', 'Fe מילוי'], ['cl', 'Cl מילוי']]], ['light', 'קרינה', '#f5c400', [['dli', 'DLI'], ['ppfd', 'PPFD']]]].map(([g, name, col, L]) => ({ g, name, col, items: L.map(([key, html]) => ({ key, html })) }));
 const SCR = { id: 'screen.monitor', p: store.get('uip.screen.monitor') || {}, n: 0, tm: null, box: null };
 const tileG = {}; TILES.forEach((x) => x.items.forEach((i) => { tileG[i.key] = x.g; }));
+/* the same tiles at the moment of a photo, and where each one comes from. The air = the average of the sensors that reported then, as on the tile */
+const airM = (k, d, unit) => ({ unit, d, load: async () => { if (!M.grow) return null; const j = await seyKeys(SEY_CLIM, SEY_REQ.air, 2), H = new Map(j.airHumidity || []), dev = mainScale();
+  return { own: (M.grow.points || []).filter((p) => (!p.device || p.device === dev) && p.t != null && p.h != null).map((p) => [Date.parse(p.at), +p.t, +p.h]), sey: (j.airTemperature || []).filter((p) => H.get(p[0]) != null).map((p) => [p[0], p[1], H.get(p[0])]) }; },
+  at: (L, t, near) => { const r = [L.own, L.sey].map((P) => { const x = valueAt({}, P, t, near); return x && P.find((p) => p[0] === x.t); }).filter(Boolean); if (!r.length) return null;
+    const avg = (i) => r.reduce((s, p) => s + p[i], 0) / r.length, T = avg(1), h = avg(2); return { v: k === 'temp' ? T : k === 'rh' ? h : vpdOf(T, h), t: r.reduce((b, p) => Math.abs(p[0] - t) > Math.abs(b - t) ? p[0] : b, r[0][0]) }; } });
+/* the light: our sensor when it reported then, else Seymour. A sensor that did not report today is not asked (it would make everyone wait) */
+const lightM = (k, d, unit) => ({ unit, d, load: async () => { if (!M.st) return null; const s = roomSt().find((x) => x.sensors && x.sensors[1] && x.last && Date.now() - Date.parse(x.last) < DAY), j = await seyKeys(SEY_CLIM, SEY_REQ.par, 2);
+  return { own: s ? await stSensor(s.id, 1, 0, 2).catch(() => []) : [], sey: j.PAR || [] }; }, at: (L, t, near) => { const f = k === 'dli' ? dliAt : (P, x, n) => valueAt({}, P, x, n); return f(L.own, t, near) || f(L.sey, t, near); } });
+const fillM = (k) => Object.assign({}, METRICS[k], { lim: 4 * DAY, unit: METRICS[k].unit.replace('mS/cm', 'mS').replace('pH', '') });
+const FIRST = { vpd: ['ממוצע התחנה ו-Seymour', airM('vpd', 2, 'kPa')], temp: ['ממוצע התחנה ו-Seymour', airM('temp', 1, '°C')], rh: ['ממוצע התחנה ו-Seymour', airM('rh', 0, '%')], co2: ['Seymour', metricOf('sr|C|CO2')],
+  dry: ['משקל 1', { unit: '%', d: 1, held: 1, load: async () => SD.D || null, at: dryAt }], irr: ['אלדר', { unit: '', d: 0, dots: true, hour: 1, held: 1, load: async () => !M.ev.length ? null : M.ev.filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => [Date.parse(e.at), 1]) }],
+  ec: ['אלדר', fillM('ec_fill'), 4], ph: ['אלדר', fillM('ph_fill'), 4], fe: ['אלדר, מהמינונים', fillM('ppm_Fe'), 4], cl: ['אלדר, מהמינונים', fillM('ppm_Cl'), 4], dli: ['החיישן שלנו, ובלעדיו Seymour', lightM('dli', 1, 'mol')], ppfd: ['החיישן שלנו, ובלעדיו Seymour', lightM('ppfd', 0, 'µmol')] };
+const roomSt = () => ((M.st && M.st.stations) || []).filter((s) => !s.hidden && (!ROOM || String(s.room || '') === ROOM));
+/* the full list: the first tiles and everything else there is. first = they are on until taken off (the tiles); over a photo everything starts off */
+const pickHtml = (i) => esc(i.name) + ' <small class="muted">· ' + esc(i.src) + '</small>', photoP = () => SCR.p.photo || {};
+function groupsOf(p, first) {
+  return TILES.map((x) => Object.assign({}, x, first ? {} : { opt: 1 }, { items: x.items.map((i) => ({ key: i.key, name: i.html, src: FIRST[i.key][0], M: FIRST[i.key][1], days: FIRST[i.key][2] })) }))
+    .concat(monGroups(roomSt(), Object.keys(p.on || {}))).map((x) => Object.assign(x, { items: x.items.map((i) => Object.assign(i, { html: pickHtml(i) })) }));
+}
+const chosen = (p, first) => [].concat(...groupsOf(p, first).filter((x) => x.opt).map((x) => x.items.filter((i) => (p.on || {})[i.key])));
+/* the readings of the chosen metrics only: asked when needed and again after 5 minutes; one that failed, or that the page holds anyway (held) – at the next minute */
+const V = {};
+async function need(items) {
+  await Promise.all(items.map(async (it) => { const c = V[it.key] || (V[it.key] = { at: 0 }); if (c.busy || Date.now() - c.at < (it.M.held ? 0.8 : 5) * 60000) return; c.busy = true;
+    try { const p = await it.M.load(it.days || 2); if (p) { c.pts = Array.isArray(p) && Array.isArray(p[0]) ? p.slice().sort((a, b) => a[0] - b[0]) : p; c.at = Date.now(); c.err = ''; } } catch (e) { c.err = e.message || '!'; }
+    c.busy = false; redraw(); pvData(); }));
+}
+const needAll = () => need(chosen(SCR.p, true).concat(PV.el ? chosen(photoP(), false) : []));
+function moreTile(it) {
+  const c = V[it.key] || {}, P = c.pts, r = P ? valueAt(it.M, P, Date.now(), 30 * 60000) : null, last = !r && Array.isArray(P) && !it.M.dots ? P.filter(num1).pop() : null, end = Array.isArray(P) && P[P.length - 1], dark = end && end[1] == null && Date.now() - end[0] < 30 * 60000;   /* blue : red has no value in the dark, though the sensor reports */
+  const when = r ? (it.M.dots || Date.now() - r.t > 15 * 60000 ? atWhen({ dots: true }, r, Date.now()) : '') : P ? (it.M.dots ? 'אין נתון' : dark ? 'אורות כבויים' : 'לא מדווח' + (last ? ' מאז ' + atWhen({ dots: true }, { t: last[0] }, Date.now()) : '')) : c.err ? 'לא נטען' : 'טוען…';
+  return k2(esc(it.name), r ? fmt(r.v, it.M.d) : '—', esc(it.M.unit || ''), esc(it.src) + (when ? ' · ' + when : ''), r ? '' : 'off', it.M.color);
+}
 function pickBtn() { $('pick').hidden = !isManager() || !!document.fullscreenElement; }
 async function pickLoad() {
-  const n = SCR.n; try { const p = (await api('action=uiprefs&user=' + SCR.id)).prefs || {}; if (n !== SCR.n || SCR.tm || JSON.stringify(p) === JSON.stringify(SCR.p)) return; SCR.p = p; store.set('uip.' + SCR.id, p); redraw(); pickShow(); } catch (e) {}
+  const n = SCR.n; try { const p = (await api('action=uiprefs&user=' + SCR.id)).prefs || {}; if (n !== SCR.n || SCR.tm || JSON.stringify(p) === JSON.stringify(SCR.p)) return; SCR.p = p; store.set('uip.' + SCR.id, p); redraw(); needAll(); pvData(); pickShow(); } catch (e) {}
 }
-function pickSet(hide) {
-  SCR.p = Object.assign({}, SCR.p, { hide }); SCR.n++; store.set('uip.' + SCR.id, SCR.p); draw(); pickShow(); const msg = (t) => { if (SCR.box) SCR.box.querySelector('.msg').textContent = t; }; msg('שומר…');
+function pickSave(p) {
+  SCR.p = p; SCR.n++; store.set('uip.' + SCR.id, SCR.p); draw(); pvData(); needAll(); pickShow(); const msg = (t) => { if (SCR.box) SCR.box.querySelector('.msg').textContent = t; }; msg('שומר…');
   clearTimeout(SCR.tm); const tm = SCR.tm = setTimeout(() => apiPost({ action: 'uiprefs', user: SCR.id, prefs: SCR.p }).then(() => msg('✓ נשמר לכל המסכים'), (e) => msg('לא נשמר – ' + e.message)).then(() => { if (SCR.tm === tm) SCR.tm = null; }), 600);
 }
-function pickShow() { if (SCR.box) pickDraw(SCR.box.querySelector('.arr'), TILES, { groups: TILES.map((x) => x.g), get: () => SCR.p.hide || {}, set: pickSet }); }
-$('pick').onclick = () => {
+/* the same window for the tiles and for the values over the photo (photo = true), each with its own choice */
+function pickShow() {
+  if (!SCR.box) return; const ph = SCR.photo, p = ph ? photoP() : SCR.p, G = groupsOf(p, !ph); SCR.keys = G.map((x) => x.items.map((i) => i.key).join()).join();
+  pickDraw(SCR.box.querySelector('.arr'), G, { groups: G.map((x) => x.g), get: () => OPT.hidden(ph ? photoP() : SCR.p, G), set: (H) => pickSave(ph ? Object.assign({}, SCR.p, { photo: { on: OPT.keep(H, G, photoP()).on } }) : OPT.keep(H, G, SCR.p)) });
+}
+function pickOpen(photo) {
+  if (!isManager() || SCR.box) return; SCR.photo = photo;
   const ov = SCR.box = document.createElement('div'); ov.className = 'mx';
-  ov.innerHTML = '<div class="mxb" style="max-width:520px;color:var(--ink)"><div class="mxh"><b>🧩 מה להציג במוניטור</b><span style="flex:1"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div><p class="muted small" style="margin:0 0 10px">הבחירה משותפת לכל המסכים. מדד מוסתר שיוצא מהיעד עדיין מופיע בשורת ההתראות.</p><div class="arr"></div><div class="msg"></div></div>';
-  document.body.appendChild(ov); pickShow(); ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) { SCR.box = null; ov.remove(); } };
-};
+  ov.innerHTML = '<div class="mxb" style="max-width:560px;color:var(--ink)"><div class="mxh"><b>🧩 ' + (photo ? 'מה להציג על התמונה' : 'מה להציג במוניטור') + '</b><span style="flex:1"></span><button class="icon-btn" data-x aria-label="סגור">✕</button></div><p class="muted small" style="margin:0 0 10px">' + (photo ? 'הבחירה משותפת לכל המסכים, ונפרדת מהאריחים. הערכים הם משעת הצילום.' : 'הבחירה משותפת לכל המסכים. מדד מוסתר שיוצא מהיעד עדיין מופיע בשורת ההתראות.') + '</p><div class="arr"></div><div class="msg"></div></div>';
+  document.body.appendChild(ov); pickShow(); ov.onclick = (e) => { if (e.target === ov || e.target.closest('[data-x]')) pickClose(); };
+}
+function pickClose() { if (SCR.box) SCR.box.remove(); SCR.box = null; }
+$('pick').onclick = () => pickOpen(false);
 /* Eldar's plan of today per program: the plan entered in the room page (IRR.plan), else yesterday's irrigations of that program */
 function irrPlanNow() {
   const now = Date.now(), d0 = new Date().setHours(0, 0, 0, 0), today = dayKey(now), rows = [];
@@ -191,8 +245,9 @@ function draw() {
   put('ppfd', k2('PPFD', M.ppfd != null ? fmt(M.ppfd) : '—', 'µmol', M.ppfd != null ? (M.ppfdAvg != null ? 'ממוצע היום ' + fmt(M.ppfdAvg) : lOn ? '' : 'אורות כבויים') + (M.dliSrc ? ' · ' + M.dliSrc : '') : 'אין קריאה עדכנית', M.ppfd != null ? '' : 'off', '#f5c400'));
   const C = M.co2;
   put('co2', k2('CO₂', C && C.fresh ? fmt(C.v) : '—', 'ppm', C ? (C.fresh ? (C.avg != null ? 'ממוצע אור ' + fmt(C.avg) : '') + ' · Seymour' : 'לא מדווח מאז ' + hm(C.t)) : 'אין נתונים', C && C.fresh ? '' : 'off', '#94a3b8'));
-  const per = (max) => Math.ceil(out.length / Math.ceil(out.length / max)) || 1; $('kt').className = 'kt' + (out.length < 12 ? ' sub' : ''); [12, 6, 4, 2].forEach((c) => $('kt').style.setProperty('--c' + c, per(c)));
-  $('kt').innerHTML = out.join(''); pickBtn();
+  chosen(SCR.p, true).forEach((it) => out.push(moreTile(it)));                     // what was added to the first tiles
+  const many = out.length > 12, per = (max) => Math.ceil(out.length / Math.ceil(out.length / max)) || 1, top = $('kt').scrollTop; $('kt').className = 'kt' + (out.length !== 12 ? ' sub' : '') + (many ? ' many' : ''); [12, 6, 4, 2].forEach((c) => $('kt').style.setProperty('--c' + c, per(many && c === 6 ? 10 : c)));
+  $('kt').innerHTML = out.join(''); $('kt').scrollTop = top; pickBtn();
   // alerts: stations that stopped, dosing problems of the last day, the Eldar link
   ((M.st && M.st.stations) || []).filter((s) => !s.hidden && (!ROOM || String(s.room || '') === ROOM)).forEach((s) => { if (!s.last || Date.now() - Date.parse(s.last) > 20 * 60000) al.push(['w', (s.name || s.id) + ' לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : '')]); });
   (typeof ELDAR_AL !== 'undefined' ? ELDAR_AL : []).filter((x) => f && Math.abs(x.t - f.t) < 60000 && Date.now() - x.t < 12 * 3600000).forEach((x) => x.items.filter((i) => i.lvl === 'bad').slice(0, 2).forEach((i) => al.push(['', '🧪 ' + i.msg])));
@@ -207,14 +262,76 @@ function draw() {
   $('al').innerHTML = al.length || hid.length ? al.slice(0, 6).concat(hid).map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') : '<span class="ok">✓ הכול תקין</span>';
   $('up').textContent = 'עודכן ' + hm(Date.now());
 }
+const PV = { el: null, cur: null, cam: null, cams: [], L: {}, sm: {}, pk: {}, d0: 0, full: null };
 /* the photos: shown at once from the last ones kept in this screen, then the new ones */
 function showPhotos(j) {
+  PV.cams = (j.cams || []).slice(0, 2); (j.latest || []).slice(0, 2).forEach((x, i) => { if (!x || !x.b64 || !x.id) return; const im = { id: x.id, t: Date.parse(x.at) }; PV.sm[x.id] = 'data:image/jpeg;base64,' + x.b64; pvList(PV.cams[i], [im]); });
   (j.cams || []).slice(0, 2).forEach((cam, i) => { const x = (j.latest || [])[i], el = $('c' + i), age = x ? Date.now() - Date.parse(x.at) : 0;
     el.innerHTML = x && x.b64 ? '<img src="data:image/jpeg;base64,' + x.b64 + '" alt=""><div class="cap"><span>📷 ' + esc(cam) + '</span><span class="' + (age > 45 * 60000 ? 'old' : '') + '">' + hm(Date.parse(x.at)) + ' · ' + ago(Date.parse(x.at)) + '</span></div>' : '<div class="em">' + esc(cam) + ' – אין תמונה</div>'; });
+  [0, 1].forEach((i) => { const el = $('c' + i), x = (j.latest || [])[i], on = !!(x && x.b64 && x.id && PV.cams[i]); el.onclick = on ? () => pvOpen(PV.cams[i]) : null; el.onkeydown = on ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pvOpen(PV.cams[i]); } } : null;
+    if (on) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', 'הגדלת התמונה'); } else { el.removeAttribute('role'); el.removeAttribute('tabindex'); } });
   if ((j.cams || []).length < 2) $('c1').hidden = true;
 }
+/* the open photo: PV.L = the photos of the day per camera, PV.cur = the one shown. Nothing that comes later (a list, a sharper
+   version, new numbers) moves the user: a photo is put up only while PV.cur is still that photo */
+function pvList(cam, L) {
+  if (!cam) return; const by = new Map((PV.L[cam] || []).concat(L).map((x) => [x.id, x])); PV.L[cam] = [...by.values()].sort((a, b) => a.t - b.t); pvBar();
+}
+/** the photos on the bar: from 00:00 of the day it was opened (no photo yet today = the day of the newest one) to the newest */
+const pvDay = () => (PV.L[PV.cam] || []).filter((x) => x.t >= PV.d0);
+function pvOpen(cam) {
+  const L = PV.L[cam] || [], x = L[L.length - 1]; if (PV.el || !x) return; PV.cam = cam; PV.d0 = Math.min(new Date().setHours(0, 0, 0, 0), new Date(x.t).setHours(0, 0, 0, 0)); PV.back = document.activeElement;
+  const el = PV.el = document.createElement('div'); el.className = 'pv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'תמונה מוגדלת');
+  el.innerHTML = '<div class="pvt">' + PV.cams.map((c) => '<button data-cam="' + esc(c) + '">📷 ' + esc(c) + '</button>').join('') + '<span class="tm"></span><span class="hd"></span><span class="sp"></span><button data-ov>📊 נתונים</button>' + (isManager() ? '<button data-pick>🧩 מה להציג</button>' : '') + '<button data-x aria-label="סגור">✕</button></div>' +
+    '<div class="pvm"><div class="pvs"><img alt=""></div><div class="pvd"></div></div><div class="pvb"><span class="a"></span><input type="range" min="0" step="1" aria-label="שעת הצילום"><span class="b"></span></div>';
+  document.body.appendChild(el); document.body.style.overflow = 'hidden'; PV.r = el.querySelector('input'); PV.im = el.querySelector('img');
+  el.onclick = (e) => { const b = e.target.closest('button'), st = el.querySelector('.pvs'); if (e.target === PV.im) return PV.im.classList.contains('wait') && !st.classList.contains('zoom') ? null : pvZoom(e, st, PV.im); if (!b) return;
+    if (b.dataset.cam) pvCam(b.dataset.cam); else if (b.hasAttribute('data-ov')) { store.set('monOv', store.get('monOv') === false); pvData(); } else if (b.hasAttribute('data-pick')) pickOpen(true); else if (b.hasAttribute('data-x')) pvClose(); };
+  PV.r.oninput = () => pvGo(pvDay()[+PV.r.value]);
+  pvGo(x); PV.r.focus(); needAll(); pvPack(cam).then(() => PV.cams.forEach(pvPack));
+}
+function pvClose() { if (!PV.el) return; clearTimeout(PV.t1); clearTimeout(PV.t2); PV.el.remove(); PV.el = PV.cur = PV.im = PV.r = null; document.body.style.overflow = ''; if (PV.back && PV.back.focus) PV.back.focus(); drawSteer(); }
+document.addEventListener('keydown', (e) => { if (!PV.el) return; if (SCR.box) { if (e.key === 'Escape') pickClose(); return; } const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -1e9, End: 1e9 }[e.key];
+  if (e.key === 'Escape') return pvClose(); if (!d || e.ctrlKey || e.altKey || e.metaKey) return; e.preventDefault(); const L = pvDay(); pvGo(L[Math.max(0, Math.min(L.length - 1, L.indexOf(PV.cur) + d))]); });
+/** a tap zooms in at that point, another one back. The photo is letter-boxed inside its box, so the point is counted on the photo itself */
+function pvZoom(e, st, im) {
+  if (st.classList.contains('zoom')) { st.classList.remove('zoom'); im.style.width = ''; return; }
+  const r = im.getBoundingClientRect(), k = (im.naturalHeight || 3) / (im.naturalWidth || 4), w = Math.min(r.width, r.height / k), h = w * k, in01 = (v) => Math.max(0, Math.min(1, v)), fx = in01((e.clientX - r.left - (r.width - w) / 2) / w), fy = in01((e.clientY - r.top - (r.height - h) / 2) / h);
+  const W = Math.round(Math.min(Math.max(2048, st.clientWidth * 2), st.clientWidth * 4)); st.classList.add('zoom'); im.style.width = W + 'px'; st.scrollLeft = fx * W - st.clientWidth / 2; st.scrollTop = fy * W * k - st.clientHeight / 2;
+}
+/** the other camera, at the same time */
+function pvCam(cam) { const t = PV.cur.t, was = PV.cam; PV.cam = cam; const x = hpNear(pvDay(), t, Infinity); if (!x) { PV.cam = was; return; } pvGo(x); }
+function pvBar() {
+  if (!PV.el || !PV.cur) return; const L = pvDay(), i = L.findIndex((x) => x.id === PV.cur.id); if (i < 0) return; PV.cur = L[i]; PV.r.max = L.length - 1; PV.r.value = i; PV.r.setAttribute('aria-valuetext', hm(PV.cur.t)); PV.r.disabled = L.length < 2;
+  PV.el.querySelector('.pvb .a').textContent = hm(L[0].t); PV.el.querySelector('.pvb .b').textContent = hm(L[L.length - 1].t);
+}
+function pvGo(x) {
+  if (!x || !PV.el) return; PV.cur = x; clearTimeout(PV.t1); clearTimeout(PV.t2); pvBar(); const q = (s) => PV.el.querySelector(s), on = () => PV.cur && PV.cur.id === x.id, hd = (s) => { if (on()) q('.hd').textContent = s; };
+  q('.tm').textContent = (dayKey(x.t) === dayKey(Date.now()) ? '' : dm(x.t) + ' ') + hm(x.t); PV.el.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('on', b.dataset.cam === PV.cam)); pvData();
+  const put = (src, full) => { if (!on() || !src || (!full && PV.full === x.id)) return; PV.full = full ? x.id : null; PV.im.src = src; PV.im.classList.remove('wait'); };
+  PV.full = null; if (HD[x.id]) { put(HD[x.id], true); return hd('HD'); }
+  hd('טוען HD…'); const sm = PV.sm[x.id] || HP.fr[x.id];
+  if (sm) put(sm); else { PV.im.classList.add('wait'); PV.t1 = setTimeout(() => hpFrames([x.id]).then(([s]) => put(s)).catch(() => {}), 150); }   // dimmed: the photo on the screen is not of this time
+  PV.t2 = setTimeout(() => hdSrc(x.id).then((s) => { put(s, true); hd(s ? 'HD' : 'HD לא נטען'); Object.keys(HD).slice(0, -12).forEach((k) => { if (k !== x.id) delete HD[k]; }); }).catch(() => hd('HD לא נטען')), 300);
+}
+/** the small photos of the day, ready on the server: one request per camera, so dragging shows every photo at once. The ready pack
+    has only the lit hours – the night's photos and the newest ones come after it, 24 in a request, while the photo is open */
+async function pvPack(cam) {
+  if (!cam || Date.now() - (PV.pk[cam] || 0) < 15 * 60000) return; PV.pk[cam] = Date.now();
+  try { const d = dayKey(PV.d0), j = await api('action=tlpack&cam=' + encodeURIComponent(cam) + '&day=' + d); (((j.days || {})[d] || {}).frames || []).forEach((f) => { if (f.b64) HP.fr[f.id] = 'data:image/jpeg;base64,' + f.b64; });
+    if (PV.cur && PV.im.classList.contains('wait') && HP.fr[PV.cur.id]) { PV.im.src = HP.fr[PV.cur.id]; PV.im.classList.remove('wait'); }
+    const miss = (PV.L[cam] || []).filter((x) => x.t >= PV.d0 && !HP.fr[x.id]).map((x) => x.id).reverse(); for (let i = 0; i < miss.length && PV.el; i += 24) await hpFrames(miss.slice(i, i + 24)); } catch (e) { PV.pk[cam] = 0; }
+}
+/** the chosen values at the time of the photo */
+function pvData() {
+  if (!PV.el || !PV.cur) return; const box = PV.el.querySelector('.pvd'), show = store.get('monOv') !== false, t = PV.cur.t, top = box.scrollTop; PV.el.querySelector('[data-ov]').classList.toggle('on', show);
+  const L = show ? chosen(photoP(), false) : [], twin = (it) => /^(pw|st)\|/.test(it.key) || (!tileG[it.key] && L.some((x) => x !== it && x.name === it.name));   /* the same name from two places: say from where */
+  box.innerHTML = L.length ? L.map((it) => { const c = V[it.key] || {}, r = c.pts ? valueAt(it.M, c.pts, t) : null, w = it.M.hour ? '' : atWhen(it.M, r, t);
+    return '<div title="' + esc(it.src) + '"><span>' + esc(it.name) + (twin(it) ? ' <small>· ' + esc(it.src) + '</small>' : '') + '</span><b>' + (it.M.hour && r ? atWhen(it.M, r, t) : r ? fmt(r.v, it.M.d) + (it.M.unit ? ' <small>' + esc(it.M.unit) + '</small>' : '') : c.pts ? '—' : c.err ? '<small>לא נטען</small>' : '…') + (w ? '<i>' + w + '</i>' : '') + '</b></div>'; }).join('') : show ? '<span>לא נבחרו נתונים' + (isManager() ? ' – 🧩 מה להציג' : '') + '</span>' : '';
+  box.scrollTop = top;
+}
 async function photos() {
-  try { const j = await api('action=growphotos&days=1&w=1280'); M.gp = j; showPhotos(j); try { store.set('monPhotos', { at: Date.now(), j: { cams: j.cams, latest: (j.latest || []).slice(0, 2) } }); } catch (e) {} } catch (e) {}
+  try { const j = await api('action=growphotos&days=1&w=1280'); M.gp = j; PV.sm = {}; showPhotos(j); Object.keys(j.lists || {}).forEach((c) => pvList(c, j.lists[c].map((x) => ({ id: x.id, t: Date.parse(x.at) })))); if (PV.el) PV.cams.forEach(pvPack); try { store.set('monPhotos', { at: Date.now(), j: { cams: j.cams, latest: (j.latest || []).slice(0, 2) } }); } catch (e) {} } catch (e) {}
 }
 /* the screen opens at once with the numbers it showed last time (kept in this screen, up to 12 h old), then everything comes in
    together and each part is drawn as soon as it arrives – nothing waits for anything else */
@@ -254,7 +371,8 @@ async function load() {
   P(seyIn1(1, 'co2').then((P0) => { const pts = P0.filter((p) => p[1] != null && isFinite(p[1])), lp = pts[pts.length - 1]; if (!lp) { M.co2 = null; return; }
     const Lt = lightsOf(), d0 = new Date().setHours(0, 0, 0, 0), a0 = d0 + hm2min(Lt.on) * 60000, a1 = d0 + hm2min(Lt.off) * 60000, v = pts.filter((p) => p[0] >= a0 && p[0] < a1).map((p) => +p[1]);
     M.co2 = { v: +lp[1], t: lp[0], fresh: Date.now() - lp[0] < 30 * 60000, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }; }));
-  await Promise.all(L);
+  await Promise.all(L); if (SCR.box && groupsOf(SCR.photo ? photoP() : SCR.p, !SCR.photo).map((x) => x.items.map((i) => i.key).join()).join() !== SCR.keys) pickShow();   // a station that just loaded joins the open list
+  needAll();
   clearTimeout(DRAW_T); lightPick(); try { steer(); } catch (e) {} draw(); drawSteer(); snapSave();
   // the time-lapse packs are prepared on the server while this screen is open (every ~10 min)
   if (!M.tlw || Date.now() - M.tlw > 10 * 60000) { M.tlw = Date.now(); fetch(API + '?action=tlpackwarm&t=' + Date.now()).catch(() => {}); }
@@ -281,7 +399,7 @@ addEventListener('resize', () => { clearTimeout(window.__rs); window.__rs = setT
 pickBtn(); snapRestore(); load(); photos(); pickLoad();
 setInterval(() => { for (const k in MXC) delete MXC[k]; load(); }, 60000);           // the numbers every minute
 setInterval(() => { photos(); pickLoad(); }, 5 * 60000);                         // the photos (and which tiles to show) every 5 minutes
-setTimeout(() => location.reload(), 6 * 3600000);                                // a fresh page every 6 hours (new app versions too)
+const fresh = () => PV.el || SCR.box ? setTimeout(fresh, 60000) : location.reload(); setTimeout(fresh, 6 * 3600000);   // a fresh page every 6 hours (new app versions too) – not under somebody who is looking at a photo
 </script>
 </body>
 </html>

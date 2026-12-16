@@ -280,7 +280,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   let done = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (done || !had) return; done = true;
-    const busy = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    const busy = () => (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) || document.querySelector('.pv');   /* .pv = the open photo of the monitor */
     const go = () => { if (busy()) return setTimeout(go, 5000); location.reload(); };
     go();
   });
@@ -533,7 +533,7 @@ async function seyKeys(id, keys, days) {
   const j = await mxGet('sr' + id + keys + days, () => api('action=seyraw&id=' + id + '&keys=' + keys + '&days=' + Math.min(30, days)));
   if (!j.ok) throw new Error(j.error || 'Seymour'); return j.data || {};
 }
-/** the pH of the irrigation water (Seymour has no pH of the drain). A reading with no water drawn (the north, often) is drain water left in the cup – left out */
+/** the pH of the irrigation water (the drain's is drainPhOf, below). A reading with no water drawn (the north, often) is drain water left in the cup – left out */
 async function seyIrrPh(k, days) {
   const d = await seyKeys(SEY_DRAIN[k], 'irrigationCyclePH,irrigationVolume', days), vol = new Map(d.irrigationVolume || []);
   return (d.irrigationCyclePH || []).filter((p) => vol.get(p[0]) >= 0.1);
@@ -581,10 +581,11 @@ async function dliDays(dev, id, days) {
 /* what Seymour measures in every room it knows: field → [name, unit, decimals, colour, group] */
 const SEY_F = { vpd: ['VPD', 'kPa', 2, COL.vpd, 'אוויר'], t: ['טמפרטורה', '°C', 1, COL.temp, 'אוויר'], h: ['לחות', '%', 0, COL.rh, 'אוויר'], vpdLeaf: ['VPD עלה', 'kPa', 2, '#e879f9', 'אוויר'], leaf: ['טמפ׳ עלה', '°C', 1, '#e879f9', 'אוויר'], co2: ['CO₂', 'ppm', 0, '#94a3b8', 'אוויר'], ppfd: ['PPFD', 'µmol', 0, '#f5c400', 'קרינה'] };
 /** keys made on the spot: st|device|sensorId|value#|cal(1/0)  – a station sensor;  pw|device|w/t/h/v  – a station's weight / air (v = the VPD of its air);
-    sey|field|label – a room of Seymour */
+    sey|field|label – a room of Seymour;  sr|C/S/N|field – every reading (1–2 min) of Seymour's climate sensor / south drain / north drain */
 function metricOf(key, meta) {
   if (METRICS[key]) return METRICS[key];
   const p = String(key).split('|'), m = meta || {};
+  if (p[0] === 'sr') return seyRawMetric(p[1], p[2]);
   if (p[0] === 'st') return { name: m.n || ('חיישן ' + p[2]) + ' · ' + p[1], unit: m.u || '', color: m.c || COL.vpd, d: m.d != null ? +m.d : 2, load: (d) => stSensor(p[1], p[2], +p[3] || 0, d, p[4] === '1') };
   if (p[0] === 'dli') return { name: 'DLI · ' + (m.n || p[1]), unit: 'mol/m²', color: '#f5c400', d: 1, dots: true, load: (d) => dliDays(p[1], p[2], d) };
   if (p[0] === 'pw') { const n = { w: ['משקל', 'g', 0, COL.w], t: ['טמפרטורה', '°C', 1, COL.temp], h: ['לחות', '%', 0, COL.rh], v: ['VPD', 'kPa', 2, COL.vpd] }[p[2]] || ['?', '', 1, COL.w]; return { name: n[0] + ' · ' + p[1], unit: n[1], color: n[3], d: n[2], load: p[2] !== 'v' ? (d) => plantW(p[1], d, p[2])
@@ -1198,6 +1199,7 @@ async function feedPlanPush(cycle) {
 }
 PPM_ELEMS.forEach((e) => { METRICS['ppm_' + e] = { name: e + ' – דישון בפועל (אלדר)', unit: 'ppm', color: PPM_COL[e], d: e === 'N' || e === 'P' || e === 'K' || e === 'Ca' || e === 'Mg' || e === 'S' ? 0 : 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ppm[e]]) }; });
 METRICS.ppm_NH4 = { name: 'NH4 (חנקן אמוני, חלק מה-N) – דישון בפועל (אלדר)', unit: 'ppm', color: '#8ab4ff', d: 1, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ppm.NH4]) };
+METRICS.ppm_Cl = { name: 'Cl – דישון בפועל (אלדר)', unit: 'ppm', color: '#22c3e6', d: 0, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ppm.Cl]) };
 METRICS.ec_fill = { name: 'EC מילוי – נמדד באלדר', unit: 'mS/cm', color: COL.vpd, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ec]) };
 METRICS.ec_fillcalc = { name: 'EC מילוי – מחושב מהמינונים', unit: 'mS/cm', color: COL.temp, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ecCalc]) };
 METRICS.ph_fill = { name: 'pH מילוי – נמדד באלדר', unit: 'pH', color: COL.rh, d: 2, dots: true, load: async (d) => (await eldarLoad(d)).map((b) => [b.t, b.ph]) };
@@ -1478,6 +1480,91 @@ function pickDraw(el, G, o) {
   el.querySelectorAll('[data-pall]').forEach((b) => { b.onclick = () => o.set(b.dataset.pall ? {} : VIS.none(o.groups)); });
   if (f) { const n = [...el.querySelectorAll('input, button')].find((e) => JSON.stringify(e.dataset) === JSON.stringify(f)); if (n) n.focus(); }   // the list is drawn again after every press: the keyboard stays where it was
 }
+/* ---------- the monitor: every metric of the grow room, and its value at the moment of a photo ---------- */
+/* the readings of Seymour as they came (the action seymour gives 30-min averages): field → [name, unit, decimals, colour, request, dots].
+   One request brings all the fields of its kind. dots = one value per irrigation, not a continuous sensor */
+const SEY_REQ = { air: 'airTemperature,airHumidity,VPD,CO2,leafTemperature', par: 'PAR', cyc: 'runoffPH,runoffCycleEC,runoffCycleVolume,irrigationCycleEC,irrigationCyclePH,irrigationVolume,irrigationCycleMinutes', soil: 'soilMoisture,soilPoreWaterEC,soilBulkEC,soilTemperature' };
+const SEY_RAW_C = { airTemperature: ['טמפרטורה', '°C', 1, COL.temp, 'air'], airHumidity: ['לחות', '%', 0, COL.rh, 'air'], VPD: ['VPD', 'kPa', 2, COL.vpd, 'air'], leafTemperature: ['טמפ׳ עלה', '°C', 1, '#e879f9', 'air'], vpdLeaf: ['VPD עלה', 'kPa', 2, '#e879f9', 'air'], CO2: ['CO₂', 'ppm', 0, '#94a3b8', 'air'], PAR: ['PPFD', 'µmol', 0, '#f5c400', 'par'], DLI: ['DLI', 'mol', 1, '#f5c400', 'par'] };
+const SEY_RAW_D = { runoffCycleEC: ['EC נקז', 'mS', 2, COL.rh, 'cyc', 1], runoffPH: ['pH נקז', '', 2, '#e879f9', 'cyc', 1], runoffCycleVolume: ['נפח נקז', 'L', 2, '#3b8cff', 'cyc', 1], irrigationCycleEC: ['EC השקיה', 'mS', 2, COL.vpd, 'cyc', 1], irrigationCyclePH: ['pH השקיה', '', 2, '#e879f9', 'cyc', 1], irrigationVolume: ['נפח השקיה', 'L', 2, '#3b8cff', 'cyc', 1], irrigationCycleMinutes: ['דקות השקיה', 'דק׳', 1, '#3b8cff', 'cyc', 1],
+  soilMoisture: ['לחות מצע', '%', 1, COL.rh, 'soil'], soilPoreWaterEC: ['EC מי נקבוביות', 'mS', 2, COL.vpd, 'soil'], soilBulkEC: ['EC מצע כולל', 'mS', 2, COL.vpd, 'soil'], soilTemperature: ['טמפ׳ מצע', '°C', 1, COL.temp, 'soil'] };
+const num1 = (p) => p && p[1] != null && isFinite(p[1]);
+/** the pH of the drain, one per irrigation: while it drains runoffPH comes about once a minute – the last one (2 min back at most) when the cycle closed (its EC) */
+function drainPhOf(ph, cyc) { return (cyc || []).map(([t]) => { const b = (ph || []).filter((p) => num1(p) && p[1] > 0 && p[0] <= t && t - p[0] <= 2 * 60000).sort((x, y) => x[0] - y[0]).pop(); return b ? [t, b[1]] : null; }).filter(Boolean); }
+/** the readings of one field out of the answer of its request */
+function seyRawPts(f, d) {
+  if (f === 'DLI') return d.PAR || [];
+  if (f === 'runoffPH') return drainPhOf(d.runoffPH, d.runoffCycleEC);
+  if (f === 'irrigationCyclePH' || f === 'irrigationCycleEC') { const v = new Map(d.irrigationVolume || []); return (d[f] || []).filter((p) => v.get(p[0]) >= 0.1); }   // under 0.1 L = drain water left in the cup
+  if (f === 'vpdLeaf') { const A = new Map(d.airTemperature || []), H = new Map(d.airHumidity || []); return (d.leafTemperature || []).filter((p) => num1(p) && A.get(p[0]) != null && H.get(p[0]) != null).map((p) => [p[0], Math.max(0, vpdOf(p[1], 0) - vpdOf(A.get(p[0]), 0) * H.get(p[0]) / 100)]); }
+  return d[f] || [];
+}
+function seyRawMetric(dev, f) {
+  const n = (dev === 'C' ? SEY_RAW_C : SEY_RAW_D)[f], id = dev === 'C' ? SEY_CLIM : SEY_DRAIN[dev]; if (!n || !id) return null;
+  return Object.assign({ name: n[0] + (dev === 'S' ? ' דרום' : dev === 'N' ? ' צפון' : '') + ' (Seymour)', unit: n[1], d: n[2], color: n[3], dots: !!n[5], load: async (d) => seyRawPts(f, await seyKeys(id, SEY_REQ[n[4]], d)) }, f === 'DLI' ? { at: dliAt } : {});
+}
+const AT_NEAR = 10 * 60000, AT_SAME = 3 * 60000;
+/** the value of a metric at the moment t: {v, t: when it was really measured} or null = nothing was measured then.
+    Continuous = the nearest reading, near at most away (10 min). One per irrigation / fill (dots) = the last one at or before t, M.lim back at most (a day) */
+function valueAt(M, pts, t, near) {
+  if (!pts) return null; if (M.at) return M.at(pts, t, near);
+  let b = null; const max = M.dots ? M.lim || DAY : near || AT_NEAR;
+  pts.forEach((p) => { if (!num1(p)) return; const d = M.dots ? t - p[0] : Math.abs(t - p[0]); if (d >= 0 && d <= max && (!b || d < b.d)) b = { v: +p[1], t: p[0], d }; });
+  return b && { v: b.v, t: b.t };
+}
+/** the light of the 24 hours up to t – only when the sensor reported around t and the readings reach back all 24 hours */
+function dliAt(pts, t, near) { const r = valueAt({}, pts, t, near); return r && pts[0][0] <= t - DAY + 30 * 60000 && { v: dliSum(pts.filter(num1), t - DAY, t), t: r.t } || null; }
+/** the time to write next to a value: always for one per irrigation / fill, else only when it is not from the same moment ('' = the same) */
+const atWhen = (M, r, t) => !r || (!M.dots && Math.abs(r.t - t) <= AT_SAME) ? '' : (dayKey(r.t) === dayKey(t) ? '' : dm(r.t) + ' ') + hm(r.t);
+/** the dryback since the last irrigation at the moment t, the way steerNow counts it now. D = steerDays: its weights are already corrected */
+function dryAt(D, t, near) {
+  if (!D || !D.length) return null; const W = new Map(); D.slice().reverse().forEach((d) => (d.pts || []).forEach((p) => W.set(p.t, p.w)));
+  const P = [...W].sort((a, b) => a[0] - b[0]), md = (a, b) => { const v = P.filter((p) => p[0] >= a && p[0] <= b).map((p) => p[1]).sort((x, y) => x - y); return v.length ? v[v.length >> 1] : null; };
+  const S = [].concat(...D.map((d) => d.shots || [])).filter((s) => s <= t).sort((a, b) => a - b), s = S[S.length - 1], r = valueAt({}, P, t, near); if (!s || !r) return null;
+  if (t < s + 12 * 60000) return { v: 0, t: r.t };                          /* still draining */
+  const all = [].concat(...D.map((d) => d.shots || [])).filter((x) => x > s), next = Math.min(Infinity, ...all) - 60000;
+  const top = md(s + 12 * 60000, Math.min(s + 22 * 60000, next)), pk = P.filter((p) => p[0] >= s - 2 * 60000 && p[0] <= Math.min(s + 40 * 60000, next)).map((p) => p[1]), ref = top != null ? top : pk.length ? Math.max(...pk) : null;
+  const d = D.find((x) => t > x.L0 && t < x.L0 + 45 * 60000 && s < x.L0 - 2 * 3600000);   /* the lights just went on: the temperature moves the scale – the weight before it */
+  const w = (d && md(d.L0 - 30 * 60000, d.L0 - 1)) || md(t - 16 * 60000, t) || r.v;
+  return ref ? { v: Math.max(0, (ref - w) / ref * 100), t: r.t } : null;
+}
+/** the metrics the monitor can add to its first tiles, in groups: [{g, name, col, opt: 1, items: [{key, name, src, M, days}]}].
+    S = the stations of the room; keep = keys chosen before: a sensor that went silent stays in the list */
+function monGroups(S, keep) {
+  const G = [], grp = (g, name, col, items) => { if (items.length) G.push({ g, name, col, opt: 1, items: items.filter((i) => i.M) }); }, sr = (dev, f, side) => { const n = (dev === 'C' ? SEY_RAW_C : SEY_RAW_D)[f]; return { key: 'sr|' + dev + '|' + f, name: n[0] + (side || ''), src: 'Seymour', M: metricOf('sr|' + dev + '|' + f) }; };
+  grp('seyC', 'אקלים וקרינה · Seymour', COL.vpd, ['airTemperature', 'airHumidity', 'VPD', 'leafTemperature', 'vpdLeaf', 'PAR', 'DLI'].map((f) => sr('C', f)).concat([{ key: 'br', name: 'כחול : אדום', src: 'Seymour', M: METRICS.br }]));
+  grp('seyS', 'נקז דרום · Seymour', '#d89a5b', Object.keys(SEY_RAW_D).map((f) => sr('S', f, ' דרום')));
+  grp('seyN', 'נקז צפון · Seymour', '#22c3e6', Object.keys(SEY_RAW_D).map((f) => sr('N', f, ' צפון')));
+  const own = [], ec = typeof STEER_EC !== 'undefined' ? STEER_EC : { ids: [] }, scale = (id) => (SCALES.find((x) => x[0] === id) || [])[1], put = (key, name, src, M) => { if (!own.some((i) => i.key === key)) own.push({ key, name, src, M }); };
+  const sens = (s, id, src) => { const sub = s.id === ec.dev && ec.ids.includes(+id), def = sub ? [['EC מצע ' + id, 0, 'mS', 2, '', true], ['טמפ׳ מצע ' + id, 1, '°C', 1]] : String(id) === '1' ? [['PPFD', 0, 'µmol', 0], ['LUX', 1, 'lux', 0]] : (RM_SENSOR[id] || [['מכשיר ' + id, 0, '', 2]]).map((x) => [x[0] + (x[5] ? ' ' + id : ''), x[1], x[2], x[3], '', x[5]]);
+    def.forEach(([n, i, u, d, , isEc]) => { const cal = isEc && (s.cal || {})[id], M = metricOf('st|' + s.id + '|' + id + '|' + i + '|' + (cal ? 1 : 0), { n: n + ' · ' + src, u: isEc && !cal && !sub ? 'גולמי' : u, d, c: i || !isEc ? COL.temp : COL.vpd }), load = M.load;
+      put('st|' + s.id + '|' + id + '|' + i, n, src, sub && !i ? Object.assign({}, M, { load: async (dd) => (await load(dd)).filter((p) => p[1] > 0.05) }) : M); }); };   /* 0 = the sensor did not answer (as on the crop-steering chart) */
+  (S || []).forEach((s) => { const src = scale(s.id) || s.name || s.id, light = /^PAR/i.test(s.id);
+    if (s.w != null || scale(s.id)) put('pw|' + s.id + '|w', 'משקל', src, metricOf('pw|' + s.id + '|w'));
+    if (s.t != null) [['t', 'טמפרטורה'], ['h', 'לחות'], ['v', 'VPD']].forEach(([k, n]) => put('pw|' + s.id + '|' + k, n, 'תחנת ' + src, metricOf('pw|' + s.id + '|' + k)));
+    const ids = Object.keys(s.sensors || {}); (ids.length || !light ? ids : ['1']).sort((a, b) => a - b).forEach((id) => sens(s, id, src)); });
+  (keep || []).forEach((k) => { const p = k.split('|'), s = (S || []).find((x) => x.id === p[1]) || { id: p[1] }; if (own.some((i) => i.key === k)) return; const src = scale(p[1]) || s.name || p[1];
+    if (p[0] === 'st') sens(s, p[2], src); else if (p[0] === 'pw') put(k, { w: 'משקל', t: 'טמפרטורה', h: 'לחות', v: 'VPD' }[p[2]] || k, src, metricOf(k)); });
+  grp('own', 'התחנות שלנו', COL.w, own);
+  const F = 4 * DAY, fill = (k, name) => ({ key: k, name, src: 'אלדר · מילוי', days: 4, M: Object.assign({}, METRICS[k], { lim: F }) });   /* a tank is filled once in 1–3 days */
+  grp('fill', 'מילוי המיכל · אלדר', '#9d8cff', [Object.assign(fill('ec_fillcalc', 'EC מילוי מחושב'), { M: Object.assign({}, METRICS.ec_fillcalc, { lim: F, unit: 'mS' }) })].concat(PPM_ELEMS.filter((e) => e !== 'Fe').map((e) => fill('ppm_' + e, e + ' מילוי')), [fill('ppm_NH4', 'NH4 מילוי')]));
+  const ev = async (d) => { const j = await mxGet('eldar' + d, () => api('action=eldar&days=' + d)); return (j.events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => [Date.parse(e.at), +e.water]).sort((a, b) => a[0] - b[0]); };
+  const pot = (v) => v * 1e6 / (IRR.pots || 1), day = (f) => (pts, t) => { const L = pts.filter((p) => p[0] <= t && p[0] >= new Date(t).setHours(0, 0, 0, 0)); return L.length ? { v: f(L), t: L[L.length - 1][0] } : null; };
+  const el = (k, name, unit, d, x) => ({ key: 'el|' + k, name, src: 'אלדר', M: Object.assign({ name, unit, d, color: COL.irr, dots: true, load: ev }, x) });
+  grp('elirr', 'השקיה · אלדר', COL.irr, [el('water', 'מים בהשקיה', 'L', 0, { load: async (d) => (await ev(d)).map((p) => [p[0], p[1] * 1000]) }), el('pot', 'מים לעציץ בהשקיה', 'מ״ל', 0, { load: async (d) => (await ev(d)).map((p) => [p[0], pot(p[1])]) }),
+    el('n', 'השקיות היום', '', 0, { at: day((L) => L.length) }), el('day', 'מים לעציץ היום', 'ל׳', 2, { at: day((L) => L.reduce((s, p) => s + pot(p[1]) / 1000, 0)) }),
+    { key: 'irr_ret', name: 'נשאר במצע', src: 'משקל ÷ אלדר', M: METRICS.irr_ret }, { key: 'irr_drain', name: 'נקז משוער', src: 'משקל ÷ אלדר', M: METRICS.irr_drain }]);
+  return G;
+}
+/* metrics that are OFF until somebody picks them (groups with opt). The kept choice: hide = the first tiles that were taken off
+   (absent = shown, as always), on = the others that were picked (absent = off). VIS and pickDraw work on one map of what is hidden: */
+const OPT = {
+  hidden(p, G) { const H = Object.assign({}, p.hide), on = p.on || {}; G.forEach((x) => { if (x.opt) x.items.forEach((i) => { if (!on[i.key]) H[x.g + '|' + i.key] = true; }); }); return H; },
+  /** back to what is kept. A chosen metric that is not in the list now (its station did not load) stays chosen – unless everything was taken off */
+  keep(H, G, p) { const hide = {}, on = {}, opt = G.filter((x) => x.opt), here = new Set([].concat(...opt.map((x) => x.items.map((i) => i.key)))), isOpt = (k) => opt.some((x) => k === x.g || k.startsWith(x.g + '|'));
+    const none = G.every((x) => H[x.g]); Object.keys(H).forEach((k) => { if (H[k] && !isOpt(k)) hide[k] = true; });
+    Object.keys(p.on || {}).forEach((k) => { if (!here.has(k) && !none) on[k] = true; }); opt.forEach((x) => x.items.forEach((i) => { if (VIS.shown(H, x.g, i.key)) on[i.key] = true; }));
+    return Object.assign({}, p, { hide, on }); },
+};
 /* a floating shortcut to the monitor screen on every page (not on the monitor itself); on the side away from the working hand */
 function monFab() {
   if (/monitor\.html$/.test(location.pathname) || !document.body) return;
@@ -1496,7 +1583,11 @@ function i18nRun(D) {
   D = Object.assign({ 'במקום': 'instead of', 'אינדור': 'Indoor', 'בבוקר': 'in the morning', 'בערב': 'in the evening', 'העציץ שעל': 'the pot on', 'במגש סימור יש': 'the Seymour tray has', 'סימור': 'Seymour', 'להפעיל': 'run', 'בהפרש': 'spaced', 'להוסיף': 'add', 'שלי': 'my', 'היעד': 'target', 'גיורא': 'Giora', 'אליאור': 'Elior', 'עוז': 'Oz', 'אין קשר': 'No contact',
     'חיפוש מדד: VPD, לחות, נקז, EC…': 'Search a metric: VPD, humidity, drain, EC…', 'חיפוש מדד': 'Search a metric', 'ניקוי החיפוש': 'Clear the search', 'טוען מדדים נוספים…': 'Loading more metrics…', 'לא נמצא מדד בשם הזה': 'No metric with this name', 'אין נתון': 'no reading', 'לא עדכני': 'not current', 'נמדד': 'measured', 'לא מדווח מאז': 'not reporting since', 'זמן המדידה לא ידוע': 'time of reading unknown', 'מהמינונים': 'from the doses', 'מחושב': 'calculated', 'משרשה': 'Rooting room',
     'הכול': 'All', 'כלום': 'None', 'להזיז · סימון = מוצג. הסידור שלך בלבד – כל משתמש מסדר לעצמו, והוא נשמר גם בטלפון אחר שתיכנס ממנו.': 'move · ticked = shown. Your own arrangement only – every user has one, and it is kept for the next phone you sign in from.',
-    'כל המדדים מוסתרים. לבחירה: 🧩 סידור': 'All the metrics are hidden. To choose: 🧩 Layout', 'מה להציג במוניטור': 'What the monitor shows', 'הבחירה משותפת לכל המסכים. מדד מוסתר שיוצא מהיעד עדיין מופיע בשורת ההתראות.': 'One choice for all the screens. A hidden metric that leaves its target still shows in the alert line.', 'נשמר לכל המסכים': 'Saved for all the screens', 'האריח מוסתר': 'hidden tile', 'השקיה וייבוש': 'Irrigation and dryback' }, D);
+    'כל המדדים מוסתרים. לבחירה: 🧩 סידור': 'All the metrics are hidden. To choose: 🧩 Layout', 'מה להציג במוניטור': 'What the monitor shows', 'הבחירה משותפת לכל המסכים. מדד מוסתר שיוצא מהיעד עדיין מופיע בשורת ההתראות.': 'One choice for all the screens. A hidden metric that leaves its target still shows in the alert line.', 'נשמר לכל המסכים': 'Saved for all the screens', 'האריח מוסתר': 'hidden tile', 'השקיה וייבוש': 'Irrigation and dryback',
+    'מה להציג על התמונה': 'What to show on the photo', 'הבחירה משותפת לכל המסכים, ונפרדת מהאריחים. הערכים הם משעת הצילום.': 'One choice for all the screens, apart from the tiles. The values are from the time of the photo.', 'לא נבחרו נתונים': 'No values chosen', 'מה להציג': 'What to show', 'נתונים': 'Values', 'טוען HD': 'Loading HD', 'HD לא נטען': 'HD did not load', 'לא נטען': 'not loaded', 'אין נתון': 'no reading', 'לא מדווח': 'not reporting', 'מאז': 'since', 'הגדלת התמונה': 'Enlarge the photo', 'תמונה מוגדלת': 'Enlarged photo', 'שעת הצילום': 'Time of the photo',
+    'ממוצע התחנה ו-Seymour': 'average of the station and Seymour', 'החיישן שלנו, ובלעדיו Seymour': 'our sensor, without it Seymour', 'אקלים וקרינה': 'Climate and light', 'נקז דרום': 'South drain', 'נקז צפון': 'North drain', 'התחנות שלנו': 'Our stations', 'מילוי המיכל': 'Tank fill', 'אלדר': 'Eldar', 'אלדר, מהמינונים': 'Eldar, from the doses', 'דרום': 'south', 'צפון': 'north', 'תחנת': 'station', 'משקל 1': 'Scale 1', 'משקל 2': 'Scale 2', 'קרינה שלי': 'my light sensor',
+    'טמפ׳ עלה': 'Leaf temp', 'VPD עלה': 'Leaf VPD', 'כחול : אדום': 'Blue : red', 'EC נקז': 'Drain EC', 'pH נקז': 'Drain pH', 'נפח נקז': 'Drain volume', 'EC השקיה': 'Irrigation EC', 'pH השקיה': 'Irrigation pH', 'נפח השקיה': 'Irrigation volume', 'דקות השקיה': 'Irrigation minutes', 'לחות מצע': 'Substrate moisture', 'EC מי נקבוביות': 'Pore-water EC', 'EC מצע כולל': 'Substrate bulk EC', 'EC מצע': 'Substrate EC', 'טמפ׳ מצע': 'Substrate temp', 'מכשיר': 'device', 'גולמי': 'raw', 'דק׳': 'min',
+    'EC מילוי מחושב': 'Fill EC calculated', 'מילוי': 'fill', 'מים בהשקיה': 'Water per irrigation', 'מים לעציץ בהשקיה': 'Water per pot, last irrigation', 'השקיות היום': 'Irrigations today', 'מים לעציץ היום': 'Water per pot today', 'נשאר במצע': 'Stayed in the substrate', 'נקז משוער': 'Estimated drain', 'מ״ל': 'ml', 'ל׳': 'L' }, D);
   const esc2 = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), keys = Object.keys(D).sort((a, b) => b.length - a.length).map(esc2);
   const re = new RegExp('(?<![\\u05D0-\\u05EA])(' + keys.join('|') + ')(?![\\u05D0-\\u05EA])', 'g'), he = /[\u05D0-\u05EA]/;
   const tr = (s) => s && he.test(s) ? s.replace(re, (m) => D[m]) : s;
