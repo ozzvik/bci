@@ -196,16 +196,18 @@ async function tlTry(fn, say) {
     }
   }
 }
+/* texts that are not on the page itself (drawn on a photo, a notification), where the page's translator does not reach */
+const trEn = (s) => window.i18nTr ? window.i18nTr(s) : s;
 /* Background Fetch (Chrome on Android): the photos come down as a download of the phone – it goes on when the app is closed, and
    the service worker puts them in the phone's store. null = not available here (the usual way is used) */
 async function bgFrames(all, need, w, say) {
   let reg = null; try { reg = 'serviceWorker' in navigator ? await Promise.race([navigator.serviceWorker.ready, new Promise((ok) => setTimeout(() => ok(null), 3000))]) : null; } catch (e) {}
   if (!reg || !reg.backgroundFetch) return null;
   let h = 0; all.slice().sort().join(',').split('').forEach((c) => { h = (h * 31 + c.charCodeAt(0)) | 0; });
-  const id = 'tl-' + w + '-' + all.length + '-' + (h >>> 0).toString(36);
+  const id = 'tl-' + w + '-' + all.length + '-' + (h >>> 0).toString(36) + (APP_LANG === 'en' ? '-en' : '');   // the service worker names the download in this language
   let bf = await reg.backgroundFetch.get(id).catch(() => null);
   if (!bf) { const urls = []; for (let i = 0; i < need.length; i += 12) urls.push(API + '?action=tlframes&w=' + w + '&ids=' + need.slice(i, i + 12).join(','));
-    try { bf = await reg.backgroundFetch.fetch(id, urls, { title: '🎞 טוען טיימלאפס – ' + need.length + ' תמונות', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }); } catch (e) { return null; } }
+    try { bf = await reg.backgroundFetch.fetch(id, urls, { title: trEn('🎞 טוען טיימלאפס – ' + need.length + ' תמונות'), icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }); } catch (e) { return null; } }
   return new Promise((done) => {
     let last = 0, lastT = Date.now(), over = false;
     const fin = (r) => { if (over) return; over = true; clearInterval(iv); navigator.serviceWorker.removeEventListener('message', onMsg); setTimeout(() => done(r), 600); };
@@ -414,7 +416,7 @@ async function loadTl() {
     $('tMsg').textContent = S.tl.length + ' תמונות · ' + dm(S.tl[0].p.t) + ' – ' + dm(S.tl[S.tl.length - 1].p.t) + ' · ' + (S.tl.length / +$('tFps').value).toFixed(1) + ' שניות' + (note.length ? ' · ' + note.join(' · ') : '');
     S.k = 0; S.pos = 0; drawTl(); play(); store.set('tlPending', null);
     // finished while the app was in the background: a notification (tapping it opens the app)
-    if (document.hidden) try { if (window.Notification && Notification.permission === 'granted') { const n = new Notification('🎞 הטיימלאפס מוכן', { body: S.tl.length + ' תמונות · ' + dm(S.tl[0].p.t) + ' – ' + dm(S.tl[S.tl.length - 1].p.t), icon: 'icon-192.png', tag: 'tl' }); n.onclick = () => { window.focus(); n.close(); }; } } catch (e) {}
+    if (document.hidden) try { if (window.Notification && Notification.permission === 'granted') { const n = new Notification(trEn('🎞 הטיימלאפס מוכן'), { body: S.tl.length + trEn(' תמונות · ') + dm(S.tl[0].p.t) + ' – ' + dm(S.tl[S.tl.length - 1].p.t), icon: 'icon-192.png', tag: 'tl' }); n.onclick = () => { window.focus(); n.close(); }; } } catch (e) {}
   } catch (e) { err(e); $('tMsg').textContent = ''; }
 }
 const rr = (x, a, b, w, h, r) => { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); };
@@ -439,9 +441,9 @@ function drawTl(target) {
   if (f.cam) { const fc = Math.max(11, Math.round(W / 42)), t = '📷 ' + f.cam; x.font = '700 ' + fc + 'px Heebo, sans-serif'; const tw = x.measureText(t).width; rr(x, fc * .6, fc * .6, tw + fc, fc * 1.6, fc * .5); x.fillStyle = 'rgba(10,14,20,.65)'; x.fill(); x.fillStyle = '#fff'; x.textAlign = 'left'; x.direction = 'ltr'; x.textBaseline = 'middle'; x.fillText(t, fc * 1.1, fc * 1.4); x.textBaseline = 'alphabetic'; }
   const E = $('tData').checked ? f.env : null, bh = E ? fs * 4.4 : fs * 2.6;
   const g = x.createLinearGradient(0, H - bh, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.35, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,.8)'); x.fillStyle = g; x.fillRect(0, H - bh, W, bh);
-  x.fillStyle = '#fff'; x.font = '700 ' + fs + 'px Heebo, sans-serif'; x.textAlign = 'right'; x.direction = 'rtl'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#fff'; x.font = '700 ' + fs + 'px Heebo, sans-serif'; x.textAlign = 'right'; x.direction = APP_LANG === 'en' ? 'ltr' : 'rtl'; x.textBaseline = 'alphabetic';
   const line1 = dm(f.p.t) + ' · ' + hm(f.p.t) + (E && E.po ? ' · ' + phaseText(E.po) : (cycleDay(cycle, f.p.t) ? ' · יום ' + cycleDay(cycle, f.p.t) : ''));
-  x.fillText(line1, W - pad, E ? H - fs * 2.15 : H - pad);
+  x.fillText(trEn(line1), W - pad, E ? H - fs * 2.15 : H - pad);
   if (E) {
     const a = E.a, ph = E.po && E.po.ph, items = [
       ['°C', a ? fmt(a.temp, 1) : '—', a && ph ? band(a.temp, ph.temp, 1.5) : ''],

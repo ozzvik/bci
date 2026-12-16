@@ -824,7 +824,7 @@ function tileLabel(el) { const l = el.querySelector('.l'); return l ? l.textCont
 function chartify(root) {
   (root || document).querySelectorAll('.tile:not([data-chart]):not([data-nochart]), .k:not([data-m]):not([data-chart]):not([data-nochart])').forEach((el) => {
     if (el.closest('[data-nochart]')) { el.dataset.nochart = '1'; return; }
-    const k = TILE_CHART[tileLabel(el)]; if (!k) { el.dataset.nochart = '1'; return; }
+    const l = tileLabel(el), tr = window.i18nTr, k = TILE_CHART[l] || (tr && TILE_CHART[Object.keys(TILE_CHART).find((x) => tr(x) === l)]); if (!k) { el.dataset.nochart = '1'; return; }
     el.dataset.chart = k;
   });
   (root || document).querySelectorAll('[data-chart]').forEach((el) => { if (!el.classList.contains('chartable')) { el.classList.add('chartable'); el.setAttribute('role', 'button'); el.title = 'גרף מורחב'; } });
@@ -1588,14 +1588,20 @@ function i18nRun(D) {
     'ממוצע התחנה ו-Seymour': 'average of the station and Seymour', 'החיישן שלנו, ובלעדיו Seymour': 'our sensor, without it Seymour', 'אקלים וקרינה': 'Climate and light', 'נקז דרום': 'South drain', 'נקז צפון': 'North drain', 'התחנות שלנו': 'Our stations', 'מילוי המיכל': 'Tank fill', 'אלדר': 'Eldar', 'אלדר, מהמינונים': 'Eldar, from the doses', 'דרום': 'south', 'צפון': 'north', 'תחנת': 'station', 'משקל 1': 'Scale 1', 'משקל 2': 'Scale 2', 'קרינה שלי': 'my light sensor',
     'טמפ׳ עלה': 'Leaf temp', 'VPD עלה': 'Leaf VPD', 'כחול : אדום': 'Blue : red', 'EC נקז': 'Drain EC', 'pH נקז': 'Drain pH', 'נפח נקז': 'Drain volume', 'EC השקיה': 'Irrigation EC', 'pH השקיה': 'Irrigation pH', 'נפח השקיה': 'Irrigation volume', 'דקות השקיה': 'Irrigation minutes', 'לחות מצע': 'Substrate moisture', 'EC מי נקבוביות': 'Pore-water EC', 'EC מצע כולל': 'Substrate bulk EC', 'EC מצע': 'Substrate EC', 'טמפ׳ מצע': 'Substrate temp', 'מכשיר': 'device', 'גולמי': 'raw', 'דק׳': 'min',
     'EC מילוי מחושב': 'Fill EC calculated', 'מילוי': 'fill', 'מים בהשקיה': 'Water per irrigation', 'מים לעציץ בהשקיה': 'Water per pot, last irrigation', 'השקיות היום': 'Irrigations today', 'מים לעציץ היום': 'Water per pot today', 'נשאר במצע': 'Stayed in the substrate', 'נקז משוער': 'Estimated drain', 'מ״ל': 'ml', 'ל׳': 'L' }, D);
-  const esc2 = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), keys = Object.keys(D).sort((a, b) => b.length - a.length).map(esc2);
-  const re = new RegExp('(?<![\\u05D0-\\u05EA])(' + keys.join('|') + ')(?![\\u05D0-\\u05EA])', 'g'), he = /[\u05D0-\u05EA]/;
+  /* a key that begins / ends with a Hebrew letter is a whole word (one that begins with a comma may come right after a word); one letter: not in an abbreviation (ד׳) */
+  const he = /[\u05D0-\u05EA]/, H = '\\u05D0-\\u05EA', Q = '׳״\'', keys = Object.keys(D).sort((a, b) => b.length - a.length), any = (K) => K.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (k.length < 2 ? '(?![' + H + Q + '])' : he.test(k[k.length - 1]) ? '(?![' + H + '])' : '')).join('|') || '(?!)';
+  const re = new RegExp('(?<![' + H + '])(?:' + any(keys.filter((k) => he.test(k[0]) && k.length > 1)) + ')|(?<![' + H + Q + '"])(?:' + any(keys.filter((k) => k.length < 2)) + ')|' + any(keys.filter((k) => !he.test(k[0]))), 'g');
   const tr = (s) => s && he.test(s) ? s.replace(re, (m) => D[m]) : s;
-  const fix = (n) => { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || p.isContentEditable || (p.closest && p.closest('[data-noi18n]'))) return; const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; };
+  const fix = (n) => { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || p.isContentEditable || (p.closest && p.closest('[data-noi18n]'))) return; const v = tr(n.nodeValue); if (v === n.nodeValue) return;
+    if (p.nodeName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', p.value);   /* the value that is saved stays as it was, only what is shown changes */
+    n.nodeValue = v; };
+  const attr = (el, a) => { const v = el.getAttribute && el.getAttribute(a), t = tr(v); if (t !== v) el.setAttribute(a, t); }, ATTR = ['placeholder', 'title', 'aria-label'];
   const walk = (root) => { if (root.nodeType === 3) return fix(root); const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) fix(n);
-    (root.querySelectorAll ? [root, ...root.querySelectorAll('[placeholder],[title],[aria-label]')] : []).forEach((el) => ['placeholder', 'title', 'aria-label'].forEach((a) => { const v = el.getAttribute && el.getAttribute(a); if (v && he.test(v)) el.setAttribute(a, tr(v)); })); };
+    (root.querySelectorAll ? [root, ...root.querySelectorAll('[placeholder],[title],[aria-label]')] : []).forEach((el) => ATTR.forEach((a) => attr(el, a))); };
   walk(document.body); document.title = tr(document.title);
-  new MutationObserver((ms) => ms.forEach((m) => { if (m.type === 'characterData') fix(m.target); else m.addedNodes.forEach(walk); })).observe(document.body, { childList: true, subtree: true, characterData: true });
+  const mo = new MutationObserver((ms) => ms.forEach((m) => { if (m.type === 'characterData') fix(m.target); else if (m.type === 'attributes') attr(m.target, m.attributeName); else m.addedNodes.forEach(walk); }));
+  mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR });
+  const tt = document.querySelector('title'); if (tt) mo.observe(tt, { childList: true });   /* a page that names itself later */
   ['alert', 'confirm', 'prompt'].forEach((f) => { const o = window[f].bind(window); window[f] = (msg, ...r) => o(tr(String(msg == null ? '' : msg)), ...r); });
   window.i18nTr = tr;
 }

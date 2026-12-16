@@ -23,7 +23,7 @@ async function bgStore(reg) {
   return n;
 }
 const bgTell = async (msg) => (await self.clients.matchAll({ includeUncontrolled: true })).forEach((c) => c.postMessage(msg));
-self.addEventListener('backgroundfetchsuccess', (e) => { e.waitUntil((async () => { const n = await bgStore(e.registration); try { await e.updateUI({ title: '🎞 תמונות הטיימלאפס ירדו (' + n + ') – לחץ לפתיחה' }); } catch (x) {} await bgTell({ tl: 'done', id: e.registration.id, n }); })()); });
-self.addEventListener('backgroundfetchfail', (e) => { e.waitUntil((async () => { const n = await bgStore(e.registration); try { await e.updateUI({ title: 'הורדת הטיימלאפס לא הושלמה – ' + n + ' תמונות נשמרו' }); } catch (x) {} await bgTell({ tl: 'fail', id: e.registration.id, n }); })()); });
+self.addEventListener('backgroundfetchsuccess', (e) => { e.waitUntil((async () => { const n = await bgStore(e.registration); try { await e.updateUI({ title: /-en$/.test(e.registration.id) ? '🎞 Time-lapse photos downloaded (' + n + ') – tap to open' : '🎞 תמונות הטיימלאפס ירדו (' + n + ') – לחץ לפתיחה' }); } catch (x) {} await bgTell({ tl: 'done', id: e.registration.id, n }); })()); });
+self.addEventListener('backgroundfetchfail', (e) => { e.waitUntil((async () => { const n = await bgStore(e.registration); try { await e.updateUI({ title: /-en$/.test(e.registration.id) ? 'The time-lapse download did not finish – ' + n + ' photos kept' : 'הורדת הטיימלאפס לא הושלמה – ' + n + ' תמונות נשמרו' }); } catch (x) {} await bgTell({ tl: 'fail', id: e.registration.id, n }); })()); });
 self.addEventListener('backgroundfetchabort', (e) => { e.waitUntil(bgTell({ tl: 'fail', id: e.registration.id, n: 0 })); });
 self.addEventListener('backgroundfetchclick', (e) => { e.waitUntil(self.clients.openWindow('photos.html')); });
