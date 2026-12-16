@@ -1565,6 +1565,6 @@ function roomMapSvg(L, o) {
 /* a room's layout: kept in the phone, the newest from the server behind it; none yet → null */
 async function layoutGet(room, fresh) {
   const k = 'ly.' + room, c = store.get(k);
-  if (c !== null && c !== undefined && !fresh) { api('action=roomlayout&r=' + encodeURIComponent(room)).then((j) => store.set(k, j.layout || 0)).catch(() => {}); return c || null; }
+  if (c && !fresh) {   /* a kept "no drawing" is asked again: it may have been drawn since, on another phone */ api('action=roomlayout&r=' + encodeURIComponent(room)).then((j) => store.set(k, j.layout || 0)).catch(() => {}); return c; }
   const j = await api('action=roomlayout&r=' + encodeURIComponent(room)); store.set(k, j.layout || 0); return j.layout || null;
 }

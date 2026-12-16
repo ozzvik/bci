@@ -169,10 +169,20 @@ $('alarmLink').onclick = async (e) => {
   document.querySelectorAll('.more a').forEach((a) => { const k = area[a.getAttribute('href')]; if (k && !canOpen(k)) a.hidden = true; }); }
 const ROOMS_OK = canOpen('batch');
 if (ROOMS_OK) metricSearch($('search'), { steer: (r) => { location.href = 'room.html?r=' + encodeURIComponent(r) + '#steer'; } });
+/* what is saved: the rooms as they are on the server now, with only the changes made in this editor (was = the list it opened with).
+   A list kept in the phone may be old, so a room it does not know is never dropped. */
+function roomsMerge(now, was, L) {
+  const old = {}, out = now.map((r) => ({ id: r.id, type: r.type, at: r.at })); was.forEach((r) => { old[r.id] = r.type; });
+  const has = new Set(L.map((r) => r.id));
+  L.forEach((r) => { if (!r.type || old[r.id] === r.type) return; const x = out.find((o) => o.id === r.id); if (x) { x.type = r.type; delete x.at; } else out.push({ id: r.id, type: r.type }); });
+  return out.filter((r) => !(r.id in old) || has.has(r.id));
+}
+let RM_AT = 0;                                             // when the rooms were saved here: an answer asked for before that is old
 /* ⚙ rooms: add a room, choose what each room is, remove an empty one */
 $('roomsEdit').onclick = () => {
   const st = {}; ((ST && ST.stations) || []).forEach((x) => { if (x.room) st[x.room] = (st[x.room] || 0) + 1; });
   let L = [...new Set(Object.keys(st).concat(RM.map((x) => x.id)))].sort((a, b) => a.localeCompare(b, 'he', { numeric: true })).map((id) => ({ id, type: roomType(id), n: st[id] || 0 }));
+  const was = L.map((r) => ({ id: r.id, type: r.type }));
   const box = document.createElement('div'); box.className = 'sheet'; box.style.cssText = 'position:fixed;inset:0;z-index:70;background:#0009;display:flex;align-items:flex-end;justify-content:center';
   const opts = (t) => Object.entries(ROOM_T).map(([k, v]) => '<option value="' + k + '"' + (k === t ? ' selected' : '') + '>' + v[0] + ' ' + v[1] + '</option>').join('');
   const draw = () => { box.innerHTML = '<div class="card" style="width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px;max-height:88vh;overflow:auto"><h3 style="margin:0 0 4px">⚙ חדרים</h3><p class="muted small" style="margin:0 0 10px">לכל חדר – מה הוא. חדר חדש מופיע מיד בדף הבית; תחנות משייכים אליו בלחיצה ארוכה על התחנה.</p>' +
@@ -181,10 +191,12 @@ $('roomsEdit').onclick = () => {
     '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" id="rmSave" style="flex:1;justify-content:center">שמור</button><button class="btn" id="rmX" style="flex:1;justify-content:center">ביטול</button></div><div class="msg" id="rmMsg"></div></div>';
     box.querySelectorAll('select[data-i]').forEach((x) => { x.onchange = () => { L[+x.dataset.i].type = x.value; }; });
     box.querySelectorAll('[data-del]').forEach((x) => { x.onclick = () => { L.splice(+x.dataset.del, 1); draw(); }; });
-    box.querySelector('#rmAdd').onclick = () => { const v = box.querySelector('#rmNew').value.trim(); if (!v) return; if (L.some((r) => r.id === v)) { box.querySelector('#rmMsg').textContent = 'כבר יש חדר בשם הזה'; return; } L.push({ id: v.slice(0, 40), type: box.querySelector('#rmNewT').value, n: 0 }); draw(); };
+    const add = () => { const v = box.querySelector('#rmNew').value.trim().slice(0, 40).trim(); if (!v) return true; if (L.some((r) => r.id === v)) { box.querySelector('#rmMsg').textContent = 'כבר יש חדר בשם הזה'; return false; } L.push({ id: v, type: box.querySelector('#rmNewT').value, n: 0 }); draw(); return true; };
+    box.querySelector('#rmAdd').onclick = add;
     box.querySelector('#rmX').onclick = () => box.remove();
-    box.querySelector('#rmSave').onclick = async () => { const b = box.querySelector('#rmSave'); b.disabled = true;
-      try { const j = await apiPost({ action: 'rooms', rooms: L.filter((r) => r.type).map((r) => ({ id: r.id, type: r.type })) }); if (!j.ok) throw new Error(j.error || 'שגיאה'); RM = j.rooms; store.set('roomsReg', RM); box.remove(); render(); }
+    box.querySelector('#rmSave').onclick = async () => { if (!add()) return;   // a name typed without ➕ is added too
+      const b = box.querySelector('#rmSave'); b.disabled = true; box.querySelector('#rmMsg').textContent = 'שומר…';
+      try { const now = (await api('action=rooms')).rooms || [], j = await apiPost({ action: 'rooms', rooms: roomsMerge(now, was, L) }); RM = j.rooms; RM_AT = Date.now(); store.set('roomsReg', RM); store.set('rooms', j); box.remove(); render(); }
       catch (e) { b.disabled = false; box.querySelector('#rmMsg').textContent = 'לא נשמר – ' + e.message; } };
   };
   box.onclick = (e) => { if (e.target === box) box.remove(); };
@@ -196,11 +208,11 @@ async function lampLine() {
   $('lampNow').innerHTML = L.map((x) => '<a href="mothers.html?v=room#lamp-' + esc(x.id) + '">💡 <span>' + esc(x.name) + '</span>' + (x.on ? '<b>' + x.out + '</b>' : '<span class="g">אין קשר</span><span class="g">יעד</span><b>' + x.pct + '</b>') + '<span class="g">‹</span></a>').join('');
 }
 async function loadAll() {
-  lampLine();
+  const t0 = Date.now(); lampLine();
   $('refresh').classList.add('spin');
   const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
   await Promise.all([cached('stations', 'action=stations', (j) => { ST = j; render(); alerts(); }, err), cached('grow1', 'action=grow&days=1', (j) => { GR = j; store.set('cycle', j.cycle); render(); alerts(); }, () => { if (!GR) { GR = { points: [] }; render(); } }),
-    cached('hub', 'action=hub', (j) => { HUB = j; alerts(); }, () => {}), cached('rooms', 'action=rooms', (j) => { RM = j.rooms || []; store.set('roomsReg', RM); render(); }, () => {}), cached('feedalerts', 'action=feedalerts', (j) => { FEED = j.alerts || []; EHB = j.eldar || null; alerts(); }, () => {})]);
+    cached('hub', 'action=hub', (j) => { HUB = j; alerts(); }, () => {}), cached('rooms', 'action=rooms', (j) => { if (RM_AT > t0) { store.set('rooms', { ok: true, rooms: RM }); return; } RM = j.rooms || []; store.set('roomsReg', RM); render(); }, () => {}), cached('feedalerts', 'action=feedalerts', (j) => { FEED = j.alerts || []; EHB = j.eldar || null; alerts(); }, () => {})]);
   $('refresh').classList.remove('spin');
 }
 $('refresh').onclick = loadAll;

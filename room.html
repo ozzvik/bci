@@ -469,14 +469,22 @@ function mapCard() {
 async function mapDraw() {
   const b = $('mapBox'); store.set('mapOpen', 1);
   if (MAPS.ed) return mapEdit();
-  try { MAPS.L = await layoutGet(ROOM); } catch (e) { b.textContent = 'לא נטען – ' + e.message; return; }
-  const L = MAPS.L, G = L ? layoutGeom(L) : null, q = encodeURIComponent(ROOM);
+  const kept = store.get('ly.' + ROOM) || null, fresh = layoutGet(ROOM, true);   // the kept drawing at once, the fresh one when it comes
+  if (kept) { MAPS.L = kept; mapShow(fresh); }
+  let L; try { L = await fresh; } catch (e) { if (!kept) b.textContent = 'לא נטען – ' + e.message; return; }
+  if (MAPS.ed || (kept && JSON.stringify(L) === JSON.stringify(kept))) return;
+  MAPS.L = L; mapShow(fresh);
+}
+function mapShow(fresh) {
+  const b = $('mapBox'), L = MAPS.L, G = L ? layoutGeom(L) : null, q = encodeURIComponent(ROOM);
   b.className = '';
   b.innerHTML = (L ? '<div class="rm-wrap">' + roomMapSvg(L, { maxW: Math.max(600, ($('mapBox').clientWidth || 900) - 14) }) + '</div><p class="muted small" style="margin:6px 2px 0">' + G.N + ' שולחנות · ' + G.W.toFixed(1) + ' × ' + G.H.toFixed(1) + ' מ׳ · ' + L.rows + ' שורות בשולחן</p>'
     : '<p class="muted" style="margin:4px 2px">החדר עוד לא שורטט. שרטוט = כמה שולחנות, בכמה גושים, באיזה גודל – והמפה נבנית לבד.</p>') +
     '<div class="rm-acts">' + (isManager() ? '<button class="btn" id="mapEd">✏️ ' + (L ? 'עריכת השרטוט' : 'שרטוט החדר') + '</button>' : '') +
     (L ? '<a class="btn" href="mothers.html?v=survey&room=' + q + '">📋 סקר צמחים</a><a class="btn" href="mothers.html?v=rank&room=' + q + '">🏆 דירוג ומפה</a>' : '') + '</div>';
-  if ($('mapEd')) $('mapEd').onclick = () => { MAPS.ed = JSON.parse(JSON.stringify(L || LAYOUT_NEW)); mapEdit(); };
+  if ($('mapEd')) $('mapEd').onclick = async () => { const e = $('mapEd'); e.disabled = true;   // the editing starts from the drawing on the server, never from an old kept one
+    try { MAPS.L = await fresh; } catch (x) { e.disabled = false; e.textContent = 'לא נטען – ' + x.message; return; }
+    MAPS.ed = JSON.parse(JSON.stringify(MAPS.L || LAYOUT_NEW)); mapEdit(); };
 }
 function mapEdit() {
   const b = $('mapBox'), E = MAPS.ed, num = (id, v, st, l, hint) => '<label' + (hint ? ' title="' + hint + '"' : '') + '>' + l + '<input type="number" data-k="' + id + '" value="' + v + '" step="' + (st || 0.1) + '" min="0"></label>';
