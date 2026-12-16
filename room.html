@@ -43,6 +43,19 @@
   .rm-f { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .rm-f label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); }
   .rm-f input, .rm-f select { font: inherit; font-size: 15px; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; }
   .rm-l { align-items: end; margin-bottom: 6px; } .rm-l .btn { align-self: end; }
+  /* the map of a mothers' room */
+  .mm-map .mp-s, .mm-map .mp-tr, .mm-map .rm-t, #mapPrev.mm-e svg { cursor: pointer; } .mm-map .mp-x { pointer-events: none; } #mapPrev { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .mm-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 2px; font-size: 12.5px; color: var(--muted); } .mm-leg span { display: inline-flex; align-items: center; gap: 5px; } .mm-leg i { width: 17px; height: 17px; border-radius: 50%; box-sizing: border-box; color: #0b1220; font-style: normal; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+  .mm-bar { background: color-mix(in srgb, var(--accent) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: 13.5px; } .mm-bar .btn { padding: 4px 10px; }
+  .mm-rr { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; } .mm-rr b { margin-inline-end: 4px; } .mm-rr label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); } .mm-rr input[type="number"] { width: 90px; font: inherit; font-size: 15px; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; }
+  .mm-rem { margin: 8px 0; padding: 10px 14px; } .mm-rr .mm-c { flex-direction: row; align-items: center; font-size: 15px; color: var(--ink); padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; } .mm-c input { width: 18px; height: 18px; }
+  .mm-ed { border: 1px solid var(--accent); border-radius: 12px; padding: 4px 12px 12px; margin: 8px 0; } .mm-tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; margin-top: 8px; } .mm-tr label { font-size: 12.5px; color: var(--muted); } .mm-tr input { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; }
+  .mm-ov { position: fixed; inset: 0; z-index: 59; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; } .mm-ov .in { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 18px 18px 0 0; width: 100%; max-width: 620px; max-height: 88vh; overflow: auto; padding: 14px 14px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  body.np-open .mm-ov .in { padding-bottom: 340px; } .mm-ov h3 { margin: 4px 0 6px; font-size: 19px; padding-inline-end: 50px; } .mm-x { position: sticky; top: 0; float: inline-end; z-index: 1; }
+  .mm-q { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 4px 0 8px; } .mm-list { display: grid; gap: 6px; min-height: 45vh; align-content: start; } .mm-list button { text-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-size: 15px; font-weight: 600; } .mm-list small { display: block; font-weight: 500; color: var(--muted); font-size: 12.5px; }
+  .mm-pre { display: flex; flex-wrap: wrap; gap: 5px; font-size: 12.5px; } .mm-pre > span { background: var(--card2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; } .mm-pre p { flex-basis: 100%; margin: 4px 0; }
+  .mm-k { display: flex; justify-content: space-between; gap: 12px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 14px; } .mm-k > span { color: var(--muted); } .mm-k b { font-weight: 600; text-align: end; }
+  .mm-rl > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--line); font-size: 14px; } .mm-rl .btn { padding: 5px 10px; } .mm-rl .del > span { text-decoration: line-through; opacity: .65; }
 </style>
 </head>
 <body>
@@ -58,6 +71,7 @@
   <div id="search"></div>
   <div id="stChips" style="margin:2px 0 8px"></div>
   <div id="irrAl"></div>
+  <div id="mmRem"></div>
   <div id="sugg"></div>
   <section class="card" id="camCard" hidden>
     <h2>מצלמות</h2>
@@ -87,6 +101,7 @@
 <script src="app.js"></script>
 <script src="steer.js"></script>
 <script src="fert.js"></script>
+<script src="moms.js"></script>
 <script>
 $('refresh').innerHTML = ICON.refresh; $('back').innerHTML = ICON.back;
 const ROOM = new URLSearchParams(location.search).get('r') || '';
@@ -459,7 +474,7 @@ async function loadAll() {
   $('refresh').classList.remove('spin');
 }
 /* ---------- the map of the room: its drawing (the quick builder: blocks of tables, sizes in meters) and links to the plant survey on it ---------- */
-const MAPS = { L: null, ed: null };
+const MAPS = { L: null, ed: null, fresh: null, ready: false };   /* a mothers' room (moms.js): trays with plants on the map, and more tools in the editor */
 function mapCard() {
   if (!ROOM || $('dMap')) return;
   $('mapCard').innerHTML = '<details class="dt card" id="dMap"><summary>🗺 מפת החדר</summary><div id="mapBox" class="msg">טוען…</div></details>';
@@ -476,54 +491,61 @@ async function mapDraw() {
   MAPS.L = L; mapShow(fresh);
 }
 function mapShow(fresh) {
-  const b = $('mapBox'), L = MAPS.L, G = L ? layoutGeom(L) : null, q = encodeURIComponent(ROOM);
-  b.className = '';
+  const b = $('mapBox'), L = MAPS.L, G = L ? layoutGeom(L) : null, q = encodeURIComponent(ROOM), mom = MOM.on();
+  b.className = ''; MAPS.fresh = fresh; MAPS.ready = true;
+  if (mom) MOM.view(b, L, fresh); else
   b.innerHTML = (L ? '<div class="rm-wrap">' + roomMapSvg(L, { maxW: Math.max(600, ($('mapBox').clientWidth || 900) - 14) }) + '</div><p class="muted small" style="margin:6px 2px 0">' + G.N + ' שולחנות · ' + G.W.toFixed(1) + ' × ' + G.H.toFixed(1) + ' מ׳ · ' + L.rows + ' שורות בשולחן</p>'
     : '<p class="muted" style="margin:4px 2px">החדר עוד לא שורטט. שרטוט = כמה שולחנות, בכמה גושים, באיזה גודל – והמפה נבנית לבד.</p>') +
     '<div class="rm-acts">' + (isManager() ? '<button class="btn" id="mapEd">✏️ ' + (L ? 'עריכת השרטוט' : 'שרטוט החדר') + '</button>' : '') +
     (L ? '<a class="btn" href="mothers.html?v=survey&room=' + q + '">📋 סקר צמחים</a><a class="btn" href="mothers.html?v=rank&room=' + q + '">🏆 דירוג ומפה</a>' : '') + '</div>';
   if ($('mapEd')) $('mapEd').onclick = async () => { const e = $('mapEd'); e.disabled = true;   // the editing starts from the drawing on the server, never from an old kept one
-    try { MAPS.L = await fresh; } catch (x) { e.disabled = false; e.textContent = 'לא נטען – ' + x.message; return; }
+    try { MAPS.L = await fresh; if (mom) await MOM.edit(); } catch (x) { e.disabled = false; e.textContent = 'לא נטען – ' + x.message; return; }
     MAPS.ed = JSON.parse(JSON.stringify(MAPS.L || LAYOUT_NEW)); mapEdit(); };
 }
 function mapEdit() {
-  const b = $('mapBox'), E = MAPS.ed, num = (id, v, st, l, hint) => '<label' + (hint ? ' title="' + hint + '"' : '') + '>' + l + '<input type="number" data-k="' + id + '" value="' + v + '" step="' + (st || 0.1) + '" min="0"></label>';
+  const b = $('mapBox'), E = MAPS.ed, mom = MOM.on() && !!MOM.pl, bare = mom && !E.blocks.length, num = (id, v, st, l, hint) => '<label' + (hint ? ' title="' + hint + '"' : '') + '>' + l + '<input type="number" data-k="' + id + '" value="' + v + '" step="' + (st || 0.1) + '" min="0"></label>';
   const sel = (id, v, O, l) => '<label>' + l + '<select data-k="' + id + '">' + O.map((o) => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>';
   const txt = (id, v, l) => '<label>' + l + '<input data-k="' + id + '" value="' + esc(v || '') + '"></label>';
+  /* no blocks, only tables by hand: the size of the room is given as it is, and kept in the fields the drawing has (the sides and the length) */
+  let rw = E.side[0] + E.side[1] + 2 * E.wall, rl = E.tl + E.path + E.drain + 2 * E.wall; const fit = () => { E.side = [Math.min(20, Math.max(0, rw / 2 - E.wall)), Math.min(20, Math.max(0, rw / 2 - E.wall))]; E.tl = Math.max(0.2, Math.min(50, rl - E.path - E.drain - 2 * E.wall)); };
   b.className = '';
-  b.innerHTML = '<div class="rm-wrap" id="mapPrev"></div><p class="muted small" id="mapSize" style="margin:6px 2px"></p>' +
-    '<div class="rm-sec">שולחנות</div><div class="rm-f">' + '<label title="כמה שולחנות בכל גוש, מופרד בפסיקים. למשל 6,6,6 = שלושה גושים של 6">שולחנות בגושים<input data-k="blocks" value="' + E.blocks.join(',') + '" style="direction:ltr"></label>' +
-    num('tw', E.tw, 0.01, 'רוחב שולחן (מ׳)') + num('tl', E.tl, 0.1, 'אורך שולחן (מ׳)') + num('gapT', E.gapT, 0.05, 'רווח בין שולחנות בגוש') + num('aisle', E.aisle, 0.1, 'מעבר בין גושים') +
+  b.innerHTML = '<div class="rm-wrap' + (mom ? ' mm-e' : '') + '" id="mapPrev"></div><p class="muted small" id="mapSize" style="margin:6px 2px"></p>' +
+    (mom ? MOM.tools() : '') + '<div class="rm-sec">שולחנות</div><div class="rm-f">' + '<label title="כמה שולחנות בכל גוש, מופרד בפסיקים. למשל 6,6,6 = שלושה גושים של 6">שולחנות בגושים<input data-k="blocks" value="' + E.blocks.join(',') + '" style="direction:ltr"></label>' +
+    (bare ? '' : num('tw', E.tw, 0.01, 'רוחב שולחן (מ׳)') + num('tl', E.tl, 0.1, 'אורך שולחן (מ׳)') + num('gapT', E.gapT, 0.05, 'רווח בין שולחנות בגוש') + num('aisle', E.aisle, 0.1, 'מעבר בין גושים')) +
     num('rows', E.rows, 1, 'שורות עציצים בשולחן') + sel('row1', E.row1, [['right', 'ימין'], ['left', 'שמאל']], 'שורה 1 בצד') +
-    sel('num', E.num, [['rtl', 'מימין לשמאל'], ['ltr', 'משמאל לימין']], 'מספור השולחנות') + num('first', E.first, 1, 'מספר ראשון') + '</div>' +
-    '<div class="rm-sec">החדר</div><div class="rm-f">' + num('path', E.path, 0.1, 'שביל למעלה (מ׳)') + num('drain', E.drain, 0.1, 'רווח למטה (מ׳)') + num('s0', E.side[0], 0.1, 'רווח משמאל') + num('s1', E.side[1], 0.1, 'רווח מימין') +
+    (bare ? '' : sel('num', E.num, [['rtl', 'מימין לשמאל'], ['ltr', 'משמאל לימין']], 'מספור השולחנות') + num('first', E.first, 1, 'מספר ראשון')) + '</div>' +
+    '<div class="rm-sec">החדר</div><div class="rm-f">' + (bare ? num('rw', rw.toFixed(2), 0.1, 'רוחב החדר (מ׳)') + num('rl', rl.toFixed(2), 0.1, 'אורך החדר (מ׳)') : '') + num('path', E.path, 0.1, 'שביל למעלה (מ׳)') + num('drain', E.drain, 0.1, 'רווח למטה (מ׳)') + (bare ? '' : num('s0', E.side[0], 0.1, 'רווח משמאל') + num('s1', E.side[1], 0.1, 'רווח מימין')) +
     txt('lt', E.labels.top, 'כיתוב השביל') + txt('lb', E.labels.bottom, 'כיתוב למטה') + txt('ll', E.labels.left, 'צד שמאל (למשל דרום)') + txt('lr', E.labels.right, 'צד ימין (למשל צפון)') + '</div>' +
     '<div class="rm-sec">דלתות <button class="btn" id="dAdd">➕</button></div>' + E.doors.map((d, i) => '<div class="rm-f rm-l">' + sel('d' + i + '.side', d.side, [['top', 'למעלה'], ['bottom', 'למטה'], ['left', 'שמאל'], ['right', 'ימין']], 'קיר') + num('d' + i + '.at', d.at, 0.1, 'מרחק מהפינה (מ׳)') + num('d' + i + '.w', d.w, 0.1, 'רוחב') + '<button class="btn" data-dd="' + i + '">🗑</button></div>').join('') +
     '<div class="rm-sec">סימונים (תחנה, נקז, מצלמה…) <button class="btn" id="mAdd">➕</button></div>' + E.marks.map((m, i) => '<div class="rm-f rm-l">' + num('m' + i + '.t', m.t, 1, 'שולחן') + num('m' + i + '.y', Math.round(m.y * 100), 1, '% לאורך (0 = למעלה)') + txt('m' + i + '.l', m.l, 'כיתוב (ריק = ✕)') + '<button class="btn" data-md="' + i + '">🗑</button></div>').join('') +
     '<div class="rm-acts"><button class="btn primary" id="mapSave">שמור</button><button class="btn" id="mapX">ביטול</button><button class="btn" id="mapTpl">תבנית: אינדור</button>' + (MAPS.L ? '<button class="btn" id="mapDel">🗑 מחק שרטוט</button>' : '') + '</div><div class="msg" id="mapMsg"></div>';
-  const prev = () => { try { const G = layoutGeom(E); $('mapPrev').innerHTML = roomMapSvg(E, { maxW: Math.max(600, ($('mapBox').clientWidth || 900) - 14) }); $('mapSize').textContent = 'גודל החדר: ' + G.W.toFixed(2) + ' × ' + G.H.toFixed(2) + ' מ׳ · ' + G.N + ' שולחנות (' + layoutTables(E)[0] + '–' + layoutTables(E).slice(-1)[0] + ')'; } catch (e) { $('mapSize').textContent = e.message; } };
+  const prev = () => { try { const G = layoutGeom(E); $('mapPrev').innerHTML = roomMapSvg(E, Object.assign({ maxW: Math.max(600, ($('mapBox').clientWidth || 900) - 14) }, mom ? { cell: MOM.cellE(), selT: MOM.tab } : {})); $('mapSize').textContent = 'גודל החדר: ' + G.W.toFixed(2) + ' × ' + G.H.toFixed(2) + ' מ׳ · ' + (G.N ? G.N + ' שולחנות (' + layoutTables(E)[0] + '–' + layoutTables(E).slice(-1)[0] + ')' : 'עוד אין שולחנות'); } catch (e) { $('mapSize').textContent = e.message; } };
   b.querySelectorAll('[data-k]').forEach((el) => { el.oninput = el.onchange = () => {
     const k = el.dataset.k, v = el.value, f = Math.max(0, parseFloat(v) || 0);
-    if (k === 'blocks') { const B = v.split(/[,\s]+/).map((x) => Math.round(+x)).filter((x) => x > 0 && x < 61); if (B.length) E.blocks = B.slice(0, 12); }
+    if (k === 'blocks') { const B = v.split(/[,\s]+/).map((x) => Math.round(+x)).filter((x) => x > 0 && x < 61); if (B.length || (mom && !v.trim())) E.blocks = B.slice(0, 12); }
+    else if (k === 'rw' || k === 'rl') { if (k === 'rw') rw = f; else rl = f; fit(); }
     else if (k === 'rows') E.rows = Math.max(1, Math.min(8, Math.round(f) || 1)); else if (k === 'first') E.first = Math.round(f);
     else if (k === 'row1' || k === 'num') E[k] = v; else if (k === 's0') E.side[0] = f; else if (k === 's1') E.side[1] = f;
     else if (/^l[tblr]$/.test(k)) E.labels[{ lt: 'top', lb: 'bottom', ll: 'left', lr: 'right' }[k]] = v;
     else if (/^[dm]\d+\./.test(k)) { const [a, p] = k.split('.'), o = (a[0] === 'd' ? E.doors : E.marks)[+a.slice(1)]; o[p] = p === 'side' || p === 'l' ? v : p === 'y' ? Math.min(1, f / 100) : p === 't' ? Math.round(f) : f; }
     else if (k === 'tw' || k === 'tl') E[k] = Math.max(0.2, f); else E[k] = f;
+    if (bare && (k === 'path' || k === 'drain')) fit();
     prev(); }; });
+  if (mom) { MOM.wire(E, prev); const x = b.querySelector('[data-k="blocks"]'); x.addEventListener('change', () => { if (!E.blocks.length !== bare) mapEdit(); }); }
   $('dAdd').onclick = () => { E.doors.push({ side: 'top', at: 0.5, w: 1 }); mapEdit(); };
-  $('mAdd').onclick = () => { E.marks.push({ t: layoutTables(E)[0], y: 0.5, l: '' }); mapEdit(); };
+  $('mAdd').onclick = () => { E.marks.push({ t: layoutTables(E)[0] || 1, y: 0.5, l: '' }); mapEdit(); };
   b.querySelectorAll('[data-dd]').forEach((x) => { x.onclick = () => { E.doors.splice(+x.dataset.dd, 1); mapEdit(); }; });
   b.querySelectorAll('[data-md]').forEach((x) => { x.onclick = () => { E.marks.splice(+x.dataset.md, 1); mapEdit(); }; });
   $('mapX').onclick = () => { MAPS.ed = null; mapDraw(); };
   $('mapTpl').onclick = () => { if (confirm('להחליף את השרטוט בתבנית של אינדור (18 שולחנות)?')) { MAPS.ed = JSON.parse(JSON.stringify(LAYOUT_INDOOR)); mapEdit(); } };
-  if ($('mapDel')) $('mapDel').onclick = async () => { if (!confirm('למחוק את השרטוט של החדר?')) return; try { await apiPost({ action: 'roomlayout', r: ROOM, layout: null }); store.set('ly.' + ROOM, 0); MAPS.ed = null; MAPS.L = null; mapDraw(); } catch (e) { $('mapMsg').textContent = e.message; } };
+  if ($('mapDel')) $('mapDel').onclick = async () => { const on = mom ? MOM.was : []; if (on.length ? !MOM.askOff(on) : !confirm('למחוק את השרטוט של החדר?')) return; try { await apiPost({ action: 'roomlayout', r: ROOM, layout: null }); if (mom) await MOM.dropAll(); store.set('ly.' + ROOM, 0); MAPS.ed = null; MAPS.L = null; mapDraw(); } catch (e) { $('mapMsg').textContent = e.message; } };
   $('mapSave').onclick = async () => { $('mapSave').disabled = true;
+    if (mom) { try { const L = await MOM.save(E); if (L) { store.set('ly.' + ROOM, L); MAPS.L = L; MAPS.ed = null; return mapDraw(); } $('mapMsg').textContent = ''; } catch (e) { $('mapMsg').textContent = 'לא נשמר – ' + e.message; } $('mapSave').disabled = false; return; }
     try { const j = await apiPost({ action: 'roomlayout', r: ROOM, layout: E, who: (USER && USER.name) || '' }); if (!j.ok) throw new Error(j.error || 'שגיאה'); store.set('ly.' + ROOM, j.layout); MAPS.L = j.layout; MAPS.ed = null; mapDraw(); }
     catch (e) { $('mapSave').disabled = false; $('mapMsg').textContent = 'לא נשמר – ' + e.message; } };
   prev();
 }
-mapCard();
+mapCard(); MOM.init();
 /* ---------- the room's name = the "room" of its stations: renaming moves all of them ---------- */
 if (!isManager()) $('ren').hidden = true;                // workers: no renaming, no station moves, no formula switch
 $('ren').onclick = () => { $('renF').hidden = false; $('renF').style.display = 'flex'; $('renI').value = ROOM; $('renI').focus(); };
@@ -537,12 +559,13 @@ $('renOk').onclick = async () => {
     if (j) store.set('stations', j); store.set('lastRoom', nn); track('renameroom', nn);
     try { const Ly = await layoutGet(ROOM, true); if (Ly) { await apiPost({ action: 'roomlayout', r: nn, layout: Ly }); await apiPost({ action: 'roomlayout', r: ROOM, layout: null }); }   // the drawing and the kind of room move with the name
       const RG = (await api('action=rooms')).rooms || []; if (RG.some((x) => x.id === ROOM)) await apiPost({ action: 'rooms', rooms: RG.map((x) => x.id === ROOM ? Object.assign({}, x, { id: nn }) : x) }); } catch (e) {}
+    if (MOM.on()) try { await MOM.rename(nn); } catch (e) { alert('הצמחים לא עברו לשם החדש: ' + e.message); }
     location.replace('room.html?r=' + encodeURIComponent(nn));
   } catch (e) { $('msg').className = 'msg err'; $('msg').textContent = 'לא נשמר – ' + e.message; $('renOk').disabled = false; }
 };
-$('refresh').onclick = () => { VALS_AT = 0; IRR_AT = 0; loadAll(); };
+$('refresh').onclick = () => { VALS_AT = 0; IRR_AT = 0; loadAll(); if (MOM.on() && !MAPS.ed) MOM.load(); };
 loadAll();
-liveRefresh(() => !document.hidden && !SEL.on, loadAll);
+liveRefresh(() => !document.hidden && !SEL.on, () => { loadAll(); if (MOM.on() && !MAPS.ed) MOM.load(); });
 </script>
 </body>
 </html>
