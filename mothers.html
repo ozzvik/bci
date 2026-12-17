@@ -754,6 +754,9 @@ async function renderSurvey() {
   if ($('svN')) $('svN').onchange = (e) => { store.set('svTables', Math.max(1, Math.min(60, +e.target.value || 18))); renderSurvey(); };
 }
 /* a table opens from the server's newest data (not the copy kept in the phone) – the map and its marks as they are now */
+/* the table to go on to after a save: the next one in the list not yet surveyed this week (from the start again at the end) */
+function svNext(t) { const L = svTables(), by = {}; model(curPh()).T.forEach((x) => { by[x.t] = x; }); const i = L.indexOf(String(t));
+  for (let k = 1; k < L.length; k++) { const n = L[(i + k) % L.length]; if (!by[n] || by[n].state === 'none') return n; } return null; }
 async function svGo(t) { if (SV.going) return; SV.going = true; try { if (!SV.fresh || Date.now() - SV.at > 60000) await svFetch(); } catch (e) {} SV.going = false; if (SV.table) return; if (D.view !== 'survey') { D.view = 'survey'; store.set('momView', D.view); applyLang(); } svOpen(t); }
 /* the pots of a row in the order she walks it (indices into the west → east list) */
 const svSeq = (ri) => { const L = SV.rows[ri].map((_, i) => i); return SV.walk.dir[ri] === 'ew' ? L.reverse() : L; };
@@ -797,13 +800,14 @@ function svTable() {
       '<button class="potadd ' + (on && SV.cur.i < 0 ? 'cur' : '') + '" data-add="' + ri + '">+</button></div></div>'; }).join('');
   const c = SV.cur, cx = c.i >= 0 ? SV.rows[c.r][c.i] : null, pos = c.i >= 0 ? svSeq(c.r).indexOf(c.i) + 1 : null;
   v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + (qn ? ' · 🌸 ' + qn : '') + '</span><button class="btn primary" id="svSave">' + T('svDone') + '</button></div>' +
-    '<div class="svwalk"><span class="muted small">' + T('svOrder') + ':</span>' + SV.walk.order.map((ri, k) => '<span class="wk">' + (k + 1) + '. ' + T('svRow') + ' ' + (ri + 1) + ' ' + (SV.walk.dir[ri] === 'we' ? '→' : '←') + '</span>').join('') + '<button class="btn" id="svSetup">⚙ ' + T('svChange') + '</button><button class="btn" id="svHand">' + (HAND() === 'r' ? '✋ ' + T('svRight') : '🤚 ' + T('svLeft')) + '</button></div>' +
+    '<div class="svwalk"><span class="muted small">' + T('svOrder') + ':</span>' + SV.walk.order.map((ri, k) => '<span class="wk">' + (k + 1) + '. ' + T('svRow') + ' ' + (ri + 1) + ' ' + (SV.walk.dir[ri] === 'we' ? '→' : '←') + '</span>').join('') + '<button class="btn" id="svDirAll">' + svDirLbl() + '</button><button class="btn" id="svSetup">⚙ ' + T('svChange') + '</button><button class="btn" id="svHand">' + (HAND() === 'r' ? '✋ ' + T('svRight') : '🤚 ' + T('svLeft')) + '</button></div>' +
     (SV.setup ? svSetupHtml() : '') + rowsHtml +
     '<div class="mq svp h' + HAND() + '" id="svPanel"><div class="svnow">' + (cx ? '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + pos + '</b> <span class="nm2" style="--c:' + svCol(cx.m) + '">' + esc(cx.m) + '</span> ' + (cx.s !== 'n' ? svIcon(cx.s) + ' ' + svName(cx.s) : '') + '<button class="btn" id="svEdit">✎</button>' : '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · ' + T('svAddHere') + '</b> <span class="muted small">' + arrow(c.r) + '</span>') +
     '<span class="sp"></span><button class="btn" id="svPrev">‹</button><button class="btn" id="svNext">›</button></div>' +
     (SV.mapping || SV.picking ? svPickerHtml() : '') + '</div>';
   $('svBack').onclick = () => { const was = SV.dirty; svDraftSave(); SV.table = null; renderSurvey(); if (was) toast('✎ ' + LX('נשמר רק בטלפון. השולחן יישמר בשרת רק ב"סיימתי שולחן"', 'Kept on this phone only. The table is saved to the server only with "Table done"')); };   // the draft stays in the phone – the table goes on from there next time
   $('svSetup').onclick = () => { SV.setup = SV.setup ? null : []; svTable(); };
+  $('svDirAll').onclick = svDirAll;
   $('svHand').onclick = () => { store.set('hand', HAND() === 'r' ? 'l' : 'r'); svTable(); if (typeof monFab === 'function') monFab(); };
   if (SV.setup) svSetupWire();
   v.querySelectorAll('.svrow h4').forEach((h) => { h.onclick = () => { const ri = +h.parentNode.dataset.r, s = svSeq(ri); svSetCur(s.length ? { r: ri, i: s[0] } : { r: ri, i: -1 }); }; });
@@ -816,6 +820,9 @@ function svTable() {
   svFan();
 }
 /* the walk order: tap the rows in the order she works them; the arrow = the direction of that row */
+/* the direction of all the rows at once (each row can still be turned alone in ⚙): → west to east, ← east to west */
+const svDirLbl = () => { const d = SV.walk.dir; return d.every((x) => x === 'ew') ? '← ' + LX('ממזרח למערב', 'East → west') : d.every((x) => x === 'we') ? '→ ' + LX('ממערב למזרח', 'West → east') : '⇄ ' + LX('כיוון', 'Direction'); };
+function svDirAll() { const to = SV.walk.dir.every((x) => x === 'ew') ? 'we' : 'ew'; SV.walk.dir = SV.walk.dir.map(() => to); store.set('svWalk', SV.walk); svTable(); toast(svDirLbl()); }
 function svSetupHtml() {
   const nx = SV.setup;
   return '<div class="svset"><div class="muted small">' + T('svSetHelp') + '</div><div class="sd">' + T('svSideN') + ' ▲</div>' +
@@ -978,7 +985,7 @@ async function svSend(kind, over) {
         const here = SV.table === t && SV.room === room, more = here && JSON.stringify(SV.rows) !== sent;   // tapped on while it was being sent: the table stays open
         if (!more) { svDraftDel(t, room); if (here) { SV.dirty = false; SV.table = null; svFanOff(); } }
         try { await svLoad(true); } catch (e) {}
-        if (more) { SV.base = (((svView() || {}).done || {})[t] || {}).t || Date.now(); svDraftSave(); } else if (D.view === 'survey' && !SV.table) renderSurvey(); return;
+        if (more) { SV.base = (((svView() || {}).done || {})[t] || {}).t || Date.now(); svDraftSave(); } else if (D.view === 'survey' && !SV.table) { const nx = here ? svNext(t) : null; if (nx) { svOpen(nx); toast('✓ ' + T('svTitle') + ' ' + t + ' · ' + LX('עוברים לשולחן', 'on to table') + ' ' + nx); } else renderSurvey(); } return;
       } catch (e) { if (k === 3 || /error|bad/i.test(e.message) && !/fetch|network|חיבור/i.test(e.message)) { toast('⚠ ' + T('svKept') + ' · ' + e.message); return; } await new Promise((ok) => setTimeout(ok, [4000, 10000, 20000][k])); }
     }
   } finally { SV.saving = false; off(false); }
