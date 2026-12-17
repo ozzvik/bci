@@ -138,9 +138,7 @@
   .dimb { border: 1px solid var(--amber); border-radius: 12px; padding: 10px 12px; margin-top: 6px; background: color-mix(in srgb, var(--amber) 14%, transparent); } .dimb .ctx { margin-top: 8px; } #lamps .card { scroll-margin-top: 80px; }
   .lmf { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 10px; font-weight: 600; } .lmf .srch { margin: 0; width: 130px; } .lmf .srch.w { flex: 1; width: auto; min-width: 0; } .lmf input[type=checkbox] { width: 24px; height: 24px; }
   /* flower quality: the choices in the survey, the corner dot of a checked pot (full = all the traits), the ranking table */
-  .ql { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .qt b { display: block; font-size: 12.5px; margin-bottom: 3px; } .qt div { display: flex; gap: 4px; } .qt button { flex: 1 1 0; min-width: 0; min-height: 44px; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 2px; cursor: pointer; line-height: 1.1; }
-  .qt button.on { color: #0b1220; background: #9fb0c8; } .qt button.q0.on { background: #ff8a94; } .qt button.q2.on { background: #3ddc97; }
-  .qlb { display: flex; gap: 8px; margin: 10px 0 4px; } .qlb .btn { flex: 1; min-height: 46px; } .svnow .btn.on { outline: 2px solid #f5b942; }
+  .fb.q0 { background: #5a1e26; border-color: #ff5d6c; } .fb.q2 { background: #0f3d2a; border-color: #3ddc97; } .fb.q1.on { background: #34425a; }
   .pot u { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; box-sizing: border-box; border-radius: 50%; border: 2px solid #0b1220; } .pot u.all { background: #0b1220; }
   .qlt { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; } .qlt th, .qlt td { padding: 8px; border-top: 1px solid var(--line); text-align: start; white-space: nowrap; } .qlt thead th { border: 0; color: var(--muted); font-size: 12px; } .qlt small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; } .qlt .big { font-size: 18px; }
   .qlt button { font: inherit; font-size: 16px; font-weight: 800; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; } .qlt tbody tr { cursor: pointer; } .qlt .up b { color: var(--green); } .qlt .dn b { color: var(--red); } .qlt .few, .qlt .none { color: var(--muted); } .qlt .few b { font-weight: 400; }
@@ -300,12 +298,12 @@ const ML = (() => {
 })();
 /* flower quality, as [low, normal, high] = [0, 1, 2]. high = the side we want. Development has no "high" */
 const QT = [
-  { k: 'int', l: 'i', ic: '↕', he: 'מרווח מפרקים', en: 'Internode spacing', o: [['ארוך', 'Long'], ['רגיל', 'Normal'], ['קצר', 'Short']] },
-  { k: 'size', l: 'z', ic: '🌸', he: 'גודל פרחים', en: 'Flower size', o: [['קטן', 'Small'], ['רגיל', 'Normal'], ['גדול', 'Large']] },
-  { k: 'dev', l: 'd', ic: '🌀', he: 'התפתחות פרחים', en: 'Flower development', o: [['לא תקינה', 'Abnormal'], ['תקינה', 'Proper']] },
-  { k: 'dens', l: 'c', ic: '🧱', he: 'דחיסות', en: 'Density', o: [['אוורירי', 'Airy'], ['רגיל', 'Normal'], ['דחוס', 'Dense']] },
-  { k: 'tri', l: 't', ic: '✨', he: 'כיסוי טריכומות', en: 'Trichome coverage', o: [['דליל', 'Sparse'], ['רגיל', 'Normal'], ['מלא', 'Full']] },
-  { k: 'aro', l: 'a', ic: '👃', he: 'ריח', en: 'Aroma', o: [['חלש', 'Weak'], ['רגיל', 'Normal'], ['חזק', 'Strong']] },
+  { k: 'int', sh: ['מפרקים', 'Internodes'], l: 'i', ic: '↕', he: 'מרווח מפרקים', en: 'Internode spacing', o: [['ארוך', 'Long'], ['רגיל', 'Normal'], ['קצר', 'Short']] },
+  { k: 'size', sh: ['גודל', 'Size'], l: 'z', ic: '🌸', he: 'גודל פרחים', en: 'Flower size', o: [['קטן', 'Small'], ['רגיל', 'Normal'], ['גדול', 'Large']] },
+  { k: 'dev', sh: ['התפתחות', 'Develop.'], l: 'd', ic: '🌀', he: 'התפתחות פרחים', en: 'Flower development', o: [['לא תקינה', 'Abnormal'], ['תקינה', 'Proper']] },
+  { k: 'dens', sh: ['דחיסות', 'Density'], l: 'c', ic: '🧱', he: 'דחיסות', en: 'Density', o: [['אוורירי', 'Airy'], ['רגיל', 'Normal'], ['דחוס', 'Dense']] },
+  { k: 'tri', sh: ['טריכומות', 'Trichomes'], l: 't', ic: '✨', he: 'כיסוי טריכומות', en: 'Trichome coverage', o: [['דליל', 'Sparse'], ['רגיל', 'Normal'], ['מלא', 'Full']] },
+  { k: 'aro', sh: ['ריח', 'Aroma'], l: 'a', ic: '👃', he: 'ריח', en: 'Aroma', o: [['חלש', 'Weak'], ['רגיל', 'Normal'], ['חזק', 'Strong']] },
 ].map((t) => Object.assign(t, { of: (M) => { const c = M.find((x) => ML.isQ(x) && x[0] === t.l); return c ? +c[1] : null; }, has: (M) => t.of(M) != null, v: (M) => t.has(M) ? t.of(M) - 1 : 0,
   sub: [t.o[2] ? [t.o[2][0] + ' = +1', t.o[2][1] + ' = +1'] : null, [t.o[0][0] + ' = \u200e−1', t.o[0][1] + ' = −1']].filter(Boolean) }));
 /* the marks of a plant as numbers, per trait: −1 weak / a problem, +1 strong, 0 normal */
@@ -637,7 +635,7 @@ async function playAudio(id, btn) {
    side rows 3–4. The worker sets the order she walks the rows and the direction of each (kept in this phone); the pots are kept
    west → east whatever the walk. Mothers are picked by strain → number, or typed. The marks: the round button and its fan. ---------- */
 const SVS = ['n', 'v_s', 'v_w', 'st_s', 'st_w', 'mut', 'odd', 'pest', 'dis', 'def'];
-const SV = { data: null, table: null, rows: null, cur: null, dirty: false, at: 0, recent: store.get('svRecent') || [], walk: store.get('svWalk') || { order: [0, 1, 2, 3], dir: ['we', 'we', 'we', 'we'] }, setup: null, q: '', strain: store.get('svStrain') || '', picking: null, ql: !!store.get('svQl') };
+const SV = { data: null, table: null, rows: null, cur: null, dirty: false, at: 0, recent: store.get('svRecent') || [], walk: store.get('svWalk') || { order: [0, 1, 2, 3], dir: ['we', 'we', 'we', 'we'] }, setup: null, q: '', strain: store.get('svStrain') || '', picking: null};
 /* a pot can have several marks (a long press in the fan): kept as "v_s+pest" */
 const svMarks = (s) => ML.parse(s).M;   // the marks only, without the scored / mapped state
 const svGM = (s) => ML.gm(svMarks(s)), svQM = (s) => ML.qm(svMarks(s));   // growth and problems · flower quality
@@ -744,9 +742,9 @@ function svTable() {
   v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + (qn ? ' · 🌸 ' + qn : '') + '</span><button class="btn primary" id="svSave">' + T('svDone') + '</button></div>' +
     '<div class="svwalk"><span class="muted small">' + T('svOrder') + ':</span>' + SV.walk.order.map((ri, k) => '<span class="wk">' + (k + 1) + '. ' + T('svRow') + ' ' + (ri + 1) + ' ' + (SV.walk.dir[ri] === 'we' ? '→' : '←') + '</span>').join('') + '<button class="btn" id="svSetup">⚙ ' + T('svChange') + '</button><button class="btn" id="svHand">' + (HAND() === 'r' ? '✋ ' + T('svRight') : '🤚 ' + T('svLeft')) + '</button></div>' +
     (SV.setup ? svSetupHtml() : '') + rowsHtml +
-    '<div class="mq svp h' + HAND() + '" id="svPanel"><div class="svnow">' + (cx ? '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + pos + '</b> <span class="nm2" style="--c:' + svCol(cx.m) + '">' + esc(cx.m) + '</span> ' + (SV.ql ? (svGM(cx.s).length ? svIcon(cx.s) : '') : cx.s !== 'n' ? svIcon(cx.s) + ' ' + svName(cx.s) : '') + '<button class="btn" id="svEdit">✎</button><button class="btn' + (SV.ql ? ' on' : '') + '" id="svQl" aria-pressed="' + !!SV.ql + '" style="font-size:14px">🌸 ' + LX('איכות', 'Quality') + '</button>' : '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · ' + T('svAddHere') + '</b> <span class="muted small">' + arrow(c.r) + '</span>') +
+    '<div class="mq svp h' + HAND() + '" id="svPanel"><div class="svnow">' + (cx ? '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + pos + '</b> <span class="nm2" style="--c:' + svCol(cx.m) + '">' + esc(cx.m) + '</span> ' + (cx.s !== 'n' ? svIcon(cx.s) + ' ' + svName(cx.s) : '') + '<button class="btn" id="svEdit">✎</button>' : '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · ' + T('svAddHere') + '</b> <span class="muted small">' + arrow(c.r) + '</span>') +
     '<span class="sp"></span><button class="btn" id="svPrev">‹</button><button class="btn" id="svNext">›</button></div>' +
-    (SV.mapping || SV.picking ? svPickerHtml() : SV.ql && cx ? svQlHtml(cx) : '') + '</div>';
+    (SV.mapping || SV.picking ? svPickerHtml() : '') + '</div>';
   $('svBack').onclick = () => { SV.table = null; renderSurvey(); };   // the draft stays in the phone – the table goes on from there next time
   $('svSetup').onclick = () => { SV.setup = SV.setup ? null : []; svTable(); };
   $('svHand').onclick = () => { store.set('hand', HAND() === 'r' ? 'l' : 'r'); svTable(); if (typeof monFab === 'function') monFab(); };
@@ -756,21 +754,9 @@ function svTable() {
   v.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => svSetCur({ r: +b.dataset.add, i: -1 }); });
   $('svPrev').onclick = () => svStep(-1); $('svNext').onclick = () => svStep(1);
   if ($('svEdit')) $('svEdit').onclick = svEditMenu;
-  if ($('svQl')) $('svQl').onclick = () => { SV.ql = !SV.ql; store.set('svQl', SV.ql); svSetCur(SV.cur); };
-  if (SV.mapping || SV.picking) svPickerWire(); else if (SV.ql && cx) svQlWire(cx);
+  if (SV.mapping || SV.picking) svPickerWire();
   $('svSave').onclick = svSave;
   svFan();
-}
-/* the flower quality of the pot of now: one choice per trait, a second tap takes it off. Nothing chosen = not checked, not counted */
-function svQlHtml(x) {
-  const M = svMarks(x.s);
-  return '<div class="ql">' + QT.map((t) => '<div class="qt" role="group" aria-label="' + LX(t.he, t.en) + '"><b>' + t.ic + ' ' + LX(t.he, t.en) + '</b><div>' + t.o.map((o, i) => '<button data-q="' + t.l + i + '" class="q' + i + (t.of(M) === i ? ' on' : '') + '" aria-pressed="' + (t.of(M) === i) + '">' + LX(o[0], o[1]) + '</button>').join('') + '</div></div>').join('') + '</div>' +
-    '<div class="qlb"><button class="btn primary" id="qlRest">✓ ' + LX('השאר רגיל, הבא', 'Rest normal, next') + '</button><button class="btn" id="qlNext">' + LX('הבא', 'Next') + '</button></div><div class="muted small">' + LX('מדד שלא נבחר = לא נבדק, ולא נכנס לדירוג.', 'A trait with no choice = not checked, and not ranked.') + '</div>';
-}
-function svQlWire(x) {
-  document.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => { const c = b.dataset.q; x.s = ML.setQ(x.s, c[0], svMarks(x.s).includes(c) ? null : c[1]); SV.dirty = true; navigator.vibrate && navigator.vibrate(15); svTable(); }; });
-  $('qlRest').onclick = () => { QT.forEach((t) => { if (!t.has(svMarks(x.s))) x.s = ML.setQ(x.s, t.l, 1); }); SV.dirty = true; svStep(1); svDraftSave(); };
-  $('qlNext').onclick = () => svStep(1);
 }
 /* the walk order: tap the rows in the order she works them; the arrow = the direction of that row */
 function svSetupHtml() {
@@ -832,7 +818,7 @@ function svEditMenu() {
 }
 /* the round button and its fan (right / left hand): the mark goes on the pot of now (while mapping – on the pot just added)
    and moves to the next pot */
-const FAN = [['n', 1], ['v_s', 1], ['v_w', 1], ['back', 1], ['st_s', 2], ['st_w', 2], ['stunt', 2], ['thin', 2], ['thick', 2], ['mut', 3], ['odd', 3], ['brit', 3], ['stiff', 3], ['hlvd', 3], ['ph', 3], ['pest', 4], ['dis', 4], ['def', 4]];
+const FAN = [['n', 1], ['v_s', 1], ['v_w', 1], ['back', 1], ['st_s', 2], ['st_w', 2], ['stunt', 2], ['thin', 2], ['thick', 2], ['mut', 3], ['odd', 3], ['brit', 3], ['stiff', 3], ['hlvd', 3], ['ph', 3], ['pest', 4], ['dis', 4], ['def', 4], ['ql', 4]];
 function svFanOff() { const v = $('view'); if (v) v.style.paddingBottom = ''; const f = $('svFab'); if (f) f.remove(); const o = $('svFanO'); if (o) o.remove(); const m = $('monFab'); if (m) m.hidden = false; }
 function svFan() {
   const mf = $('monFab'); if (mf) mf.hidden = true;   // the monitor shortcut would cover the save button here
@@ -844,20 +830,46 @@ function svFan() {
   fab.onclick = () => { if ($('svFanO')) return $('svFanO').remove(); svFanOpen(); };
 }
 function svFanTarget() { const c = SV.cur; if (c.i >= 0) return { r: c.r, i: c.i, x: SV.rows[c.r][c.i], walk: true }; if (SV.last && SV.last.r === c.r) { const i = SV.rows[c.r].indexOf(SV.last.x); if (i >= 0) return { r: c.r, i, x: SV.last.x, walk: false }; } return null; }
-function svFanOpen() {
+/* the bubbles of a fan around the round button: L = [{ c, k = ring, ic, lb, cls }] */
+function fanHtml(L) {
+  const fr = $('svFab').getBoundingClientRect(), cx = fr.left + fr.width / 2, cy = fr.top + fr.height / 2, right = HAND() === 'r', rad = { 1: 92, 2: 152, 3: 212, 4: 272 };
+  return L.map((f) => { const R = L.filter((g) => g.k === f.k), j = R.indexOf(f), st = j * (90 / Math.max(1, R.length - 1)), a = (right ? 180 + st : 360 - st) * Math.PI / 180, x = cx + rad[f.k] * Math.cos(a), y = cy + rad[f.k] * Math.sin(a);
+    return '<button data-f="' + f.c + '" class="fb ' + (f.cls || '') + '" style="left:' + (x - 29).toFixed(0) + 'px;top:' + (y - 29).toFixed(0) + 'px"><b>' + f.ic + '</b><small>' + esc(f.lb) + '</small></button>'; }).join('');
+}
+/* flower quality in the fan: sub = 'q' – the six traits; sub = a trait's letter – its levels. A choice comes back to the traits;
+   ✓ = the traits not chosen are normal, and on to the next pot. A trait with no choice = not checked */
+function svQFan(tgt, sub) {
+  const o = document.createElement('div'); o.id = 'svFanO'; o.className = 'fano'; const x = tgt.x, M = () => svMarks(x.s), lv = (t) => t.of(M()), t = QT.find((y) => y.l === sub);
+  const mark = (c) => { x.s = c; SV.dirty = true; navigator.vibrate && navigator.vibrate(20); svTable(); };
+  if (!t) o.innerHTML = fanHtml([{ c: 'up', k: 1, ic: '⏮', lb: LX('חזרה', 'Back') }, { c: 'rest', k: 1, ic: '✓', lb: LX('השאר רגיל', 'Rest normal'), cls: 'ok' }]
+    .concat(QT.map((y, i) => ({ c: y.l, k: i < 3 ? 2 : 3, ic: y.ic, lb: LX(y.sh[0], y.sh[1]) + (lv(y) == null ? '' : ' · ' + LX(y.o[lv(y)][0], y.o[lv(y)][1])), cls: lv(y) == null ? '' : 'q' + lv(y) + ' on' }))))
+      + '<div class="fanhint">🌸 ' + LX('איכות', 'Quality') + ' · ' + LX('נבדקו', 'checked') + ' ' + QT.filter((y) => lv(y) != null).length + '/' + QT.length + ' · ' + LX('מה שלא נבחר = לא נבדק', 'not chosen = not checked') + '</div>';
+  else o.innerHTML = fanHtml([{ c: 'up', k: 1, ic: '⏮', lb: LX('המדדים', 'Traits') }].concat(lv(t) == null ? [] : [{ c: 'clr', k: 1, ic: '✕', lb: LX('לא נבדק', 'Not checked') }],
+    t.o.map((y, i) => ({ c: 'v' + i, k: 2, ic: t.o.length === 2 ? ['✗', '✓'][i] : ['▼', '=', '▲'][i], lb: LX(y[0], y[1]), cls: 'q' + i + (lv(t) === i ? ' on' : '') }))))
+      + '<div class="fanhint">' + t.ic + ' ' + LX(t.he, t.en) + '</div>';
+  document.body.appendChild(o);
+  o.onclick = (e) => { const b = e.target.closest('[data-f]'); o.remove(); if (!b) return; const c = b.dataset.f;
+    if (!t) { if (c === 'up') return svFanOpen();
+      if (c === 'rest') { let v = x.s; QT.forEach((y) => { if (!y.has(svMarks(v))) v = ML.setQ(v, y.l, 1); }); x.s = v; SV.dirty = true; return tgt.walk ? svStep(1) : svTable(); }
+      return svFanOpen(c); }
+    if (c === 'clr') mark(ML.setQ(x.s, t.l, null)); else if (c !== 'up') mark(ML.setQ(x.s, t.l, +c[1]));
+    svFanOpen('q'); };
+}
+function svFanOpen(sub) {
   const old = $('svFanO'); if (old) old.remove();
   const tgt = svFanTarget(); if (!tgt) return toast(T('svPickFirst'));
+  if (sub) return svQFan(tgt, sub);
   const fab = $('svFab'), fr = fab.getBoundingClientRect(), cx = fr.left + fr.width / 2, cy = fr.top + fr.height / 2, right = HAND() === 'r';
   const o = document.createElement('div'); o.id = 'svFanO'; o.className = 'fano';
   const rad = { 1: 92, 2: 152, 3: 212, 4: 272 }, ring = (k) => FAN.filter((f) => f[1] === k);
   o.innerHTML = FAN.map(([c, k]) => { const L = ring(k), j = L.findIndex((f) => f[0] === c), st = j * (90 / Math.max(1, L.length - 1)), a = (right ? 180 + st : 360 - st) * Math.PI / 180, x = cx + rad[k] * Math.cos(a), y = cy + rad[k] * Math.sin(a);
-    const ic = c === 'back' ? '⏮' : c === 'ph' ? '📷' : svIcon(c), lb = c === 'back' ? T('svPrevP') : c === 'ph' ? T('photo') : svName(c);
-    return '<button data-f="' + c + '" class="fb ' + (c === 'n' ? 'ok ' : '') + (svMarks(tgt.x.s).includes(c) || (c === 'n' && !svGM(tgt.x.s).length) ? 'on' : '') + '" style="left:' + (x - 29).toFixed(0) + 'px;top:' + (y - 29).toFixed(0) + 'px"><b>' + ic + '</b><small>' + esc(lb) + '</small></button>'; }).join('');
+    const ic = c === 'back' ? '⏮' : c === 'ph' ? '📷' : c === 'ql' ? '🌸' : svIcon(c), lb = c === 'back' ? T('svPrevP') : c === 'ph' ? T('photo') : c === 'ql' ? LX('איכות', 'Quality') + (svQM(tgt.x.s).length ? ' ' + svQM(tgt.x.s).length + '/' + QT.length : '') : svName(c);
+    return '<button data-f="' + c + '" class="fb ' + (c === 'n' ? 'ok ' : '') + (svMarks(tgt.x.s).includes(c) || (c === 'n' && !svGM(tgt.x.s).length) || (c === 'ql' && svQM(tgt.x.s).length) ? 'on' : '') + '" style="left:' + (x - 29).toFixed(0) + 'px;top:' + (y - 29).toFixed(0) + 'px"><b>' + ic + '</b><small>' + esc(lb) + '</small></button>'; }).join('');
   document.body.appendChild(o);
   // a long press on a mark adds it (or takes it off) and the fan stays open – several marks on one pot; a short tap ends it
   const sess = new Set(svGM(tgt.x.s)); let   /* the flower quality marks are not the fan's: they always stay */ multi = false, lp = false;
   o.insertAdjacentHTML('beforeend', '<div class="fanhint">' + T('svMulti') + '</div>');
-  o.querySelectorAll('[data-f]').forEach((b) => { const c = b.dataset.f; if (c === 'back' || c === 'ph' || c === 'n') return; let tm = null;
+  o.querySelectorAll('[data-f]').forEach((b) => { const c = b.dataset.f; if (c === 'back' || c === 'ph' || c === 'n' || c === 'ql') return; let tm = null;
     b.addEventListener('pointerdown', () => { lp = false; tm = setTimeout(() => { lp = true; multi = true; if (sess.has(c)) sess.delete(c); else sess.add(c); b.classList.toggle('on', sess.has(c)); o.querySelector('[data-f="n"]').classList.toggle('on', !sess.size); navigator.vibrate && navigator.vibrate(40); }, 450); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(tm)));
     b.addEventListener('contextmenu', (ev) => ev.preventDefault()); });
@@ -870,6 +882,7 @@ function svFanOpen() {
     const c = b.dataset.f;
     if (c === 'back') { if (multi) apply(false); return svStep(-1); }
     if (c === 'ph') { if (multi) apply(false); return svPhoto(tgt.r, tgt.i); }
+    if (c === 'ql') { if (multi) apply(false); return svFanOpen('q'); }
     if (c === 'n') { if (!multi) sess.clear(); return apply(true); }          // ✓: after long presses = keep them and go on; else = normal
     if (!multi) sess.clear(); sess.add(c); apply(true); };
 }
@@ -1012,7 +1025,7 @@ const qCell = (y) => { if (!y) return '<td class="none">—</td>'; const few = y
 const qScore = (x) => x.score == null ? '?' : (x.score > 0 ? '+' : x.score < 0 ? '−' : '') + Math.abs(Math.round(x.score * 100));
 function qualHtml() {
   const L = ML.quality(model().P, QT).filter((x) => !D.strain || x.strain === D.strain), h = '<div class="card rc" id="qlCard"><h2>🌸 ' + LX('דירוג איכות פרחים', 'Flower quality ranking') + '</h2>';
-  if (!L.length) return h + '<p class="small muted" style="margin:6px 0 0">' + LX('עוד לא נבדקו צמחים. בסקר: לבחור צמח וללחוץ "🌸 איכות".', 'No plant was checked yet. In the survey: pick a plant and press "🌸 Quality".') + '</p></div>';
+  if (!L.length) return h + '<p class="small muted" style="margin:6px 0 0">' + LX('עוד לא נבדקו צמחים. בסקר: הכפתור העגול ← בועת "🌸 איכות".', 'No plant was checked yet. In the survey: the round button → the "🌸 Quality" bubble.') + '</p></div>';
   return h + '<div class="wrapx"><table class="qlt"><thead><tr><th>' + T('mother') + '</th><th>' + LX('ציון', 'Score') + '</th>' + QT.map((t) => '<th>' + t.ic + ' ' + LX(t.he, t.en) + '</th>').join('') + '</tr></thead><tbody>' +
     L.map((x) => '<tr data-mo="' + esc(x.m) + '"><th><button class="nm">' + esc(x.m) + '</button><small>' + esc(x.strain) + '</small></th><td><b class="big" dir="ltr">' + qScore(x) + '</b><small>' + LX(x.of + ' מתוך ' + QT.length + ' מדדים', x.of + ' of ' + QT.length + ' traits') + '</small></td>' + QT.map((t) => qCell(x.t[t.k])).join('') + '</tr>').join('') + '</tbody></table></div>' +
     '<p class="muted small" style="margin:10px 0 0">' + LX('בכל מדד: אחוז הטובים פחות אחוז החלשים, מתוך הצמחים שנבדקו בו. טוב = מפרקים קצרים, פרח גדול, דחוס, טריכומות מלאות, ריח חזק. בהתפתחות אין "טוב", רק ניכוי על לא תקינה. הציון = ממוצע פשוט של המדדים עם ' + ML.MIN + ' צמחים ומעלה (אפור = פחות מזה, לא נכנס לציון). ▲ ▼ ליד האחוז = בולט מול השכנים באותם שולחנות.',
