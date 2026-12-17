@@ -574,6 +574,9 @@ const METRICS = {
   drainS: { name: 'EC נקז · דרום (Seymour)', unit: 'mS/cm', color: COL.rh, d: 2, dots: true, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'runoffCycleEC', d)).runoffCycleEC || [] },
   drainPhN: { name: 'pH השקיה · צפון (Seymour)', unit: 'pH', color: '#e879f9', d: 2, dots: true, load: (d) => seyIrrPh('N', d) },
   drainPhS: { name: 'pH השקיה · דרום (Seymour)', unit: 'pH', color: '#e879f9', d: 2, dots: true, load: (d) => seyIrrPh('S', d) },
+  /* the pH of the drain itself: Seymour's runoffPH, one per irrigation (drainPhOf – the same as the monitor) */
+  runoffPhN: { name: 'pH נקז · צפון (Seymour)', unit: 'pH', color: '#c084fc', d: 2, dots: true, load: async (d) => { const D = await seyKeys(SEY_DRAIN.N, 'runoffPH,runoffCycleEC', d); return drainPhOf(D.runoffPH, D.runoffCycleEC); } },
+  runoffPhS: { name: 'pH נקז · דרום (Seymour)', unit: 'pH', color: '#c084fc', d: 2, dots: true, load: async (d) => { const D = await seyKeys(SEY_DRAIN.S, 'runoffPH,runoffCycleEC', d); return drainPhOf(D.runoffPH, D.runoffCycleEC); } },
   moistS: { name: 'לחות מצע · דרום (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.S, 'soilMoisture', d)).soilMoisture || [] },
   moistN: { name: 'לחות מצע · צפון (Seymour)', unit: '%', color: COL.rh, d: 1, load: async (d) => (await seyKeys(SEY_DRAIN.N, 'soilMoisture', d)).soilMoisture || [] },
 };
@@ -1234,10 +1237,10 @@ const RM_SENSOR = {
 const roomStations = (room) => ((R.st && R.st.stations) || []).filter((s) => !s.hidden && String(s.room || '') === room);
 function growRoomOf() { const c = (R.grow && R.grow.cycle) || store.get('cycle') || {}, s = ((R.st && R.st.stations) || []).find((x) => !x.hidden && x.id === c.scale); return s ? String(s.room || '') : null; }
 /* the latest values of the Seymour / Eldar rubrics (each from its own chart loader) */
-const RM_VALS = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'drainPhS', 'drainPhN', 'moistS', 'moistN', 'ppm_N', 'ppm_NH4', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
+const RM_VALS = ['leaf', 'leaft', 'co2', 'ppfd', 'br', 'drainS', 'drainN', 'drainPhS', 'drainPhN', 'runoffPhS', 'runoffPhN', 'moistS', 'moistN', 'ppm_N', 'ppm_NH4', 'ppm_P', 'ppm_K', 'ppm_Ca', 'ppm_Mg', 'ppm_S', 'ec_fill', 'ph_fill'];
 async function roomVals(keys, each) {
   await Promise.all(keys.map(async (k) => {
-    try { const M = METRICS[k], days = /^(ppm_|ec_|ph_)/.test(k) ? 4 : /^drain/.test(k) ? 3 : 1, pts = (await M.load(days)).filter((p) => p[1] != null && isFinite(p[1]));
+    try { const M = METRICS[k], days = /^(ppm_|ec_|ph_)/.test(k) ? 4 : /^(drain|runoff)/.test(k) ? 3 : 1, pts = (await M.load(days)).filter((p) => p[1] != null && isFinite(p[1]));
       R.vals[k] = pts.length ? pts[pts.length - 1][1] : null; R.at[k] = pts.length ? pts[pts.length - 1][0] : null; } catch (e) { R.vals[k] = null; }
     each();
   }));
@@ -1350,7 +1353,7 @@ function roomMetrics(room, all) {
   });
   if (grow) {
     const sy = (k, g, label, unit, d, sub) => { const at = R.at[k], old = at && Date.now() - at > 6 * 3600000, M = METRICS[k], lim = M.dots ? 24 * 3600000 : 60 * 60000;
-      add(g, k, label, R.vals[k] != null ? fmt(R.vals[k], d) : k in R.vals ? '—' : '…', unit, sub + (at && /^(ppm_|ec_fill|ph_fill|drain)/.test(k) ? ' · ' + dm(at) + ' ' + hm(at) : ''), old && /^(ppm_|ec_fill|ph_fill)/.test(k) ? 'warn' : '', null, { t: at || null, old: !(at && now - at <= lim), tgt: M.band && ph ? ph[M.band] : null }); };
+      add(g, k, label, R.vals[k] != null ? fmt(R.vals[k], d) : k in R.vals ? '—' : '…', unit, sub + (at && /^(ppm_|ec_fill|ph_fill|drain|runoff)/.test(k) ? ' · ' + dm(at) + ' ' + hm(at) : ''), old && /^(ppm_|ec_fill|ph_fill)/.test(k) ? 'warn' : '', null, { t: at || null, old: !(at && now - at <= lim), tgt: M.band && ph ? ph[M.band] : null }); };
     sy('leaf', 'אוויר', 'VPD עלה', 'kPa', 2, 'Seymour');
     sy('leaft', 'אוויר', 'טמפ׳ עלה', '°C', 1, 'Seymour');
     sy('co2', 'אוויר', 'CO₂', 'ppm', 0, 'Seymour');
@@ -1360,6 +1363,8 @@ function roomMetrics(room, all) {
     sy('drainN', 'מצע ונקז', 'EC נקז צפון', 'mS/cm', 2, 'Seymour');
     sy('drainPhS', 'מצע ונקז', 'pH השקיה דרום', '', 2, 'Seymour');
     sy('drainPhN', 'מצע ונקז', 'pH השקיה צפון', '', 2, 'Seymour');
+    sy('runoffPhS', 'מצע ונקז', 'pH נקז דרום', '', 2, 'Seymour');
+    sy('runoffPhN', 'מצע ונקז', 'pH נקז צפון', '', 2, 'Seymour');
     sy('moistS', 'מצע ונקז', 'לחות מצע דרום', '%', 1, 'Seymour');
     sy('moistN', 'מצע ונקז', 'לחות מצע צפון', '%', 1, 'Seymour');
     ['N', 'P', 'K', 'Ca', 'Mg', 'S'].forEach((e) => sy('ppm_' + e, 'דישון', e, 'ppm', 0, 'מילוי'));
@@ -1397,7 +1402,7 @@ const MS_WORDS = {
   NH4: ['nh4', 'אמון', 'אמוניום', 'ammonium'], Fe: ['fe', 'ברזל', 'iron'], Mn: ['mn', 'מנגן', 'manganese'], Zn: ['zn', 'אבץ', 'zinc'], B: ['b', 'בור', 'boron'], Cu: ['cu', 'נחושת', 'copper'], Mo: ['mo', 'מוליבדן', 'molybdenum'],
 };
 const MS_TAGS = { vpd: 'vpd air', temp: 'temp air', rh: 'rh air', leaf: 'vpd leaf', leaft: 'temp leaf', co2: 'co2 air', ppfd: 'ppfd light', br: 'spectrum light', db: 'dry weight', w: 'weight', noise: 'noise weight',
-  drainS: 'ec drain', drainN: 'ec drain', drainPhS: 'ph irr', drainPhN: 'ph irr', moistS: 'moist substrate', moistN: 'moist substrate', ec_fill: 'ec fert', ec_fillcalc: 'ec fert', ph_fill: 'ph fert', ppm_NH4: 'NH4 N fert',
+  drainS: 'ec drain', drainN: 'ec drain', drainPhS: 'ph irr', drainPhN: 'ph irr', runoffPhS: 'ph drain', runoffPhN: 'ph drain', moistS: 'moist substrate', moistN: 'moist substrate', ec_fill: 'ec fert', ec_fillcalc: 'ec fert', ph_fill: 'ph fert', ppm_NH4: 'NH4 N fert',
   irr_ret: 'irr substrate', irr_drain: 'irr drain', irr_first: 'irr drain', irr_day: 'irr', 'steer|dry': 'dry weight irr', 'steer|p3': 'dry irr', 'steer|p2': 'dry irr', 'steer|p1': 'irr', 'steer|last': 'irr', 'steer|match': 'weight substrate' };
 const MS_FIELD = { t: 'temp air', h: 'rh air', v: 'vpd air', w: 'weight', vpd: 'vpd air', ppfd: 'ppfd light', leaf: 'temp leaf', co2: 'co2 air', vpdLeaf: 'vpd leaf' };
 const msNorm = (s) => String(s == null ? '' : s).toLowerCase().replace(/₂/g, '2').replace(/[׳״'"`´’]/g, '').replace(/[^\p{L}\p{N}.]+/gu, ' ').trim();
