@@ -312,18 +312,22 @@ const RECIPE = [                                     // the sub-phases of flower
 const RECIPE_DEFAULT = JSON.parse(JSON.stringify({ stages: STAGES, subs: RECIPE }));
 /* the app settings (settings.html), kept in this phone and refreshed from the server */
 let SET = store.get('appset') || {};
-(function applyRecipe() {
-  const r = SET.recipe; if (!r) return;
-  if (Array.isArray(r.stages)) r.stages.forEach((x) => { const i = STAGES.findIndex((s) => s.id === x.id); if (i >= 0) STAGES[i] = Object.assign({}, STAGES[i], x); });
-  if (Array.isArray(r.subs) && r.subs.length) RECIPE.splice(0, RECIPE.length, ...r.subs);
-})();
+/* the recipe of the settings over the built-in one. Again when a fresh copy of the settings comes from the server, so a
+   phone whose kept copy is old does not name the phase by the old weeks (the survey keeps each phase as a round of its own) */
+function applyRecipe() {
+  const d = JSON.parse(JSON.stringify(RECIPE_DEFAULT)); STAGES.splice(0, STAGES.length, ...d.stages); RECIPE.splice(0, RECIPE.length, ...d.subs);
+  const r = SET.recipe;
+  if (r && Array.isArray(r.stages)) r.stages.forEach((x) => { const i = STAGES.findIndex((s) => s.id === x.id); if (i >= 0) STAGES[i] = Object.assign({}, STAGES[i], x); });
+  if (r && Array.isArray(r.subs) && r.subs.length) RECIPE.splice(0, RECIPE.length, ...r.subs);
+  STAGES.concat(RECIPE).forEach((s) => { const b = vpdBand(s); if (b) s.vpd = b; });
+}
 /** the VPD target is not set by hand – it follows the temperature and humidity targets of the stage:
     from the coolest + most humid corner (lowest VPD) to the warmest + driest one (highest VPD) */
 function vpdBand(o) {
   const ok = o && o.temp && o.rh && [o.temp[0], o.temp[1], o.rh[0], o.rh[1]].every((v) => v != null && v !== '' && isFinite(v));
   return ok ? [Math.round(vpdOf(+o.temp[0], +o.rh[1]) * 100) / 100, Math.round(vpdOf(+o.temp[1], +o.rh[0]) * 100) / 100] : (o && o.vpd) || null;
 }
-STAGES.concat(RECIPE).forEach((s) => { const b = vpdBand(s); if (b) s.vpd = b; });
+applyRecipe();
 const stageById = (id) => STAGES.find((s) => s.id === id) || RECIPE.find((s) => s.id === id) || null;
 /** the start day of every stage of a cycle (flowering = cycle.start) */
 const stageDates = (c) => Object.assign({ root: '', grow: '', flower: '', dry: '' }, (c && c.stages) || {}, c && c.start ? { flower: c.start } : {});
@@ -923,7 +927,7 @@ function signInBox() {
 })();
 function signOut() { USER = null; store.set('user', null); location.reload(); }
 /* fresh settings from the server (they apply at once: look; recipe/layout/access on the next page load) */
-api('action=appsettings').then((j) => { if (!j || !j.ok) return; const changed = (j.at || '') !== (SET.at || ''); SET = j; store.set('appset', j); applyLook(); if (changed) { applyLayout(); if (hasUsers() && !USER && !document.querySelector('.gate')) signInBox(); } }).catch(() => {});
+api('action=appsettings').then((j) => { if (!j || !j.ok) return; const changed = (j.at || '') !== (SET.at || ''); SET = j; store.set('appset', j); applyLook(); if (changed) { applyRecipe(); applyLayout(); if (hasUsers() && !USER && !document.querySelector('.gate')) signInBox(); } }).catch(() => {});
 
 /* number fields. On a phone/tablet: the app's own keypad slides up (big keys, a dot, delete, "next field", done) instead of the phone keyboard.
    On a computer: the normal keyboard; a click selects the old value so typing replaces it. */
