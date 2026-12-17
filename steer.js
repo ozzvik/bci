@@ -105,16 +105,27 @@ function steerDays(events, points, nDays, subs) {
     if (P[i + 2] && Math.abs(P[i + 1].w - after) > thr / 2 && Math.abs(P[i + 2].w - after) <= thr / 2) P.splice(i + 1, 1);
   }
   const Lt = lightsOf(), on = hm2min(Lt.on), off = hm2min(Lt.off), out = [];
-  const wIn = (a, b) => P.filter((p) => p.t >= a && p.t <= b), mx = (L) => L.length ? Math.max(...L.map((p) => p.w)) : null, mn = (L) => L.length ? Math.min(...L.map((p) => p.w)) : null;
+  // every day is read in its own frame: the shifts of the steps found after its end are taken off again, so the full weight
+  // and every % of a past day stay what they were when the day ended (a step found today does not change them). The steps of
+  // the day itself stay in (the dryback in grams goes on across them). D.shift = what to add to bring the day to today's frame.
+  let own = 0; const shiftAfter = (t) => steps.filter((x) => !x.water && x.t > t).reduce((a, x) => a + x.dw, 0);
+  const wIn = (a, b) => P.filter((p) => p.t >= a && p.t <= b).map((p) => own ? { t: p.t, w: p.w - own, hasT: p.hasT } : p), mx = (L) => L.length ? Math.max(...L.map((p) => p.w)) : null, mn = (L) => L.length ? Math.min(...L.map((p) => p.w)) : null;
+  // the weight before a shot: the median of the readings of the 20 min before it (not after it – and from the first rise of more than
+  // 40 g above the median of the readings before it on, the water is already there – also when it arrives over two readings: Eldar's
+  // time comes a few minutes late, now and then ~10; one noisy reading is not 40 g off a median). A median, not the lowest
+  // reading: the lowest one of 4–5 noisy readings sits ~1.2 σ low, and one odd reading (the lights-on swing) would be the result.
+  const preW = (t, from) => { const L = wIn(Math.max(t - 20 * 60000, from || 0), t - 1); let n = L.length; for (let i = 1; i < L.length; i++) if (L[i].w - midOf(L.slice(0, i).map((p) => p.w)) > 40) { n = i; break; } return midOf(L.slice(0, n).map((p) => p.w)); };
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   for (let k = nDays - 1; k >= 0; k--) {          // oldest first: today can lean on the full weight of the days before it
     const day = d0.getTime() - k * DAY, L0 = day + on * 60000, L1 = day + off * 60000 + (off <= on ? DAY : 0), N0 = L0 + DAY;
+    const nextFirst = S.find((t) => t >= N0 - 2 * 3600000 && t < N0 + 12 * 3600000);
+    own = shiftAfter(Math.max(N0 + 3600000, nextFirst || 0));
     const shots = S.filter((t) => t >= L0 - 2 * 3600000 && t < N0 - 2 * 3600000);
     const ph = (phaseOf(c, L0 + 6 * 3600000) || {}).ph || null, pid = ph ? ph.id : 'grow';
-    const D = { L0, L1, N0, shots, phase: ph ? ph.name : '', pid, tgt: steerTarget(pid, ph), pts: wIn(L0 - 3600000, Math.min(N0 + 3600000, Date.now())) };
+    const D = { L0, L1, N0, shift: own, shots, phase: ph ? ph.name : '', pid, tgt: steerTarget(pid, ph), pts: wIn(L0 - 3600000, Math.min(N0 + 3600000, Date.now())) };
     if (!shots.length || L0 > Date.now()) { out.unshift(D); continue; }
     // the weight after each shot (until the next one, 40 min at most) and just before it
-    const peak = shots.map((t, i) => mx(wIn(t - 2 * 60000, Math.min(t + 40 * 60000, (shots[i + 1] || Infinity) - 60000)))), pre = shots.map((t) => mn(wIn(t - 20 * 60000, t + 2 * 60000)));
+    const peak = shots.map((t, i) => mx(wIn(t - 2 * 60000, Math.min(t + 40 * 60000, (shots[i + 1] || Infinity) - 60000)))), pre = shots.map((t, i) => preW(t, i ? shots[i - 1] + 12 * 60000 : 0));
     // the weight once the shot has settled: 12–22 min after it, when the drain water has run out. The peak right after a shot
     // that drains is water passing through, not water the pot keeps – the dryback between shots and the night are counted from here.
     // null = the last shot was less than 12 min ago (still draining)
@@ -127,7 +138,7 @@ function steerDays(events, points, nDays, subs) {
     let fc = pk.length >= 3 ? pk[1] : pk[0];
     // today, while the morning irrigations are still filling the pot, its own peaks are not yet "full": the full weight of the
     // last days (without a jump of the scale) is the reference, so P1 goes on until the pot really is full again
-    const prevFc = out.filter((x) => x.fc && !x.jump).slice(0, 3).map((x) => x.fcOwn).sort((a, b) => a - b), ref0 = prevFc.length ? prevFc[Math.floor(prevFc.length / 2)] : null;
+    const prevFc = out.filter((x) => x.fc && !x.jump).slice(0, 3).map((x) => x.fcOwn + x.shift - own).sort((a, b) => a - b), ref0 = prevFc.length ? prevFc[Math.floor(prevFc.length / 2)] : null;
     D.fcOwn = fc; if (k === 0 && ref0 && ref0 > fc) { fc = ref0; D.fcRef = true; }
     // …or, when the pot never gets that full (a reference from a hand-soaked pot), at the end of the morning's quick series (shots ≤ 35 min apart)
     let k1 = peak.findIndex((v) => v != null && v >= fc * 0.98);
@@ -136,18 +147,18 @@ function steerDays(events, points, nDays, subs) {
     const dr = []; for (let i = k1 + 1; i < shots.length; i++) if (pre[i] != null && top(i - 1) != null) dr.push(Math.max(0, (top(i - 1) - pre[i]) / top(i - 1) * 100));
     D.p2 = dr.length ? { max: Math.max(...dr), avg: dr.reduce((a, b) => a + b, 0) / dr.length, shots: shots.length - k1 - 1 } : { max: null, avg: null, shots: shots.length - k1 - 1 };
     // the night: from the last shot to the first one next morning (or to now)
-    const last = shots[shots.length - 1], nextFirst = S.find((t) => t >= N0 - 2 * 3600000 && t < N0 + 12 * 3600000);
+    const last = shots[shots.length - 1];
     // the end of the night: just before the first irrigation; while it has not come – the readings of the last 15 min, but not in the first 45 min
     // after the lights go on (the temperature jumps then and moves the scale): then the last 30 min before the lights went on
     const md = (L) => { const v = L.map((p) => p.w).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
     const nowT = Date.now(), inJump = nowT > N0 && nowT < N0 + 45 * 60000;
-    const end = nextFirst ? mn(wIn(nextFirst - 20 * 60000, nextFirst + 2 * 60000)) : inJump ? md(wIn(N0 - 30 * 60000, N0)) : md(wIn(nowT - 16 * 60000, nowT));
+    const end = nextFirst ? preW(nextFirst, last + 12 * 60000) : inJump ? md(wIn(N0 - 30 * 60000, N0)) : md(wIn(nowT - 16 * 60000, nowT));
     const sl = settle[settle.length - 1], ref = sl != null ? sl : peak[peak.length - 1] || fc; D.lastPeak = sl === null ? null : ref; D.lastRaw = peak[peak.length - 1];
     D.p3 = end != null && nowT > last + 40 * 60000 ? { pct: Math.max(0, (ref - end) / ref * 100), ongoing: !nextFirst, end } : null;
     D.first = (shots[0] - L0) / 60000; D.last = (L1 - last) / 3600000; D.nextFirst = nextFirst || null;
     // drying speed (% of full an hour), with the lights on: see steerRate. In the dark: from the lights off to the lights on
     D.rateDay = steerRate(shots.map((t, i) => wIn(Math.max(t + 12 * 60000, L0 + 45 * 60000), Math.min((shots[i + 1] || Infinity) - 60000, L1))), steps, fc);
-    const wa = mn(wIn(Math.max(L1, last + 40 * 60000) - 10 * 60000, Math.max(L1, last + 40 * 60000) + 10 * 60000)), wb = mn(wIn(N0 - 10 * 60000, N0 + 5 * 60000)), dh = (N0 - Math.max(L1, last + 40 * 60000)) / 3600000;
+    const wa = midOf(wIn(Math.max(L1, last + 40 * 60000) - 10 * 60000, Math.max(L1, last + 40 * 60000) + 10 * 60000).map((p) => p.w)), wb = midOf(wIn(N0 - 20 * 60000, N0 - 1).map((p) => p.w)), dh = (N0 - Math.max(L1, last + 40 * 60000)) / 3600000;
     D.rateNight = wa != null && wb != null && dh > 2 ? Math.max(0, (wa - wb) / ref * 100 / dh) : null;
     // a jump of the scale (zeroed, the pot lifted) in the day makes the numbers of that day unreliable
     // (a gap in the readings – the scale showed 0 – and after it the weight moved more than an irrigation can move it)
@@ -168,13 +179,14 @@ function steerDays(events, points, nDays, subs) {
 /** what to do now (today): where the pot is, the drying speed, and the irrigation times that would bring it to the targets */
 const med = (a) => { a = a.filter((v) => v != null && isFinite(v)).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
 function steerAdvice(D) {
-  const d = D[0], t = d.tgt, now = Date.now(), pts = d.pts && d.pts.length ? d.pts : null, prevFc = (D.find((x) => x.fc) || {}).fc;
+  // a weight of another day, in today's frame (each day is kept in its own: see D.shift in steerDays)
+  const d = D[0], t = d.tgt, now = Date.now(), pts = d.pts && d.pts.length ? d.pts : null, inToday = (x, w) => w + (x.shift || 0) - (d.shift || 0), pf = D.find((x) => x.fc), prevFc = pf && inToday(pf, pf.fc);
   const fc = d.fc || prevFc; if (!fc) return null;
   // the measured drying speeds; null = not measured, and then nothing is calculated from them (no default number). The day speed is made of
   // slopes inside the gaps between shots, so a jump of the scale that day does not spoil it; the night one is end to end, so it does
   const rd = midOf(D.slice(0, 5).map((x) => x.rateDay)) || null, rn = med(D.slice(1, 6).filter((x) => !x.jump).map((x) => x.rateNight)) || null, both = rd != null && rn != null;
   // where the pot is now: against the weight right after the last irrigation (today's, or yesterday's last one)
-  const yd = D.find((x, i) => i > 0 && x.lastPeak), settling = d.shots.length && d.lastPeak === null, ref = d.shots.length ? (d.lastPeak || d.lastRaw || fc) : (yd ? yd.lastPeak : fc);
+  const yd = D.find((x, i) => i > 0 && x.lastPeak), settling = d.shots.length && d.lastPeak === null, ref = d.shots.length ? (d.lastPeak || d.lastRaw || fc) : (yd ? inToday(yd, yd.lastPeak) : fc);
   const inJump = now > d.L0 && now < d.L0 + 45 * 60000, md = (L) => { const v = L.map((p) => p.w).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
   const lastPt = pts ? pts[pts.length - 1] : null, wNow = pts ? (inJump && !d.shots.length ? md(pts.filter((p) => p.t >= d.L0 - 30 * 60000 && p.t < d.L0)) : md(pts.filter((p) => p.t > now - 16 * 60000))) || (lastPt && lastPt.w) : null;
   const A = { fc, ref, rd, rn, now, wNow, nowT: lastPt ? lastPt.t : now, dry: settling ? 0 : wNow != null ? Math.max(0, (ref - wNow) / ref * 100) : null, tips: [], inJump, settling };
@@ -221,6 +233,8 @@ function steerAdvice(D) {
   if (pr) { const p3 = pr.p3.pct; if (p3 < t.p3[0]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מתחת ליעד: להקדים את ההשקיה האחרונה או להוריד פתיחה בסוף היום'); else if (p3 > t.p3[1]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מעל היעד: לאחר את ההשקיה האחרונה או להגדיל אותה'); }
   return A;
 }
+/* the icon and colour of a note: app.js noteIcon when the page has it, else the plain note */
+const steerNoteIcon = (n) => typeof noteIcon === 'function' ? noteIcon(n) : { i: '📝', c: '#f5b942' };
 /** the chart of one day, in % of dryness: 0 = the pot full (top), the further down the drier. Lit hours only for today (until
     the lights go off + 1 h), the whole night for the days before. The coloured strip below = the phase at every hour. */
 function steerChart(el, d, adv, o) {
@@ -270,8 +284,8 @@ function steerChart(el, d, adv, o) {
   const p2from = d.p1 ? d.p1.to : (adv && adv.firstAt) || d.L0 + tg.first * 60000, lastAt = adv ? adv.lastAt : (last || d.L1 - tg.last * 3600000);
   band(p2from, lastAt, tg.p2[0], tg.p2[1], '#3ddc97', 'בין השקיות ' + tg.p2[0] + '–' + tg.p2[1] + '%');
   band(last && last > lastAt ? last : lastAt, today ? t1 : d.N0, p3a, p3b, '#9d8cff', 'לילה ' + tg.p3[0] + '–' + tg.p3[1] + '%');
-  // notes of the room (📝 + number; the texts are listed under the chart)
-  (typeof notesIn === 'function' ? notesIn(t0, t1, 'steer') : []).forEach((n, k) => { if (n.t2) s += '<rect x="' + X(n.t).toFixed(1) + '" y="' + T + '" width="' + Math.max(1, X(n.t2) - X(n.t)).toFixed(1) + '" height="' + (H - T - B) + '" fill="#f5b942" opacity=".1"/>'; const x = X(Math.max(t0, n.t)).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f5b942" stroke-width="1.4" stroke-dasharray="5 3"/><text x="' + x + '" y="' + (T + 14) + '" text-anchor="middle" style="font-size:11px">📝<tspan style="fill:#f5b942;font-size:9px;font-weight:800">' + (k + 1) + '</tspan></text>'; });
+  // notes of the room (their icon + number; the texts are listed under the chart). The icon and colour by the kind of note (app.js noteIcon)
+  (typeof notesIn === 'function' ? notesIn(t0, t1, 'steer') : []).forEach((n, k) => { const ic = steerNoteIcon(n); if (n.t2) s += '<rect x="' + X(n.t).toFixed(1) + '" y="' + T + '" width="' + Math.max(1, X(n.t2) - X(n.t)).toFixed(1) + '" height="' + (H - T - B) + '" fill="' + ic.c + '" opacity=".1"/>'; const x = X(Math.max(t0, n.t)).toFixed(1); s += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + ic.c + '" stroke-width="1.4" stroke-dasharray="5 3"/><text x="' + x + '" y="' + (T + 14) + '" text-anchor="middle" style="font-size:11px">' + ic.i + '<tspan style="fill:' + ic.c + ';font-size:9px;font-weight:800">' + (k + 1) + '</tspan></text>'; });
   // the axis: 0 = full
   niceTicks(Math.max(0, top), bot, 4).forEach((v) => { const y = Y(v); s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--grid,#ffffff14)"/><text x="' + (L - 4) + '" y="' + y.toFixed(1) + '" dy="3.5" text-anchor="end" style="fill:var(--muted);font-size:10px">' + v + '%</text>'; });
   s += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="var(--ink,#e8eef7)" opacity=".7"/><text x="' + (L + 3) + '" y="' + (Y(0) - 3).toFixed(1) + '" style="fill:var(--ink,#e8eef7);font-size:10px;font-weight:700">מלא</text>';
@@ -302,7 +316,7 @@ function steerChart(el, d, adv, o) {
     marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = H - B - 6 - mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (T + 18) + '" y2="' + (yb - 11) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
     const right = xn < W * 0.6;
     s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +
-      '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800;stroke:#0b1220;stroke-width:4px;paint-order:stroke">עכשיו ' + f1(Math.max(0, vn)) + '%</text>';
+      '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800;stroke:#0b1220;stroke-width:4px;paint-order:stroke">עכשיו ' + f1(Math.max(0, vn)) + '% מהמלא</text>';
   }
   s += '<line class="stx" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink,#e8eef7)" stroke-width="1" opacity="0" pointer-events="none"/></svg>';
   const legend = steerToggles(d, fc, LY);
@@ -346,7 +360,7 @@ function steerHover(el) {
     if (d.pot2 && LYh.pot2) { const q = near(d.pot2.pts, t, (z) => z[0]); if (q) out.push(row('#e8eef7', 'משקל 2', fmt(d.pot2.full * (1 - q[1] / 100)) + ' g · ' + fmt(Math.max(0, q[1]), 1) + '%')); }
     Object.keys(d.sub || {}).filter((k) => /^ec/.test(k) ? LYh.ec : LYh.drain).forEach((k) => { const q = near(d.sub[k].raw || [], t, (z) => z[0]); if (q) out.push(row(SUB_COL[k] || '#888', SUB_NAME[k] || k, /^ec/.test(k) ? fmt(q[1], 2) + ' mS' : fmt(q[1], 1) + '%')); });
     const sh = d.shots.filter((z) => Math.abs(z - t) < 6 * 60000); if (sh.length) out.push('<div><span>💧 השקיה</span><b>' + hm(sh[0]) + '</b></div>');
-    (typeof notesIn === 'function' ? notesIn(t - 6 * 60000, t + 6 * 60000, 'steer') : []).slice(0, 2).forEach((n) => out.push('<div style="display:block;max-width:240px;white-space:normal"><span style="color:#f5b942">📝 ' + esc(n.text) + '</span>' + (n.cond && typeof condText === 'function' ? '<br><span style="font-size:11px">' + condText(n.cond) + '</span>' : '') + '</div>'));
+    (typeof notesIn === 'function' ? notesIn(t - 6 * 60000, t + 6 * 60000, 'steer') : []).slice(0, 2).forEach((n) => { const ic = steerNoteIcon(n); out.push('<div style="display:block;max-width:240px;white-space:normal"><span style="color:' + ic.c + '">' + ic.i + ' ' + esc(n.text) + '</span>' + (n.cond && typeof condText === 'function' ? '<br><span style="font-size:11px">' + condText(n.cond) + '</span>' : '') + '</div>'); });
     if (!out.length) { tip.hidden = true; xl.setAttribute('opacity', 0); return; }
     xl.setAttribute('x1', x.toFixed(1)); xl.setAttribute('x2', x.toFixed(1)); xl.setAttribute('opacity', .5);
     tip.innerHTML = '<div style="margin-bottom:3px"><b>' + hm(t) + '</b></div>' + out.join(''); tip.hidden = false;

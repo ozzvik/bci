@@ -754,9 +754,12 @@ async function renderSurvey() {
   if ($('svN')) $('svN').onchange = (e) => { store.set('svTables', Math.max(1, Math.min(60, +e.target.value || 18))); renderSurvey(); };
 }
 /* a table opens from the server's newest data (not the copy kept in the phone) – the map and its marks as they are now */
-/* the table to go on to after a save: the next one in the list not yet surveyed this week (from the start again at the end) */
-function svNext(t) { const L = svTables(), by = {}; model(curPh()).T.forEach((x) => { by[x.t] = x; }); const i = L.indexOf(String(t));
-  for (let k = 1; k < L.length; k++) { const n = L[(i + k) % L.length]; if (!by[n] || by[n].state === 'none') return n; } return null; }
+/* the table to go on to after a save: the next one not yet surveyed this week, in the direction she walks – down the list when the
+   table saved before this one has a higher number (18 → 17 → 16), up otherwise; round to the other end at the last one */
+function svNext(t) { const L = svTables(), M = model(curPh()), by = {}, dn = (M.S && M.S.done) || {}; M.T.forEach((x) => { by[x.t] = x; }); const i = L.indexOf(String(t));
+  let pv = null; Object.keys(dn).forEach((k) => { if (k !== String(t) && (pv == null || dn[k].t > dn[pv].t)) pv = k; });
+  const d = pv != null && i >= 0 && L.indexOf(pv) > i ? -1 : 1;
+  for (let k = 1; k < L.length; k++) { const n = L[((i + d * k) % L.length + L.length) % L.length]; if (n !== String(t) && (!by[n] || by[n].state === 'none')) return n; } return null; }
 async function svGo(t) { if (SV.going) return; SV.going = true; try { if (!SV.fresh || Date.now() - SV.at > 60000) await svFetch(); } catch (e) {} SV.going = false; if (SV.table) return; if (D.view !== 'survey') { D.view = 'survey'; store.set('momView', D.view); applyLang(); } svOpen(t); }
 /* the pots of a row in the order she walks it (indices into the west → east list) */
 const svSeq = (ri) => { const L = SV.rows[ri].map((_, i) => i); return SV.walk.dir[ri] === 'ew' ? L.reverse() : L; };
@@ -965,7 +968,6 @@ function svSheet(html) { const o = $('svAsk'); if (o) o.remove(); const b = docu
 function svSave() {
   if (SV.saving) return; svDraftSave();
   const all = SV.rows.flat(), mk = all.filter((x) => svGM(x.s).length).length, qn = all.filter((x) => svQM(x.s).length).length, had = all.filter((x) => x.k === ML.SC || x.k === 'old').length, nw = all.length - had; if (!all.length) return toast(T('svPickFirst'));
-  SV.chk = api('action=survey' + svQ()); SV.chkAt = Date.now(); SV.chk.catch(() => {});   // meanwhile: did someone else save this table since it was opened?
   const b = svSheet('<h3>' + T('svTitle') + ' ' + esc(SV.table) + ' – ' + LX('מה עשית?', 'what did you do?') + '<button class="x" aria-label="close">✕</button></h3><div class="ask">' +
     '<button class="a" data-k="' + ML.SC + '"><b>✓ ' + LX('דירגתי את השולחן', 'I scored the table') + '</b>' + LX('עברתי על כל הצמחים. ', 'I looked at every plant. ') + (mk ? LX(mk + ' סומנו, ' + (all.length - mk) + ' יישמרו כרגילים.', mk + ' marked, ' + (all.length - mk) + ' are saved as normal.') : '<span class="w">' + LX('לא סומן אף צמח' + (qn ? ' בצימוח' : '') + ': כל ' + all.length + ' יישמרו כרגילים.', 'No plant is marked: all ' + all.length + ' are saved as normal.') + '</span>') + '</button>' +
     '<button class="b" data-k="' + ML.MP + '"><b>' + (qn ? '🌸 ' + LX('דירגתי רק איכות פרחים', 'I only rated flower quality') : '🗺 ' + (had ? LX('רק תיקנתי את המפה', 'I only fixed the map') : LX('רק מיפיתי', 'I only mapped it'))) + '</b>' + (qn ? LX('איכות הפרחים נשמרת ב-' + qn + ' צמחים שנבדקו. ', 'Flower quality is saved for the ' + qn + ' plants checked. ') : '') + (had ? LX('הדירוג שנשמר קודם נשאר.', 'The scores saved before stay.') + (nw ? ' ' + LX(plN(nw) + ' בלי דירוג, לא ייספרו.', plN(nw) + ' without a score, not counted.') : '') :
@@ -978,14 +980,19 @@ async function svSend(kind, over) {
   try {
     for (let k = 0; k < 4; k++) {
       try { if (k) toast('⏳ ' + T('svRetry') + ' (' + (k + 1) + '/4)');
-        const first = Date.now() - (SV.chkAt || 0) < 15000 ? SV.chk : null; SV.chk = null; const j = await (k === 0 && first ? first : api(ask)), jr = ML.round(j, rp), dn = (jr.done || {})[t], newer = dn && dn.t > base, there = newer && ML.same(jr, t, rows);   // there = already saved, only the answer got lost
-        if (newer && !there && !over) { if (SV.table === t && SV.room === room) svConflict(t, kind, dn, j); else toast('⚠ ' + T('svKept')); return; }   // never over a newer save without asking
-        if (!there) { const r = await apiPost({ action: 'surveytable', room, who: who(), table: t, rows, ctx: growCtx() }); if (!r.ok) throw new Error(r.error || 'error'); }
+        /* the first try is one call: the server writes only if nobody saved this table in this round after it was opened (base).
+           A try after a lost answer first reads the survey: it may have been written already */
+        let there = false, at = 0;
+        if (k) { const j = await api(ask), jr = ML.round(j, rp), dn = (jr.done || {})[t], newer = dn && dn.t > base; there = newer && ML.same(jr, t, rows);   // there = already saved, only the answer got lost
+          if (newer && !there && !over) { if (SV.table === t && SV.room === room) svConflict(t, kind, dn, j); else toast('⚠ ' + T('svKept')); return; } if (there) at = dn.t; }   // never over a newer save without asking
+        if (!there) { const r = await apiPost({ action: 'surveytable', room, who: who(), table: t, rows, ctx: growCtx(), base, over: !!over }); if (!r.ok) throw new Error(r.error || 'error');
+          if (r.conflict) { if (SV.table === t && SV.room === room) { const j = await api(ask); svConflict(t, kind, r.conflict, j); } else toast('⚠ ' + T('svKept')); return; } at = r.at || Date.now(); }
         toast('✓ ' + T('svTitle') + ' ' + t + ' · ' + all.length + ' ' + T('svPlants') + ' · ' + (all.some((x) => ML.parse(x.s).k !== ML.MP) ? LX('דורג', 'scored') : LX('מופה בלבד', 'mapped only')));
         const here = SV.table === t && SV.room === room, more = here && JSON.stringify(SV.rows) !== sent;   // tapped on while it was being sent: the table stays open
         if (!more) { svDraftDel(t, room); if (here) { SV.dirty = false; SV.table = null; svFanOff(); } }
-        try { await svLoad(true); } catch (e) {}
-        if (more) { SV.base = (((svView() || {}).done || {})[t] || {}).t || Date.now(); svDraftSave(); } else if (D.view === 'survey' && !SV.table) { const nx = here ? svNext(t) : null; if (nx) { svOpen(nx); toast('✓ ' + T('svTitle') + ' ' + t + ' · ' + LX('עוברים לשולחן', 'on to table') + ' ' + nx); } else renderSurvey(); } return;
+        /* the next table opens at once; the survey is read again behind it (the next table's marks are already in the phone) */
+        const nx = !more && here && D.view === 'survey' && !SV.table ? svNext(t) : null; svFetch().catch(() => {});
+        if (more) { SV.base = at; svDraftSave(); } else if (D.view === 'survey' && !SV.table) { if (nx) { svOpen(nx); toast('✓ ' + T('svTitle') + ' ' + t + ' · ' + LX('עוברים לשולחן', 'on to table') + ' ' + nx); } else renderSurvey(); } return;
       } catch (e) { if (k === 3 || /error|bad/i.test(e.message) && !/fetch|network|חיבור/i.test(e.message)) { toast('⚠ ' + T('svKept') + ' · ' + e.message); return; } await new Promise((ok) => setTimeout(ok, [4000, 10000, 20000][k])); }
     }
   } finally { SV.saving = false; off(false); }
@@ -1071,7 +1078,7 @@ function renderRoom() {
       '<div class="tst">' + M.T.map((x) => '<button data-tb="' + esc(x.t) + '" class="' + x.state + (RM.tb === x.t ? ' on' : '') + '"><b>' + esc(x.t) + '</b><small class="st">' + stIcon(x) + ' ' + (x.state === ML.MP ? LX('מופה', 'mapped') : stTxt(x)) + (x.state === ML.SC && x.guess ? '?' : '') + '</small><small>' + (x.n ? mkN(x.mk) : '') + '</small></button>').join('') + '</div><div id="tPan"></div>' +
       (data.length ? '<ul class="rcl" style="margin-top:12px">' + data.map((x) => recHtml(x)).join('') + '</ul>' : '') + '</div>' +
     '<div class="card rc"><h2>💡 ' + LX('המלצות', 'Recommendations') + '</h2>' + (todo.length ? '<ul class="rcl">' + todo.map((x) => recHtml(x)).join('') + '</ul>' : '<p class="small" style="margin:6px 0 0">' + LX('אין אמא או שולחן שבולטים מעבר למקרה.', 'No mother or table stands out beyond chance.') + '</p>') + '</div>' +
-    '<div class="card rc"><h2>🏆 ' + LX('דירוג האמהות', 'Ranking of the mothers') + '</h2><div class="ctx" style="margin-top:6px"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select><button class="btn" id="exCsv">' + T('exCsv') + '</button><button class="btn" id="exWa">' + T('exWa') + '</button><button class="btn" id="lbl">' + T('labels') + '</button></div>' +
+    '<div class="card rc"><h2>🏆 ' + LX('דירוג האמהות', 'Ranking of the mothers') + '</h2><div class="ctx" style="margin-top:6px"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select><button class="btn" id="exCsv">' + T('exCsv') + '</button><button class="btn" id="exWk">⬇ CSV ' + LX('לפי שבוע', 'by week') + '</button><button class="btn" id="exWa">' + T('exWa') + '</button><button class="btn" id="lbl">' + T('labels') + '</button></div>' +
       (RK.length ? '<div class="rkh"><span>' + T('mother') + '</span><span>' + LX('צימוח בחדר', 'Growth in the room') + '</span><span>' + LX('על סמך', 'Based on') + '</span><span>🌱 ' + LX('השרשה (נפרד מהדירוג)', 'Rooting (not in the ranking)') + '</span></div>' + RK.map(rkRow).join('') : '<p class="small muted">' + LX('אין אמא עם ' + ML.MIN + ' צמחים מדורגים ומעלה.', 'No mother with ' + ML.MIN + ' scored plants or more.') + '</p>') +
       (FW.length ? '<details class="dd" id="rkFew"' + (RM.few ? ' open' : '') + '><summary>? ' + LX('אין מספיק מידע', 'Not enough data') + ': ' + FW.length + ' ' + LX('אמהות עם פחות מ-' + ML.MIN + ' צמחים מדורגים', 'mothers with fewer than ' + ML.MIN + ' scored plants') + '</summary><div class="fews">' + FW.map((o) => '<button data-mo="' + esc(o.m) + '"><b>' + esc(o.m) + '</b> <small>' + o.n + ' ' + LX('דורגו', 'scored') + (o.all > o.n ? ' ' + LX('מתוך', 'of') + ' ' + o.all : '') + '</small></button>').join('') + '</div></details>' : '') +
       '<p class="muted small" style="margin:10px 0 0">' + LX('כל אמא מושווית לצמחים האחרים באותם שולחנות. ▲ ▼ = לפחות 3 צמחים, בשני שולחנות ומעלה, פי 2 מהצפוי, וסיכוי של פחות מ-1 ל-200 שזה מקרה. △ ▽ = נטייה. בתוך "כמו השאר" הסדר לא אומר הבדל אמיתי. החישוב מניח שכל צמח עומד בפני עצמו, ובפועל שכנים ושיבוטים דומים זה לזה, אז אלה סימנים ולא הוכחה.', 'Each mother is compared with the other plants in the same tables. ▲ ▼ = at least 3 plants, in two tables or more, twice the expected, and less than 1 in 200 by chance. △ ▽ = a trend. Inside "like the rest" the order is not a real difference. The calculation treats plants as independent, while neighbours and clones resemble each other, so these are signs, not proof.') + '</p></div>' +
@@ -1082,7 +1089,7 @@ function renderRoom() {
   svRoomWire(renderRoom); if ($('goSv')) { $('goSv').onclick = () => { D.view = 'survey'; store.set('momView', D.view); applyLang(); render(); }; return; }
   v.querySelectorAll('[data-tb]').forEach((b) => { b.onclick = () => { RM.tb = RM.tb === b.dataset.tb ? null : b.dataset.tb; v.querySelectorAll('[data-tb]').forEach((c) => c.classList.toggle('on', c.dataset.tb === RM.tb)); tablePanel(); }; }); tablePanel();
   v.querySelectorAll('[data-mo]').forEach((b) => { b.onclick = () => openMother(b.dataset.mo, 'info'); }); v.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => svGo(b.dataset.go); });
-  $('rkS').onchange = (e) => { D.strain = e.target.value; renderRoom(); }; $('lbl').onclick = labels; $('exCsv').onclick = () => rankCsv(RK.concat(FW)); $('exWa').onclick = () => rankWa(RK, FW);
+  $('rkS').onchange = (e) => { D.strain = e.target.value; renderRoom(); }; $('lbl').onclick = labels; $('exCsv').onclick = () => rankCsv(RK.concat(FW)); $('exWk').onclick = wkPick; $('exWa').onclick = () => rankWa(RK, FW);
   if ($('rkFew')) $('rkFew').ontoggle = () => { RM.few = $('rkFew').open; };
   $('rmDeep').ontoggle = () => { if (RM.deep === $('rmDeep').open && $('rmAn').innerHTML) return; RM.deep = $('rmDeep').open; if (RM.deep) renderDeep(); };
   renderMap(); if (RM.deep) renderDeep(); if (again) window.scrollTo(0, y);
@@ -1254,6 +1261,30 @@ function scores() {
   return S;
 }
 const qCsv = (x) => [x && x.score != null ? Math.round(x.score * 100) : ''].concat(QT.flatMap((t) => { const y = x && x.t[t.k]; return [y ? y.n : 0].concat(t.o[2] ? [y ? y.s : ''] : [], [y ? y.w : '']); }));
+/* every week's survey to a CSV: she picks the weeks; one line per pot per week – its marks as they were left that week */
+function wkPick() {
+  const RL = ML.rounds(SV.data); if (!RL.length) return toast(LX('אין עדיין סקר', 'No survey yet'));
+  const b = svSheet('<h3>⬇ CSV ' + LX('לפי שבוע', 'by week') + '<button class="x" aria-label="close">✕</button></h3><p class="small">' + LX('אילו שבועות לייצא?', 'Which weeks to export?') + '</p>' +
+    '<label style="display:block;margin:6px 0"><input type="checkbox" id="wkAll" checked> <b>' + LX('הכול', 'All') + '</b></label>' + RL.slice().reverse().map((r) => '<label style="display:block;margin:6px 0"><input type="checkbox" data-wk="' + esc(r.ph) + '" checked> ' + esc(phLabel(r)) + ' <small class="muted">(' + r.n + ')</small></label>').join('') +
+    '<button class="btn primary" id="wkGo" style="margin-top:10px">⬇ ' + LX('להוריד', 'Download') + '</button>');
+  const C = [...b.querySelectorAll('[data-wk]')]; b.querySelector('#wkAll').onchange = (e) => C.forEach((c) => { c.checked = e.target.checked; });
+  C.forEach((c) => { c.onchange = () => { b.querySelector('#wkAll').checked = C.every((x) => x.checked); }; });
+  b.querySelector('#wkGo').onclick = () => { const L = C.filter((c) => c.checked).map((c) => c.dataset.wk); if (!L.length) return toast(LX('לא נבחר שבוע', 'No week picked')); b.remove(); wkCsv(L); };
+}
+function wkCsv(keys) {
+  const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', RL = ML.rounds(SV.data).filter((r) => keys.includes(r.ph)), num = (a, b) => (+a - +b) || String(a).localeCompare(String(b));
+  const H = [LX('שבוע', 'Week'), LX('שלב', 'Stage'), T('svTitle'), T('svRow'), LX('מקום בשורה', 'Place in row'), T('mother'), T('strain'), LX('מצב השולחן', 'Table state'), LX('מצב הצמח', 'Plant state'), LX('סימונים', 'Marks')].concat(QT.map((t) => LX(t.he, t.en)), [LX('להמשיך לעקוב', 'Keep watching'), LX('הערה', 'Note'), LX('מי', 'Who'), LX('תאריך', 'Date')]);
+  const rows = [];
+  RL.forEach((r) => { const S = ML.round(SV.data, r.ph), st = {}; model(r.ph).T.forEach((x) => { st[x.t] = stTxt(x); });
+    Object.keys(S.last || {}).map((k) => [k.split('|'), S.last[k]]).sort((a, b) => num(a[0][0], b[0][0]) || num(a[0][1], b[0][1]) || num(a[0][2], b[0][2])).forEach(([[tb, ro, po], x]) => {
+      const P = ML.parse(x.s), G = ML.gm(P.M);
+      rows.push([r.w == null ? '' : r.w, r.sub || r.st || '', tb, ro, po, x.m, (svMom(x.m) || {}).strain || '', st[tb] || '', P.k === ML.SC ? LX('נבדק', 'checked') : P.k === ML.MP ? LX('מופה', 'mapped') : '', G.filter((c) => c !== 'fu').map(tagName).join(', ')]
+        .concat(QT.map((t) => { const v = t.of(P.M); return v == null ? '' : (t.o[2] ? t.o[v] : t.o[v ? 1 : 0])[LANG === 'en' ? 1 : 0]; }), [G.includes('fu') ? LX('כן', 'yes') : '', x.note || '', x.who || '', x.t ? dayKey(x.t) + ' ' + hm(x.t) : ''])); }); });
+  if (!rows.length) return toast(LX('אין צמחים בשבועות שנבחרו', 'No plants in the weeks picked'));
+  const csv = '\ufeff' + [H].concat(rows).map((r) => r.map(q).join(',')).join('\r\n'), wk = RL.length === 1 && RL[0].w != null ? '_w' + RL[0].w : '';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'survey_' + (svRoomName() || '') + wk + '_' + dayKey(Date.now()) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  toast('⬇ ' + rows.length + ' ' + LX('שורות', 'lines'));
+}
 function rankCsv(L) {
   const M = model(), S = scores(), vig = LX('צימוח', 'growth'), rep = LX('ממוצע דיווחים', 'reports average'), av = (a) => a.length ? avg(a).toFixed(1) : '', q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const H = [T('mother'), T('strain'), LX('מצב', 'Verdict') + ' (' + vig + ')', LX('צמחים מדורגים', 'Scored plants'), LX('חזקים', 'Strong'), LX('חלשים', 'Weak'), LX('חזקים צפויים לפי השכנים', 'Strong expected from neighbours'), LX('חלשים צפויים לפי השכנים', 'Weak expected from neighbours'), LX('שולחנות', 'Tables'), LX('מתיחה חזקה', 'Strong stretch'), LX('מתיחה חלשה', 'Weak stretch'), LX('בעיות', 'Problems'), 'HLVd', LX('צמחים שרק מופו', 'Mapped-only plants'), T('rooting') + ' %', LX('ייחורים שנספרו', 'Cuttings counted'), LX('ייחורים שהשרישו', 'Cuttings rooted'), LX('השרשה: הערה', 'Rooting: note'), T('notes'), T('issues') + ' (' + T('notes') + ')', T('scFl') + ', ' + rep, T('scGrowV') + ', ' + rep, T('scSt') + ', ' + rep, T('scMom') + ', ' + rep].concat([LX('ציון איכות פרחים', 'Flower quality score')], QT.flatMap((t) => [LX(t.he, t.en) + ': ' + LX('נבדקו', 'checked')].concat(t.o[2] ? [LX(t.he, t.en) + ': ' + LX(t.o[2][0], t.o[2][1])] : [], [LX(t.he, t.en) + ': ' + LX(t.o[0][0], t.o[0][1])]))), QL = ML.quality(M.P, QT);
