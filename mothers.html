@@ -697,13 +697,42 @@ async function svFetch() {
   return j;
 }
 /* the table being worked on is kept in the phone after every tap: closing the app, a call, no reception – nothing is lost */
-/* the drafts: one for every table (room|table), so leaving a table unsaved and going on to another loses nothing.
-   'svDraft' = the one draft of older versions, still read */
-const svDK = (t, room) => (room || '') + '|' + t;
-function svDraftSave() { if (!SV.table || !SV.dirty) return; try { const A = store.get('svDrafts') || {}, now = Date.now(); Object.keys(A).forEach((k) => { if (!A[k] || now - A[k].at > 3 * DAY) delete A[k]; });
-  A[svDK(SV.table, SV.room)] = { table: SV.table, room: SV.room || '', ph: curPh(), rows: SV.rows, base: SV.base, at: now }; store.set('svDrafts', A); } catch (e) {} }
-function svDraftDel(t, room) { const A = store.get('svDrafts') || {}; if (A[svDK(t, room)]) { delete A[svDK(t, room)]; store.set('svDrafts', A); } const d = store.get('svDraft'); if (d && d.table === t && (d.room || '') === (room || '')) store.set('svDraft', null); }
-function svDraftGet(t) { const o = store.get('svDraft'), d = (store.get('svDrafts') || {})[svDK(t, SV.room)] || (o && o.table === t && (o.room || '') === (SV.room || '') ? o : null); return d && d.table === t && (d.room || '') === (SV.room || '') && (!('ph' in d) || d.ph === curPh() || !String(d.ph).includes('#')) && Date.now() - d.at < 3 * DAY ? d : null; }
+/* the drafts: one for every table of every week (room|table|round), so nothing unsaved is ever overwritten or hidden: leaving
+   a table and going on to another, or a new week coming, keeps it. It goes only when that table is saved (or she deletes it).
+   'svDraft' (one draft) and 'room|table' keys = older versions, still read */
+const svDK = (t, room, ph) => (room || '') + '|' + t + (ph === undefined ? '' : '|' + ph), DRAFT_KEEP = 30 * DAY;
+function svDraftSave() { if (!SV.table || !SV.dirty) return; const A = store.get('svDrafts') || {}, now = Date.now(), ph = curPh(), ctx = growCtx();
+  Object.keys(A).forEach((k) => { if (!A[k] || now - A[k].at > DRAFT_KEEP) delete A[k]; }); delete A[svDK(SV.table, SV.room)];
+  A[svDK(SV.table, SV.room, ph)] = { table: SV.table, room: SV.room || '', ph, ctx, rows: SV.rows, base: SV.base, at: now };
+  let ok = store.set('svDrafts', A);
+  if (!ok) { try { Object.keys(localStorage).filter((k) => k.indexOf('bci.svData') === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {} ok = store.set('svDrafts', A); }   // the survey's copy comes again from the server
+  if (!ok) toast('⚠ ' + LX('הזיכרון בטלפון מלא – הסימונים לא נשמרו בטלפון. לחץ עכשיו "סיימתי שולחן"', 'The phone\'s memory is full – the marks were not kept on it. Tap "Table done" now')); }
+function svDraftDel(t, room, ph) { if (ph === undefined) ph = curPh(); const A = store.get('svDrafts') || {}, o = A[svDK(t, room)];
+  delete A[svDK(t, room, ph)]; if (o && (!('ph' in o) || o.ph === ph || !String(o.ph).includes('#'))) delete A[svDK(t, room)]; store.set('svDrafts', A);
+  const d = store.get('svDraft'); if (d && d.table === t && (d.room || '') === (room || '')) store.set('svDraft', null); }
+/* every unsaved draft of this room, of any week: [{ k, d, now = of this week }] */
+function svPending() { const A = store.get('svDrafts') || {}, o = store.get('svDraft'), ph = curPh(), L = Object.keys(A).map((k) => ({ k, d: A[k] }));
+  if (o && o.table) L.push({ k: 'old', d: o });
+  return L.filter((x) => x.d && (x.d.room || '') === (SV.room || '') && Date.now() - x.d.at < DRAFT_KEEP).map((x) => Object.assign(x, { now: !('ph' in x.d) || x.d.ph === ph || !String(x.d.ph).includes('#') }))
+    .sort((a, b) => String(a.d.table).localeCompare(String(b.d.table), undefined, { numeric: true })); }
+function svDraftGet(t) { const L = svPending().filter((x) => x.now && x.d.table === t); return L.length ? L.sort((a, b) => b.d.at - a.d.at)[0].d : null; }
+/* a draft of another week: saved to its own week (as it was then) – the server keeps every save, nothing is overwritten */
+async function svOldSave(d, kind) {
+  const rd = ((SV.data || {}).rounds || {})[d.ph] || {}, w = String(d.ph || '').split('#')[1], ctx = d.ctx ? Object.assign({}, d.ctx) : { phase: rd.ph || String(d.ph || '').split('#')[0], week: rd.w != null ? rd.w : w === '' || w == null ? null : Number(w), day: null };
+  if (rd.ph) ctx.phase = rd.ph;
+  const r = await apiPost({ action: 'surveytable', room: d.room || '', who: who(), table: d.table, rows: ML.saveRows(d.rows, kind), ctx }); if (!r.ok) throw new Error(r.error || 'error');
+  svDraftDel(d.table, d.room, d.ph); toast('✓ ' + T('svTitle') + ' ' + d.table + ' · ' + svPhOf(d)); try { await svLoad(true); } catch (e) {} if (D.view === 'survey' && !SV.table) renderSurvey(); }
+const svPhOf = (d) => { const r = rdOf(d.ph); return r ? rdName(r) : String(d.ph || '').includes('#') ? LX('שבוע ', 'Week ') + String(d.ph).split('#')[1] : ''; };
+function svPendingHtml() { const L = svPending(); if (!L.length) return '';
+  return '<div class="card" style="border:2px solid #f5b942;margin-bottom:10px"><b>⚠ ' + LX('לא נשמרו בשרת', 'Not saved to the server') + '</b><div class="muted small">' + LX('הסימונים שמורים רק בטלפון הזה. שולחן נשמר רק ב"סיימתי שולחן".', 'These marks are only on this phone. A table is saved only with "Table done".') + '</div><div class="pkm" style="margin-top:8px">' +
+    L.map((x, i) => '<button data-pd="' + i + '">' + (x.now ? '✎ ' : '💾 ') + T('svTitle') + ' ' + esc(x.d.table) + (x.now ? '' : ' · ' + esc(svPhOf(x.d))) + ' <span class="muted small">' + dm(x.d.at) + ' ' + hm(x.d.at) + '</span></button>').join('') + '</div></div>'; }
+function svPendingWire(v) { const L = svPending(); v.querySelectorAll('[data-pd]').forEach((b) => { b.onclick = () => { const x = L[+b.dataset.pd]; if (!x) return; if (x.now) return svGo(x.d.table);
+  const all = x.d.rows.flat(), mk = all.filter((p) => svGM(p.s).length).length;
+  const sh = svSheet('<h3>💾 ' + T('svTitle') + ' ' + esc(x.d.table) + ' · ' + esc(svPhOf(x.d)) + '<button class="x" aria-label="close">✕</button></h3><p>' + LX('טיוטה משבוע קודם שלא נשמרה', 'An unsaved draft of an earlier week') + ': ' + all.length + ' ' + T('svPlants') + ', ' + mk + ' ' + LX('סומנו', 'marked') + '. ' + LX('היא תישמר לשבוע שלה.', 'It is saved to its own week.') + '</p><div class="ask">' +
+    '<button class="b" data-o="scored"><b>✓ ' + LX('דירגתי את השולחן', 'I scored the table') + '</b></button><button data-o="mapped"><b>🗺 ' + LX('רק מיפיתי', 'Mapped only') + '</b></button><button data-o="del"><b>🗑 ' + LX('למחוק את הטיוטה', 'Delete the draft') + '</b>' + LX('הסימונים יימחקו מהטלפון', 'The marks are removed from this phone') + '</button></div>');
+  sh.querySelectorAll('[data-o]').forEach((o) => { o.onclick = async () => { sh.remove(); const k = o.dataset.o;
+    if (k === 'del') { if (confirm(LX('למחוק את הטיוטה של שולחן ', 'Delete the draft of table ') + x.d.table + '?')) { svDraftDel(x.d.table, x.d.room, x.d.ph); renderSurvey(); } return; }
+    try { await svOldSave(x.d, k); } catch (e) { toast('⚠ ' + T('svKept') + ' · ' + e.message); } }; }); }; }); }
 const svTables = () => SV.L ? layoutTables(SV.L).map(String) : Array.from({ length: Number(store.get('svTables')) || 18 }, (_, i) => String(i + 1));
 /* the state of a table: a sign and a word */
 const stIcon = (x) => x.state === ML.SC ? '✓' : x.state === ML.MP ? '🗺' : '—';
@@ -717,10 +746,10 @@ async function renderSurvey() {
   if (D.view !== 'survey' || SV.table || !SV.data) return;
   const n = Number(store.get('svTables')) || 18, ctx = SV.room ? null : growCtx(), by = {}; model(curPh()).T.forEach((x) => { by[x.t] = x; });
   v.innerHTML = '<div class="ctx">' + svRoomSel() + '<span class="pill">' + (ctx ? esc(ctx.cycle) + ' · ' + esc(ctxText(ctx)) : SV.room ? esc(SV.room) : T('noCycle')) + '</span></div>' +
-    '<div class="tbl">' + svTables().map((t) => { const x = by[t] || { state: 'none', n: 0 }, dr = svDraftGet(t);
-      return '<button data-t="' + esc(t) + '" class="' + x.state + '"' + (dr ? ' style="border-color:#f5b942"' : '') + '><b>' + esc(t) + (dr ? ' ✎' : '') + '</b><small>' + (x.n ? x.n + ' ' + T('svPlants') : '—') + '</small><small><strong>' + stIcon(x) + ' ' + stTxt(x) + (x.state === ML.SC && x.guess ? '?' : '') + '</strong></small>' + (x.at ? '<small>' + dm(x.at) + '</small>' : '') + '</button>'; }).join('') + '</div>' +
+    svPendingHtml() + '<div class="tbl">' + svTables().map((t) => { const x = by[t] || { state: 'none', n: 0 }, dr = svDraftGet(t);
+      return '<button data-t="' + esc(t) + '" class="' + x.state + '"' + (dr ? ' style="border-color:#f5b942"' : '') + '><b>' + esc(t) + (dr ? ' ✎' : '') + '</b>' + (dr ? '<small style="color:#f5b942;font-weight:800">' + LX('לא נשמר', 'not saved') + '</small>' : '') + '<small>' + (x.n ? x.n + ' ' + T('svPlants') : '—') + '</small><small><strong>' + stIcon(x) + ' ' + stTxt(x) + (x.state === ML.SC && x.guess ? '?' : '') + '</strong></small>' + (x.at ? '<small>' + dm(x.at) + '</small>' : '') + '</button>'; }).join('') + '</div>' +
     '<p class="muted small" style="margin-top:12px">' + T('svHelp') + '</p>' + (SV.L ? '<p class="muted small">' + LX('השולחנות לפי שרטוט החדר (דף החדר ← 🗺 מפת החדר)', 'Tables from the room drawing (room page → 🗺 Room map)') + '</p>' : '<label class="muted small">' + T('svTables') + ' <input type="number" id="svN" value="' + n + '" min="1" max="60" style="width:60px"></label>');
-  svRoomWire(renderSurvey);
+  svRoomWire(renderSurvey); svPendingWire(v);
   v.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { b.style.opacity = .5; svGo(b.dataset.t); }; });
   if ($('svN')) $('svN').onchange = (e) => { store.set('svTables', Math.max(1, Math.min(60, +e.target.value || 18))); renderSurvey(); };
 }
@@ -773,7 +802,7 @@ function svTable() {
     '<div class="mq svp h' + HAND() + '" id="svPanel"><div class="svnow">' + (cx ? '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + pos + '</b> <span class="nm2" style="--c:' + svCol(cx.m) + '">' + esc(cx.m) + '</span> ' + (cx.s !== 'n' ? svIcon(cx.s) + ' ' + svName(cx.s) : '') + '<button class="btn" id="svEdit">✎</button>' : '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · ' + T('svAddHere') + '</b> <span class="muted small">' + arrow(c.r) + '</span>') +
     '<span class="sp"></span><button class="btn" id="svPrev">‹</button><button class="btn" id="svNext">›</button></div>' +
     (SV.mapping || SV.picking ? svPickerHtml() : '') + '</div>';
-  $('svBack').onclick = () => { SV.table = null; renderSurvey(); };   // the draft stays in the phone – the table goes on from there next time
+  $('svBack').onclick = () => { const was = SV.dirty; svDraftSave(); SV.table = null; renderSurvey(); if (was) toast('✎ ' + LX('נשמר רק בטלפון. השולחן יישמר בשרת רק ב"סיימתי שולחן"', 'Kept on this phone only. The table is saved to the server only with "Table done"')); };   // the draft stays in the phone – the table goes on from there next time
   $('svSetup').onclick = () => { SV.setup = SV.setup ? null : []; svTable(); };
   $('svHand').onclick = () => { store.set('hand', HAND() === 'r' ? 'l' : 'r'); svTable(); if (typeof monFab === 'function') monFab(); };
   if (SV.setup) svSetupWire();
