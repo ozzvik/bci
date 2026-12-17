@@ -140,6 +140,7 @@
   /* flower quality: the choices in the survey, the corner dot of a checked pot (full = all the traits), the ranking table */
   .fb.q0 { background: #5a1e26; border-color: #ff5d6c; } .fb.q2 { background: #0f3d2a; border-color: #3ddc97; } .fb.q1.on { background: #34425a; }
   .pot .pv { position: absolute; bottom: 1px; left: 2px; font-size: 10px; opacity: .45; filter: grayscale(1); letter-spacing: 0; }
+  .pot .nd { position: absolute; bottom: 1px; right: 2px; font-size: 9px; text-decoration: none; }
   .pot u { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; box-sizing: border-box; border-radius: 50%; border: 2px solid #0b1220; } .pot u.all { background: #0b1220; }
   .qlt { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; } .qlt th, .qlt td { padding: 8px; border-top: 1px solid var(--line); text-align: start; white-space: nowrap; } .qlt thead th { border: 0; color: var(--muted); font-size: 12px; } .qlt small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; } .qlt .big { font-size: 18px; }
   .qlt button { font: inherit; font-size: 16px; font-weight: 800; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; } .qlt tbody tr { cursor: pointer; } .qlt .up b { color: var(--green); } .qlt .dn b { color: var(--red); } .qlt .few, .qlt .none { color: var(--muted); } .qlt .few b { font-weight: 400; }
@@ -282,7 +283,7 @@ const ML = (() => {
   function rooting(m) { const r = m && m.rooting, n = r ? Number(r.counted) || 0 : 0; if (!n || r.pct == null) return null; return { pct: r.pct, n, k: r.rooted == null ? Math.round(r.pct * n / 100) : r.rooted, small: n < ROOT_MIN, low: n >= ROOT_MIN && r.pct < ROOT_LOW }; }
 
   /* ---- what to do: facts only, the page puts them into words ---- */
-  const SEEN = ['hlvd', 'pest', 'dis'];   // told even from a mapped-only table: these are sightings, not scores
+  const SEEN = ['hlvd', 'pest', 'dis', 'fu'];   // told even from a mapped-only table: these are sightings, not scores
   const seen = (P) => SEEN.map((c) => ({ k: 'seen', c, L: P.filter((p) => p.M.includes(c)) })).filter((x) => x.L.length);
   function recs(P, T, mothers, val) {
     const R = ranking(P, val), sc = P.filter((p) => p.sc), out = [], is = (v) => R.ranked.filter((o) => o.v === v), un = unknown(P);
@@ -377,7 +378,7 @@ const TAGS = {
   q_s: ['⭐', 'ריח / שרף בולט', 'Strong aroma / resin', 'q', 1], st_h: ['📏', 'מתיחה גבוהה', 'Tall stretch', 'st', 1],
   st_s: ['📏', 'מתיחה חזקה', 'Strong stretch', 'st', 1], st_n: ['🟢', 'מתיחה תואמת לשאר', 'Stretch like the rest', 'st', 0], st_w: ['🔻', 'מתיחה חלשה', 'Weak stretch', 'st', -1], uni: ['🎯', 'אחידות טובה', 'Uniform', 'q', 1],
   pest: ['🐛', 'מזיקים', 'Pests', 'iss', -1], dis: ['🍂', 'מחלה / עובש', 'Disease / mould', 'iss', -1], def: ['🟡', 'חוסר / הצהבה', 'Deficiency / yellowing', 'iss', -1],
-  mut: ['🌀', 'מעוות', 'Deformed', 'iss', -1], odd: ['❓', 'מוזר', 'Odd / unusual', 'x', 0],
+  mut: ['🌀', 'מעוות', 'Deformed', 'iss', -1], odd: ['❓', 'מוזר', 'Odd / unusual', 'x', 0], fu: ['👁', 'להמשיך לעקוב', 'Keep watching', 'x', 0],
   stunt: ['🐌', 'צימוח מעוכב', 'Stunted growth', 'iss', -1], hlvd: ['🦠', 'חשד ל-HLVd', 'Suspected HLVd', 'iss', -1],
   thin: ['🍃', 'צמיחה דקיקה', 'Thin growth', 'stem', -1], stem_n: ['➖', 'צמיחה רגילה', 'Normal growth (stems)', 'stem', 0], thick: ['🌳', 'צמיחה עבה', 'Thick growth', 'stem', 1],
   brit: ['🥢', 'שביר', 'Brittle', 'tex', -1], stiff: ['🧱', 'קשיח', 'Stiff / sturdy', 'tex', 1],
@@ -523,7 +524,7 @@ function sheetInfo() {
     hist +
     (mine.length ? '<div class="mrb"><h4>📍 ' + LX('איפה היא עומדת', 'Where she stands') + ' · ' + plN(mine.length) + '</h4><ul class="mrl">' + Object.entries(byT).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([t, L]) =>
       '<li><b>' + T('svTitle') + ' ' + esc(t) + '</b> · ' + plN(L.length) + (L.some((p) => p.sc) ? '' : ' · <span class="muted">🗺 ' + LX('מופה בלבד', 'mapped only') + '</span>') + '<div class="small muted">' + [...new Set(L.map((p) => p.r))].sort().map((ri) => T('svRow') + ' ' + (ri + 1) + ': ' + L.filter((p) => p.r === ri).map((p) => '#' + (p.i + 1)).join(', ')).join(' · ') + '</div>' +
-        L.filter((p) => svGM(p.s).length).map((p) => '<div class="small">' + svIcon(p.s) + ' ' + esc(svName(svGM(p.s).join('+'))) + ' – ' + T('svRow') + ' ' + (p.r + 1) + ' #' + (p.i + 1) + (p.note ? ' · ' + esc(p.note) : '') + '</div>').join('') + '</li>').join('') + '</ul><p class="muted small" style="margin:6px 0 0">' + LX('# = המקום בשורה, ממערב למזרח', '# = the place in the row, west to east') + '</p></div>' : '') +
+        L.filter((p) => svGM(p.s).length || p.note).map((p) => '<div class="small">' + svIcon(p.s) + ' ' + esc(svName(svGM(p.s).join('+'))) + ' – ' + T('svRow') + ' ' + (p.r + 1) + ' #' + (p.i + 1) + (p.note ? ' · ' + esc(p.note) : '') + '</div>').join('') + '</li>').join('') + '</ul><p class="muted small" style="margin:6px 0 0">' + LX('# = המקום בשורה, ממערב למזרח', '# = the place in the row, west to east') + '</p></div>' : '') +
     (ph.length ? '<div class="mrb"><h4>📷 ' + LX('תמונות', 'Photos') + ' (' + ph.length + ')</h4><div class="mph" id="shPics">' + pics(ph.slice(0, 6)) + '</div>' + (ph.length > 6 ? '<button class="btn" id="shPicA" style="margin-top:8px">' + LX('כל התמונות', 'All photos') + '</button>' : '') + '</div>' : '');
   if ($('shPics')) thumbs($('shPics')); if ($('shPicA')) $('shPicA').onclick = () => { $('shPics').innerHTML = pics(ph); $('shPicA').remove(); thumbs($('shPics')); };
 }
@@ -696,8 +697,13 @@ async function svFetch() {
   return j;
 }
 /* the table being worked on is kept in the phone after every tap: closing the app, a call, no reception – nothing is lost */
-function svDraftSave() { if (SV.table && SV.dirty) try { store.set('svDraft', { table: SV.table, room: SV.room || '', ph: curPh(), rows: SV.rows, base: SV.base, at: Date.now() }); } catch (e) {} }
-function svDraftGet(t) { const d = store.get('svDraft'); return d && d.table === t && (d.room || '') === (SV.room || '') && (!('ph' in d) || d.ph === curPh() || !String(d.ph).includes('#')) && Date.now() - d.at < 3 * DAY ? d : null; }
+/* the drafts: one for every table (room|table), so leaving a table unsaved and going on to another loses nothing.
+   'svDraft' = the one draft of older versions, still read */
+const svDK = (t, room) => (room || '') + '|' + t;
+function svDraftSave() { if (!SV.table || !SV.dirty) return; try { const A = store.get('svDrafts') || {}, now = Date.now(); Object.keys(A).forEach((k) => { if (!A[k] || now - A[k].at > 3 * DAY) delete A[k]; });
+  A[svDK(SV.table, SV.room)] = { table: SV.table, room: SV.room || '', ph: curPh(), rows: SV.rows, base: SV.base, at: now }; store.set('svDrafts', A); } catch (e) {} }
+function svDraftDel(t, room) { const A = store.get('svDrafts') || {}; if (A[svDK(t, room)]) { delete A[svDK(t, room)]; store.set('svDrafts', A); } const d = store.get('svDraft'); if (d && d.table === t && (d.room || '') === (room || '')) store.set('svDraft', null); }
+function svDraftGet(t) { const o = store.get('svDraft'), d = (store.get('svDrafts') || {})[svDK(t, SV.room)] || (o && o.table === t && (o.room || '') === (SV.room || '') ? o : null); return d && d.table === t && (d.room || '') === (SV.room || '') && (!('ph' in d) || d.ph === curPh() || !String(d.ph).includes('#')) && Date.now() - d.at < 3 * DAY ? d : null; }
 const svTables = () => SV.L ? layoutTables(SV.L).map(String) : Array.from({ length: Number(store.get('svTables')) || 18 }, (_, i) => String(i + 1));
 /* the state of a table: a sign and a word */
 const stIcon = (x) => x.state === ML.SC ? '✓' : x.state === ML.MP ? '🗺' : '—';
@@ -758,7 +764,7 @@ function svTable() {
   const side = (ri) => ri < 2 ? T('svSideN') : T('svSideS'), arrow = (ri) => SV.walk.dir[ri] === 'we' ? T('svWE') : T('svEW');
   const rowsHtml = SV.walk.order.map((ri) => { const R = SV.rows[ri], seq = svSeq(ri), on = SV.cur.r === ri;
     return '<div class="svrow ' + (on ? 'act' : '') + '" data-r="' + ri + '"><h4>' + T('svRow') + ' ' + (ri + 1) + ' <small>' + side(ri) + ' · ' + arrow(ri) + ' · ' + R.length + '</small></h4><div class="pots">' +
-      seq.map((i, k) => { const x = R[i], cur = on && SV.cur.i === i, pv = svPrev(t, ri, i, x); return '<button class="pot ' + (svGM(x.s).length ? 'x ' : '') + (cur ? 'cur' : '') + '" style="--c:' + svCol(x.m) + '" data-p="' + ri + ',' + i + '"><em>' + (k + 1) + '</em>' + (x.s !== 'n' ? '<i' + (svGM(x.s).length > 1 ? ' style="font-size:11px"' : '') + '>' + svIcon(x.s) + '</i>' : '') + (svQM(x.s).length ? '<u class="' + (svQM(x.s).length === QT.length ? 'all' : '') + '"></u>' : '') + (pv ? '<i class="pv" title="' + esc(LX('בסבב הקודם', 'last round') + ': ' + (rdOf(pv.ph) ? rdName(rdOf(pv.ph)) : phName(pv.ph)) + ' · ' + svName(pv.s)) + '">' + svIcon(pv.s) + '</i>' : '') + '<span>' + esc(svShort(x.m).slice(0, 7)) + '</span></button>'; }).join('') +
+      seq.map((i, k) => { const x = R[i], cur = on && SV.cur.i === i, pv = svPrev(t, ri, i, x); return '<button class="pot ' + (svGM(x.s).length ? 'x ' : '') + (cur ? 'cur' : '') + '" style="--c:' + svCol(x.m) + '" data-p="' + ri + ',' + i + '"><em>' + (k + 1) + '</em>' + (x.s !== 'n' ? '<i' + (svGM(x.s).length > 1 ? ' style="font-size:11px"' : '') + '>' + svIcon(x.s) + '</i>' : '') + (svQM(x.s).length ? '<u class="' + (svQM(x.s).length === QT.length ? 'all' : '') + '"></u>' : '') + (pv ? '<i class="pv" title="' + esc(LX('בסבב הקודם', 'last round') + ': ' + (rdOf(pv.ph) ? rdName(rdOf(pv.ph)) : phName(pv.ph)) + ' · ' + svName(pv.s)) + '">' + svIcon(pv.s) + '</i>' : '') + (x.note ? '<s class="nd" title="' + esc(x.note) + '">📝</s>' : '') + '<span>' + esc(svShort(x.m).slice(0, 7)) + '</span></button>'; }).join('') +
       '<button class="potadd ' + (on && SV.cur.i < 0 ? 'cur' : '') + '" data-add="' + ri + '">+</button></div></div>'; }).join('');
   const c = SV.cur, cx = c.i >= 0 ? SV.rows[c.r][c.i] : null, pos = c.i >= 0 ? svSeq(c.r).indexOf(c.i) + 1 : null;
   v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + (qn ? ' · 🌸 ' + qn : '') + '</span><button class="btn primary" id="svSave">' + T('svDone') + '</button></div>' +
@@ -840,7 +846,7 @@ function svEditMenu() {
 }
 /* the round button and its fan (right / left hand): the mark goes on the pot of now (while mapping – on the pot just added)
    and moves to the next pot */
-const FAN = [['n', 1], ['v_s', 1], ['v_w', 1], ['back', 1], ['st_s', 2], ['st_w', 2], ['stunt', 2], ['thin', 2], ['thick', 2], ['mut', 3], ['odd', 3], ['brit', 3], ['stiff', 3], ['hlvd', 3], ['ph', 3], ['pest', 4], ['dis', 4], ['def', 4], ['ql', 4]];
+const FAN = [['n', 1], ['v_s', 1], ['v_w', 1], ['back', 1], ['st_s', 2], ['st_w', 2], ['stunt', 2], ['thin', 2], ['thick', 2], ['mut', 3], ['odd', 3], ['brit', 3], ['stiff', 3], ['hlvd', 3], ['ph', 3], ['pest', 4], ['dis', 4], ['def', 4], ['fu', 4], ['nt', 4], ['ql', 4]];
 function svFanOff() { const v = $('view'); if (v) v.style.paddingBottom = ''; const f = $('svFab'); if (f) f.remove(); const o = $('svFanO'); if (o) o.remove(); const m = $('monFab'); if (m) m.hidden = false; }
 function svFan() {
   const mf = $('monFab'); if (mf) mf.hidden = true;   // the monitor shortcut would cover the save button here
@@ -885,13 +891,13 @@ function svFanOpen(sub) {
   const o = document.createElement('div'); o.id = 'svFanO'; o.className = 'fano';
   const rad = { 1: 92, 2: 152, 3: 212, 4: 272 }, ring = (k) => FAN.filter((f) => f[1] === k);
   o.innerHTML = FAN.map(([c, k]) => { const L = ring(k), j = L.findIndex((f) => f[0] === c), st = j * (90 / Math.max(1, L.length - 1)), a = (right ? 180 + st : 360 - st) * Math.PI / 180, x = cx + rad[k] * Math.cos(a), y = cy + rad[k] * Math.sin(a);
-    const ic = c === 'back' ? '⏮' : c === 'ph' ? '📷' : c === 'ql' ? '🌸' : svIcon(c), lb = c === 'back' ? T('svPrevP') : c === 'ph' ? T('photo') : c === 'ql' ? LX('איכות', 'Quality') + (svQM(tgt.x.s).length ? ' ' + svQM(tgt.x.s).length + '/' + QT.length : '') : svName(c);
-    return '<button data-f="' + c + '" class="fb ' + (c === 'n' ? 'ok ' : '') + (svMarks(tgt.x.s).includes(c) || (c === 'n' && !svGM(tgt.x.s).length) || (c === 'ql' && svQM(tgt.x.s).length) ? 'on' : '') + '" style="left:' + (x - 29).toFixed(0) + 'px;top:' + (y - 29).toFixed(0) + 'px"><b>' + ic + '</b><small>' + esc(lb) + '</small></button>'; }).join('');
+    const ic = c === 'back' ? '⏮' : c === 'ph' ? '📷' : c === 'nt' ? '📝' : c === 'ql' ? '🌸' : svIcon(c), lb = c === 'back' ? T('svPrevP') : c === 'ph' ? T('photo') : c === 'nt' ? LX('הערה', 'Note') : c === 'ql' ? LX('איכות', 'Quality') + (svQM(tgt.x.s).length ? ' ' + svQM(tgt.x.s).length + '/' + QT.length : '') : svName(c);
+    return '<button data-f="' + c + '" class="fb ' + (c === 'n' ? 'ok ' : '') + (svMarks(tgt.x.s).includes(c) || (c === 'n' && !svGM(tgt.x.s).length) || (c === 'ql' && svQM(tgt.x.s).length) || (c === 'nt' && tgt.x.note) ? 'on' : '') + '" style="left:' + (x - 29).toFixed(0) + 'px;top:' + (y - 29).toFixed(0) + 'px"><b>' + ic + '</b><small>' + esc(lb) + '</small></button>'; }).join('');
   document.body.appendChild(o);
   // a long press on a mark adds it (or takes it off) and the fan stays open – several marks on one pot; a short tap ends it
   const sess = new Set(svGM(tgt.x.s)); let   /* the flower quality marks are not the fan's: they always stay */ multi = false, lp = false;
   o.insertAdjacentHTML('beforeend', '<div class="fanhint">' + T('svMulti') + '</div>');
-  o.querySelectorAll('[data-f]').forEach((b) => { const c = b.dataset.f; if (c === 'back' || c === 'ph' || c === 'n' || c === 'ql') return; let tm = null;
+  o.querySelectorAll('[data-f]').forEach((b) => { const c = b.dataset.f; if (c === 'back' || c === 'ph' || c === 'nt' || c === 'n' || c === 'ql') return; let tm = null;
     b.addEventListener('pointerdown', () => { lp = false; tm = setTimeout(() => { lp = true; multi = true; if (sess.has(c)) sess.delete(c); else sess.add(c); b.classList.toggle('on', sess.has(c)); o.querySelector('[data-f="n"]').classList.toggle('on', !sess.size); navigator.vibrate && navigator.vibrate(40); }, 450); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(tm)));
     b.addEventListener('contextmenu', (ev) => ev.preventDefault()); });
@@ -905,6 +911,7 @@ function svFanOpen(sub) {
     if (c === 'back') { if (multi) apply(false); return svStep(-1); }
     if (c === 'ph') { if (multi) apply(false); return svPhoto(tgt.r, tgt.i); }
     if (c === 'ql') { if (multi) apply(false); return svFanOpen('q'); }
+    if (c === 'nt') { if (multi) apply(false); const tx = prompt('📝 ' + tgt.x.m, tgt.x.note || ''); if (tx != null && tx.trim() !== (tgt.x.note || '')) { tgt.x.note = tx.trim().slice(0, 300); SV.dirty = true; } return svTable(); }   // the pot stays: a note is not a mark
     if (c === 'n') { if (!multi) sess.clear(); return apply(true); }          // ✓: after long presses = keep them and go on; else = normal
     if (!multi) sess.clear(); sess.add(c); apply(true); };
 }
@@ -940,7 +947,7 @@ async function svSend(kind, over) {
         if (!there) { const r = await apiPost({ action: 'surveytable', room, who: who(), table: t, rows, ctx: growCtx() }); if (!r.ok) throw new Error(r.error || 'error'); }
         toast('✓ ' + T('svTitle') + ' ' + t + ' · ' + all.length + ' ' + T('svPlants') + ' · ' + (all.some((x) => ML.parse(x.s).k !== ML.MP) ? LX('דורג', 'scored') : LX('מופה בלבד', 'mapped only')));
         const here = SV.table === t && SV.room === room, more = here && JSON.stringify(SV.rows) !== sent;   // tapped on while it was being sent: the table stays open
-        if (!more) { const d = store.get('svDraft'); if (d && d.table === t && (d.room || '') === (room || '')) store.set('svDraft', null); if (here) { SV.dirty = false; SV.table = null; svFanOff(); } }
+        if (!more) { svDraftDel(t, room); if (here) { SV.dirty = false; SV.table = null; svFanOff(); } }
         try { await svLoad(true); } catch (e) {}
         if (more) { SV.base = (((svView() || {}).done || {})[t] || {}).t || Date.now(); svDraftSave(); } else if (D.view === 'survey' && !SV.table) renderSurvey(); return;
       } catch (e) { if (k === 3 || /error|bad/i.test(e.message) && !/fetch|network|חיבור/i.test(e.message)) { toast('⚠ ' + T('svKept') + ' · ' + e.message); return; } await new Promise((ok) => setTimeout(ok, [4000, 10000, 20000][k])); }
@@ -950,7 +957,7 @@ async function svSend(kind, over) {
 function svConflict(t, kind, dn, j) {
   const b = svSheet('<h3>⚠ ' + T('svTitle') + ' ' + esc(t) + '<button class="x" aria-label="close">✕</button></h3><p>' + LX('השולחן נשמר', 'The table was saved') + ' ' + dm(dn.t) + ' ' + hm(dn.t) + (dn.who ? ' (' + esc(dn.who) + ')' : '') + ', ' + LX('אחרי שפתחת אותו. מה להשאיר?', 'after you opened it. Which one to keep?') + '</p><div class="ask">' +
     '<button data-c="theirs"><b>' + LX('לטעון את מה ששמור', 'Load the saved one') + '</b>' + LX('השינויים שלך בשולחן הזה יימחקו מהטלפון.', 'Your changes to this table are removed from this phone.') + '</button><button class="b" data-c="mine"><b>' + LX('לשמור את שלי במקומו', 'Save mine instead') + '</b>' + LX('הסימונים החדשים יותר יוחלפו בשלך.', 'The newer marks are replaced with yours.') + '</button></div>');
-  b.querySelectorAll('[data-c]').forEach((x) => { x.onclick = () => { b.remove(); if (x.dataset.c === 'mine') return svSend(kind, true); store.set('svDraft', null); SV.data = j; SV.at = Date.now(); svOpen(t); }; });
+  b.querySelectorAll('[data-c]').forEach((x) => { x.onclick = () => { b.remove(); if (x.dataset.c === 'mine') return svSend(kind, true); svDraftDel(t, SV.room); SV.data = j; SV.at = Date.now(); svOpen(t); }; });
 }
 /* a saved table is declared scored / mapped only. Written only from this button, from the server's newest data, with the marks as
    they are and the day of the cycle the table was surveyed on */
