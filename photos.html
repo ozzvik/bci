@@ -11,6 +11,23 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<style>
+#tabs { flex-wrap: wrap; max-width: 100%; }
+/* compare: two photos with one zoom / pan; side by side, or one over the other with a divider */
+.cmpGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 760px) { .cmpGrid { grid-template-columns: 1fr; } }
+.cmpPane { position: relative; overflow: hidden; background: #000; border: 1px solid var(--line); border-radius: var(--radius); aspect-ratio: 4 / 3; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.cmpPane:active { cursor: grabbing; }
+.cmpLayer { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.cmpLayer img { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; }
+.cmpClip { position: absolute; inset: 0; }
+.cmpCut { position: absolute; top: 0; bottom: 0; width: 34px; margin-left: -17px; cursor: ew-resize; display: flex; justify-content: center; }
+.cmpCut::before { content: ''; width: 2px; background: #fff; box-shadow: 0 0 4px #000; }
+.cmpCut i { position: absolute; top: 50%; width: 30px; height: 30px; margin-top: -15px; border-radius: 50%; background: #fff; color: #000; font: 700 14px/30px Heebo, sans-serif; text-align: center; font-style: normal; box-shadow: 0 1px 6px #0008; }
+.cmpTag { position: absolute; top: 8px; padding: 3px 9px; border-radius: 9px; background: rgba(10, 14, 20, .7); color: #fff; font-size: calc(12px * var(--fs, 1)); font-weight: 600; pointer-events: none; white-space: nowrap; }
+.cmpTag.s { inset-inline-start: 8px; } .cmpTag.e { inset-inline-end: 8px; }
+.cmpEmpty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+</style>
 </head>
 <body>
 <header class="top">
@@ -19,7 +36,7 @@
 </header>
 
 <main class="wrap grid">
-  <div class="seg" id="tabs" style="justify-self:start"><button data-t="at" class="on">תמונה לפי זמן</button><button data-t="tl">טיימלאפס</button><button data-t="gr">🌱 התפתחות</button></div>
+  <div class="seg" id="tabs" style="justify-self:start"><button data-t="at" class="on">תמונה לפי זמן</button><button data-t="tl">טיימלאפס</button><button data-t="gr">🌱 התפתחות</button><button data-t="cmp">⇆ השוואה</button></div>
 
   <!-- one photo at a chosen time -->
   <section class="card" id="secAt">
@@ -103,6 +120,26 @@
       <textarea id="gTxt" readonly hidden style="width:100%;height:220px;margin-top:8px;direction:ltr;font:12px/1.4 ui-monospace,monospace;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px"></textarea>
     </div>
   </section>
+  <!-- compare: two moments of one camera, the same region zoomed in both -->
+  <section class="card" id="secCmp" hidden>
+    <div class="form">
+      <label>מצלמה<select class="cam" id="cCam"></select></label>
+      <label>תמונה A · תאריך<input type="date" id="cDateA"></label>
+      <label>שעה<input type="time" id="cTimeA" step="900"></label>
+      <label>תמונה B · תאריך<input type="date" id="cDateB"></label>
+      <label>שעה<input type="time" id="cTimeB" step="900"></label>
+      <button class="btn primary" id="cGo">השווה</button>
+    </div>
+    <div class="form" style="margin-top:8px">
+      <button class="btn" id="cDay">B = אותה שעה אתמול</button>
+      <button class="btn" id="cWeek">B = אותה שעה לפני שבוע</button>
+      <div class="seg" id="cMode"><button data-m="side" class="on">זה לצד זה</button><button data-m="cut">מחוון</button></div>
+      <button class="btn" id="cReset">⟲ בלי זום</button>
+    </div>
+    <div class="muted small" id="cInfo" style="margin-top:8px"></div>
+    <div id="cBox" style="margin-top:10px"></div>
+    <div class="muted small" style="margin-top:6px">זום וגרירה בתמונה אחת מזיזים גם את השנייה לאותו מקום: צביטה בטלפון, גלגלת וגרירה במחשב, לחיצה כפולה מגדילה / מחזירה. ב"מחוון" גוררים את הקו הלבן. growcam1: הזווית קבועה מ-17.12, משם אותו פריים בדיוק.</div>
+  </section>
   <div class="msg" id="msg"></div>
 </main>
 
@@ -117,7 +154,8 @@ const err = (e) => { const m = e.message || String(e); $('msg').textContent = /f
 /* ---------- tabs ---------- */
 $('tabs').querySelectorAll('button').forEach((b) => b.onclick = () => {
   $('tabs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-  $('secAt').hidden = b.dataset.t !== 'at'; $('secTl').hidden = b.dataset.t !== 'tl'; $('secGr').hidden = b.dataset.t !== 'gr'; store.set('photosTab', b.dataset.t);
+  $('secAt').hidden = b.dataset.t !== 'at'; $('secTl').hidden = b.dataset.t !== 'tl'; $('secGr').hidden = b.dataset.t !== 'gr'; $('secCmp').hidden = b.dataset.t !== 'cmp'; store.set('photosTab', b.dataset.t);
+  if (b.dataset.t === 'cmp') cmpOpen();
 });
 { const t = store.get('photosTab'), b = t && $('tabs').querySelector('[data-t="' + t + '"]'); if (b && t !== 'at') b.click(); }
 
@@ -712,6 +750,137 @@ $('gCopy').onclick = async () => {
 };
 $('gCsv').onclick = () => { if (GI.res) giCsv(); };
 
+/* ---------- compare: two moments of one camera side by side (or one over the other with a divider), one zoom / pan for both ----------
+   Each moment snaps to the nearest photo that exists (photos come every ~15 min, lit hours only). Read only: nothing is saved
+   anywhere but this phone (the form, the photos kept like the rest of the page). The zoom is kept as a fraction of the pane
+   (s = scale, x / y = the shift), so both panes show exactly the same region whatever their size on the screen. */
+const CV = { s: 1, x: 0, y: 0, cut: 0.5, mode: 'side', A: null, B: null, srcA: null, srcB: null, hd: 0, ar: 4 / 3, tok: 0 };
+function cmpInit() {
+  const f = store.get('cmpForm') || {}, has = (v) => [...$('cCam').options].some((o) => o.value === v);
+  $('cCam').value = f.cam && has(f.cam) ? f.cam : has('growcam1') ? 'growcam1' : S.cams[0] || '';
+  const h = String(new Date().getHours()).padStart(2, '0') + ':00';
+  $('cDateA').value = today; $('cTimeA').value = h; $('cDateB').value = dayKey(Date.now() - DAY); $('cTimeB').value = h;
+  if (f.mode === 'cut') CV.mode = 'cut';
+  $('cMode').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === CV.mode));
+  if (!$('secCmp').hidden) cmpGo();
+}
+/* the tab opened: the first time, compare at once with what the form has */
+function cmpOpen() { if (!S.cams.length || CV.A || CV.busy) return; cmpGo(); }
+/** the photo nearest to a moment: the photos of that day and the days around it (one request, kept) */
+async function cmpPick(cam, d, tm) {
+  const want = new Date(d + 'T' + (tm || '12:00') + ':00').getTime();
+  const L = await items(cam, dayKey(want - DAY), dayKey(want + DAY), null);
+  let b = null; L.forEach((p) => { if (!b || Math.abs(p.t - want) < Math.abs(b.t - want)) b = p; });
+  return b ? Object.assign({ want }, b) : null;
+}
+const cmpCap = (p) => dayKey(p.t).split('-').reverse().join('.') + ' · ' + hm(p.t) + (cycleDay(cycle, p.t) ? ' · יום ' + cycleDay(cycle, p.t) : '');
+function cmpLine(k, p) {
+  if (!p) return k + ': ' + 'אין תמונה סמוך לזמן הזה';
+  const gap = Math.round(Math.abs(p.t - p.want) / 60000), far = gap > 20;
+  return k + ': ' + $('cCam').value + ' · ' + cmpCap(p) + (far ? ' · ' + 'הקרובה ביותר שיש (ביקשת ' + (dayKey(p.want) !== dayKey(p.t) ? dm(p.want) + ' ' : '') + hm(p.want) + ')' : '');
+}
+async function cmpGo() {
+  const cam = $('cCam').value; if (!cam || !$('cDateA').value || !$('cDateB').value) return;
+  const tok = ++CV.tok; CV.busy = true; $('msg').textContent = '';
+  store.set('cmpForm', { cam, mode: CV.mode });
+  $('cInfo').textContent = 'מחפש תמונות…';
+  try {
+    const [A, B] = await Promise.all([cmpPick(cam, $('cDateA').value, $('cTimeA').value), cmpPick(cam, $('cDateB').value, $('cTimeB').value)]);
+    if (tok !== CV.tok) return;
+    $('cInfo').innerHTML = esc(cmpLine('A', A)) + '<br>' + esc(cmpLine('B', B));
+    if (!A || !B) { CV.A = CV.B = null; $('cBox').innerHTML = ''; return; }
+    $('cTimeA').value = hm(A.t); $('cDateA').value = dayKey(A.t); $('cTimeB').value = hm(B.t); $('cDateB').value = dayKey(B.t);
+    const same = CV.A && CV.B && CV.A.id === A.id && CV.B.id === B.id;
+    CV.A = A; CV.B = B; if (!same) { CV.hd = 0; CV.srcA = CV.srcB = null; cmpDraw(); }
+    $('cBox').querySelectorAll('.cmpEmpty').forEach((e) => { e.textContent = 'טוען…'; });
+    const [a, b] = await Promise.all([srcOf(A, 1600), srcOf(B, 1600)]);
+    if (tok !== CV.tok) return;
+    CV.srcA = a; CV.srcB = b;
+    const im = a ? await loadImg(a) : null; if (im && im.width) CV.ar = im.width / im.height;
+    cmpDraw(); if (CV.s > 1.8) cmpHd();
+  } catch (e) { err(e); $('cInfo').textContent = ''; }
+  finally { if (tok === CV.tok) CV.busy = false; }
+}
+/* the panes: two side by side (one above the other on a narrow screen), or one with A over B cut by a divider */
+function cmpDraw() {
+  const A = CV.A, B = CV.B; if (!A || !B) return;
+  const img = (k) => { const s = k === 'A' ? CV.srcA : CV.srcB; return s ? '<img alt="" draggable="false" data-k="' + k + '" src="' + s + '">' : ''; };
+  const empty = (k) => (k === 'A' ? CV.srcA : CV.srcB) ? '' : '<div class="cmpEmpty">' + (CV.busy ? 'טוען…' : 'התמונה לא נטענה') + '</div>';
+  const tag = (k, p, side) => '<span class="cmpTag ' + side + '">' + k + ' · ' + esc(cmpCap(p)) + '</span>';
+  if (CV.mode === 'side') $('cBox').innerHTML = '<div class="cmpGrid">' + [['A', A], ['B', B]].map(([k, p]) =>
+    '<div class="cmpPane"><div class="cmpLayer">' + img(k) + '</div>' + empty(k) + tag(k, p, 's') + '</div>').join('') + '</div>';
+  else $('cBox').innerHTML = '<div class="cmpPane cmpOne"><div class="cmpLayer">' + img('B') + '</div><div class="cmpClip"><div class="cmpLayer">' + img('A') + '</div></div>' +
+    empty('A') + '<div class="cmpCut"><i>⇆</i></div>' + tag('A', A, 's') + tag('B', B, 'e') + '</div>';
+  $('cBox').querySelectorAll('.cmpPane').forEach((p) => { p.style.aspectRatio = String(CV.ar); cmpBind(p); });
+  cmpApply();
+}
+/* A is on the side the page starts from (right in Hebrew), B on the other side of the divider */
+function cmpApply() {
+  CV.s = Math.min(12, Math.max(1, CV.s)); CV.x = Math.min(0, Math.max(1 - CV.s, CV.x)); CV.y = Math.min(0, Math.max(1 - CV.s, CV.y));
+  $('cBox').querySelectorAll('.cmpPane').forEach((p) => {
+    const W = p.clientWidth, H = p.clientHeight;
+    p.querySelectorAll('.cmpLayer').forEach((l) => { l.style.transform = 'translate(' + (CV.x * W) + 'px,' + (CV.y * H) + 'px) scale(' + CV.s + ')'; });
+    const c = p.querySelector('.cmpCut'); if (!c) return;
+    const rtl = getComputedStyle(p).direction === 'rtl', X = CV.cut * 100;
+    c.style.left = X + '%';
+    p.querySelector('.cmpClip').style.clipPath = rtl ? 'inset(0 0 0 ' + X + '%)' : 'inset(0 ' + (100 - X) + '% 0 0)';
+  });
+  $('cReset').disabled = CV.s <= 1.001;
+}
+/** zoom by f around the point (px, py) given as a fraction of the pane: that point stays under the finger */
+function cmpZoom(px, py, f) {
+  const s1 = Math.min(12, Math.max(1, CV.s * f)); CV.x = px - (px - CV.x) * s1 / CV.s; CV.y = py - (py - CV.y) * s1 / CV.s; CV.s = s1;
+  cmpApply(); if (CV.s > 1.8) cmpHd();
+}
+/* zoomed in: the two photos again in HD (2048), once */
+async function cmpHd() {
+  if (CV.hd || !CV.A || !CV.B) return; CV.hd = 1; const A = CV.A, B = CV.B;
+  try {
+    const [a, b] = await Promise.all([hdSrc(A.id, A.id2, S.st), hdSrc(B.id, B.id2, S.st)]);
+    if (CV.A !== A || CV.B !== B) return;
+    if (a) CV.srcA = a; if (b) CV.srcB = b; CV.hd = 2;
+    $('cBox').querySelectorAll('img[data-k]').forEach((im) => { const s = im.dataset.k === 'A' ? CV.srcA : CV.srcB; if (s && im.src !== s) im.src = s; });
+  } catch (e) { CV.hd = 0; }
+}
+/* the fingers / the mouse on a pane: one = drag (or the divider), two = pinch; the wheel zooms; a double click zooms in / back */
+function cmpBind(p) {
+  const P = new Map(); let cut = false, last = null;
+  const fr = (e) => { const r = p.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r]; };
+  const two = () => { const [a, b] = [...P.values()], r = p.getBoundingClientRect(); return { mx: ((a.x + b.x) / 2 - r.left) / r.width, my: ((a.y + b.y) / 2 - r.top) / r.height, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  p.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return; e.preventDefault();
+    try { p.setPointerCapture(e.pointerId); } catch (x) {}
+    P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    cut = P.size === 1 && !!e.target.closest('.cmpCut'); last = P.size === 2 ? two() : null;
+  });
+  p.addEventListener('pointermove', (e) => {
+    const q = P.get(e.pointerId); if (!q) return;
+    if (cut) { CV.cut = Math.min(1, Math.max(0, fr(e)[0])); cmpApply(); return; }
+    if (P.size === 1) { const r = p.getBoundingClientRect(); CV.x += (e.clientX - q.x) / r.width; CV.y += (e.clientY - q.y) / r.height; q.x = e.clientX; q.y = e.clientY; cmpApply(); return; }
+    q.x = e.clientX; q.y = e.clientY; if (P.size !== 2) return;
+    const n = two(); if (last && last.d > 0) { CV.x += n.mx - last.mx; CV.y += n.my - last.my; cmpZoom(n.mx, n.my, n.d / last.d); } last = n;
+  });
+  const up = (e) => { P.delete(e.pointerId); cut = false; last = P.size === 2 ? two() : null; };
+  p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up);
+  p.addEventListener('wheel', (e) => { e.preventDefault(); const [px, py] = fr(e); cmpZoom(px, py, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
+  p.addEventListener('dblclick', (e) => { if (e.target.closest('.cmpCut')) return; const [px, py] = fr(e); if (CV.s > 1.05) { CV.s = 1; CV.x = CV.y = 0; cmpApply(); } else cmpZoom(px, py, 2.5); });
+}
+$('cGo').onclick = cmpGo;
+$('cCam').onchange = cmpGo;
+/* B = the same hour a day / a week before photo A (the photo that was picked, else what the form says) */
+const cmpBack = (days) => {
+  const t = (CV.A ? CV.A.t : new Date($('cDateA').value + 'T' + ($('cTimeA').value || '12:00') + ':00').getTime()) - days * DAY;
+  $('cDateB').value = dayKey(t); $('cTimeB').value = hm(t); cmpGo();
+};
+$('cDay').onclick = () => cmpBack(1);
+$('cWeek').onclick = () => cmpBack(7);
+$('cReset').onclick = () => { CV.s = 1; CV.x = CV.y = 0; cmpApply(); };
+$('cMode').querySelectorAll('button').forEach((b) => b.onclick = () => {
+  $('cMode').querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === b)); CV.mode = b.dataset.m;
+  store.set('cmpForm', { cam: $('cCam').value, mode: CV.mode }); cmpDraw();
+});
+window.addEventListener('resize', () => { if (!$('secCmp').hidden) cmpApply(); });
+
 /* ---------- live: today's photo follows the newest one, and the readings are read again (every minute) ---------- */
 async function live() {
   if (document.hidden || $('secAt').hidden || !$('aLive').checked || $('aDate').value !== dayKey(Date.now())) return;
@@ -742,6 +911,7 @@ async function init() {
     S.cams = S.st ? [S.st.a, S.st.b].concat(devs.filter((d) => d !== S.st.a && d !== S.st.b)) : (devs.length ? devs : gp.cams || []);
     const opts = (S.st && S.cams[1] ? '<option value="join">שתי המצלמות מחוברות</option>' : '') + S.cams.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
     document.querySelectorAll('select.cam').forEach((s) => { s.innerHTML = opts; });
+    cmpInit();
     // the time-lapse only: the two cameras one after the other (every few frames the picture switches camera)
     if (S.cams[1]) $('tCam').insertAdjacentHTML('beforeend', '<option value="alt">שתי המצלמות לסירוגין</option>');
     $('tCam').onchange = () => { $('tAltL').style.display = $('tCam').value === 'alt' ? '' : 'none'; store.set('tlAlt', { cam: $('tCam').value, n: $('tAltN').value }); };
