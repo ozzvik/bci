@@ -42,11 +42,18 @@ function steerTarget(id, ph) { const base = STEER_DEF[id] || (ph && ph.from ? ST
 /** the days (newest first): {L0, L1, shots, p1, fc, p2, p3, low, first, last, tgt, phase, ongoing} */
 /** subs (optional) = the substrate moisture sensors of Seymour: { S: [[t, %]], N: [[t, %]] } (S = south / coco, N = north / rockwool) */
 const SUB_NAME = { S: 'חיישן נקז דרום', N: 'חיישן נקז צפון' }, SUB_COL = { S: '#d89a5b', N: '#22c3e6' };
-/* our own substrate EC sensors (the second scale station) and the second scale – shown on the chart, not used in the numbers yet */
+/* our own substrate EC sensors (the second scale station) – shown on the chart, not used in the numbers */
 const STEER_EC = { dev: 'M5-scale2', ids: [15, 16, 18, 20], col: ['#a3e635', '#f472b6', '#facc15', '#60a5fa'] };
 STEER_EC.ids.forEach((id, i) => { SUB_NAME['ec' + id] = 'EC מצע ' + id + (id === 16 ? ' (עציץ משקל 2)' : '') + ' · שלנו'; SUB_COL['ec' + id] = STEER_EC.col[i]; });
 SUB_COL.ecAvg = '#a3e635';
+/* …and the room's air temperature (Seymour, one reading per 5 min) as `air`: the temperature compensation of a scale with no air
+   sensor of its own, or whose sensor went silent (steerPrep) */
 async function steerEcSubs(days) {
+  const air = typeof seyKeys === 'function' && typeof SEY_CLIM !== 'undefined' ? seyKeys(SEY_CLIM, 'airTemperature', days).then((d) => { const m = new Map();
+    (d.airTemperature || []).forEach((x) => { if (isFinite(x[0]) && isFinite(x[1])) m.set(Math.round(x[0] / 300000), x); }); return [...m.values()].sort((a, b) => a[0] - b[0]); }).catch(() => []) : Promise.resolve([]);
+  const o = await steerEcOnly(days); o.air = await air; return o;
+}
+async function steerEcOnly(days) {
   try { const j = await api('action=sensors&days=' + Math.min(60, days) + '&device=' + STEER_EC.dev), o = {};
     (j.points || []).forEach((p) => { if (STEER_EC.ids.indexOf(+p.id) < 0) return; const v = Number(p.v[0]); if (!(v > 0.05)) return; (o['ec' + p.id] = o['ec' + p.id] || []).push([Date.parse(p.at), v]); });
     Object.keys(o).forEach((k) => o[k].sort((a, b) => a[0] - b[0])); return o; } catch (e) { return {}; }
@@ -66,21 +73,151 @@ function steerRate(gaps, steps, fc) {
 }
 /* the true median (the mean of the two middle values when their number is even) */
 const midOf = (a) => { a = a.filter((v) => v != null && isFinite(v)).sort((x, y) => x - y); const n = a.length; return n ? (a[n >> 1] + a[(n - 1) >> 1]) / 2 : null; };
-function steerDays(events, points, nDays, subs) {
-  const dev = ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', c = (R.grow && R.grow.cycle) || store.get('cycle') || {};
-  const mine = (points || []).filter((p) => p.device === dev), C = typeof tempComp === 'function' ? tempComp(mine, c).points : mine;
-  const P = C.filter((p) => p.w != null && isFinite(+p.w) && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w, hasT: p.wRaw != null })).sort((a, b) => a.t - b.t);   // 0 = the scale was zeroed / lifted
+/* ---------- the two scales (Oz 19.12: both enter the dryback, each one checked all the time) ----------
+   Each scale is read on its own: its own steps, its own restart notes (resetAt), its own temperature compensation, and every % of
+   its OWN full weight (two plants: grams are never averaged). Every day (today: the last 12 h) each scale is checked; a scale that
+   fails is left out of the numbers, and the screen says which one and why. The healthy scales are joined into one virtual pot
+   (steerJoin): the mean of their weights as a part of their own full weight, so the dryback of the joined pot is the mean of their
+   drybacks. One scale left: its own numbers.
+   None left: no advice (said in words). The limits, from the live data of 10–19.12.2026:
+   · stale: no reading for 15 min (3 readings) while the other scale reports – out.
+   · noise: the median distance of a reading from the mean of its two neighbours (away from shots and the lights switching), in %
+     of the full weight. Scale 2 0.02–0.1% (0.7–3.8 g), scale 1 0.1–0.28% (3–9.5 g, by day). The "now" weight is the median of ~3
+     readings, so at 0.6% its error is about ±0.4% – a fifth of the P2 band: over 0.6% (2× the worst day seen) the scale is out,
+     over 0.25% it is named.
+   · steps: 3 jumps or more with no irrigation in the day (one or two are taken out by the step logic and named) – out.
+   · irrigations: most shots of the day into a pot dried 1.5% or more (3 at least) leave no rise of 0.4% of the full weight (and 2× the noise) – out.
+     (Live 10–19.12: scale 2 rises 60–200 g; scale 1 10–50 g on a full pot in P1, 0–3 of 10–16 shots a day flat.)
+   · coverage: readings for less than 60% of the day – out.
+   · temperature: no air temperature at all (neither the station's nor the room's Seymour) – named: no compensation.
+   · the scales disagree: both healthy, and the day (or night) drying speed of one is 2× the other's or more – not averaged (Oz
+     19.12): the quieter scale of that day (the lower noise) alone; the warning names the one left out, both speeds and both noises. */
+const STEER_OK = { stale: 15, noise: 0.6, noiseWarn: 0.25, steps: 3, rise: 0.4, cover: 0.6, ratio: 2 };
+const steerScaleName = (dev) => (typeof SCALES !== 'undefined' && (SCALES.find((x) => x[0] === dev) || [])[1]) || dev;
+/* the room's air temperature (Seymour) for the readings of a scale that has none of its own: the nearest reading 10 min away at most,
+   moved by the usual difference between the station's own sensor and Seymour (when the scale has its own sensor at other times) */
+function steerAir(mine, air) {
+  const own = (p) => p.t != null && p.t !== '' && isFinite(+p.t), nOwn = mine.filter(own).length;
+  const A = (air || []).filter((x) => x && isFinite(x[0]) && isFinite(x[1])).slice().sort((a, b) => a[0] - b[0]);
+  if (!A.length || nOwn === mine.length) return { pts: mine, own: nOwn, sey: 0 };
+  const near = (t) => { let lo = 0, hi = A.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (A[m][0] < t) lo = m + 1; else hi = m; }
+    let b = null; [lo - 1, lo].forEach((i) => { if (A[i] && Math.abs(A[i][0] - t) <= 10 * 60000 && (!b || Math.abs(A[i][0] - t) < Math.abs(b[0] - t))) b = A[i]; }); return b ? b[1] : null; };
+  const dif = []; mine.forEach((p) => { if (!own(p)) return; const v = near(Date.parse(p.at)); if (v != null) dif.push(+p.t - v); });
+  const off = dif.length >= 12 ? midOf(dif) : 0; let sey = 0;
+  const pts = mine.map((p) => { if (own(p)) return p; const v = near(Date.parse(p.at)); if (v == null) return p; sey++; return Object.assign({}, p, { t: Math.round((v + off) * 100) / 100, tSey: true }); });
+  return { pts, own: nOwn, sey, off };
+}
+/* the readings of one scale, ready for the dryback: temperature-compensated, 0 / lifted left out, cut at its last restart note */
+function steerPrep(dev, points, c, subs) {
+  const air = steerAir((points || []).filter((p) => p.device === dev), (subs || {}).air), TC = typeof tempComp === 'function' ? tempComp(air.pts, c) : { points: air.pts, tc: null };
+  // ts = where the temperature came from: o = the station's own sensor, s = Seymour; hasT = compensated with its own sensor (a change of it marks a restart)
+  const P = TC.points.filter((p) => p.w != null && isFinite(+p.w) && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w, hasT: p.wRaw != null && !p.tSey, ts: p.t == null || p.t === '' || !isFinite(+p.t) ? '' : p.tSey ? 's' : 'o' })).sort((a, b) => a.t - b.t);   // 0 = the scale was zeroed / lifted
   // a note "restart of the scale" (the plant on it was replaced / the pot moved): nothing measured before it counts
   // – for that scale only: a restart of scale 2 leaves the history of scale 1 alone
   const resetT = resetAt(dev);
   if (resetT) for (let i = P.length - 1; i >= 0; i--) if (P[i].t < resetT) P.splice(i, 1);
+  return { P, tc: TC.tc, air };
+}
+/** the health of one scale on each day (today: the last 12 h): { ok, why: [reasons it is out], warn: [named, still in], noise (g), stale } */
+function steerHealth(r, S) {
+  const now = Date.now(), P = r.P, last = P.length ? P[P.length - 1].t : null, Lq = lightsOf(), sw = [hm2min(Lq.on), hm2min(Lq.off)];
+  const lightHour = (t) => { const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(); return sw.some((x) => { const q = (m - x + 1440) % 1440; return q < 60 || q > 1380; }); };
+  const fcAll = midOf(r.days.map((d) => d.fc)) || (P.length ? Math.max(...P.map((p) => p.w)) : null);
+  return r.days.map((d, k) => {
+    // (from its first reading on: the start of the data or a restart note is not a gap)
+    const a = Math.max(k ? d.L0 - 3600000 : now - 12 * 3600000, P.length ? P[0].t : 0), b = Math.min(d.N0, now), L = P.filter((p) => p.t >= a && p.t <= b), fc = d.fc || fcAll, why = [], warn = [];
+    const h = { ok: false, why, warn, noise: null, stale: !k && (last == null || now - last > STEER_OK.stale * 60000), last };
+    if (d.L0 - 3600000 > now) { h.ok = true; return h; }                    // a day still to come
+    if (b <= a) { why.push('אין קריאות'); return h; }                       // before its first reading (or its restart note)
+    if (!L.length || !fc) { why.push('אין קריאות'); return h; }
+    const cover = Math.min(1, L.length / ((b - a) / 300000)); if (cover < STEER_OK.cover) why.push('קריאות רק ב-' + Math.round(cover * 100) + '% מהזמן');
+    // noise: a reading against the mean of its two neighbours (the drying in 10 min is a straight line, it cancels out)
+    const quiet = (t) => !S.some((s) => t >= s - 5 * 60000 && t <= s + 45 * 60000) && !lightHour(t), res = [];
+    for (let i = 1; i < L.length - 1; i++) if (L[i + 1].t - L[i - 1].t <= 12 * 60000 && quiet(L[i].t)) res.push(Math.abs(L[i].w - (L[i - 1].w + L[i + 1].w) / 2));
+    h.noise = res.length >= 12 ? midOf(res) : null; const nP = h.noise != null ? h.noise / fc * 100 : null;
+    if (nP > STEER_OK.noise) why.push('רעש ' + fmt(h.noise) + ' g בין קריאות (' + fmt(nP, 2) + '% מהמלא, מותר עד ' + STEER_OK.noise + '%)');
+    else if (nP > STEER_OK.noiseWarn) warn.push('רעש ' + fmt(h.noise) + ' g בין קריאות');
+    // jumps with no irrigation (the step logic takes each one out; many in a day = the scale is not reliable)
+    const st = r.steps.filter((x) => !x.water && x.t >= a && x.t <= b);
+    if (st.length >= STEER_OK.steps) why.push(st.length + ' קפיצות בלי השקיה'); else if (st.length) warn.push(st.length === 1 ? 'קפיצה אחת בלי השקיה (תוקנה)' : st.length + ' קפיצות בלי השקיה (תוקנו)');
+    // every irrigation should show on the scale
+    // P is in today's frame (the steps after the day are in it): the day's full weight in that frame = D.fc + D.shift
+    const fcP = d.fc ? d.fc + (d.shift || 0) : fc, md = (x, y) => midOf(P.filter((p) => p.t >= x && p.t <= y).map((p) => p.w)), sh = S.filter((s) => s >= a && s <= b - 15 * 60000);
+    // (only a shot into a pot that had dried 1.5% at least: on a full pot – P1 – the water mostly runs through)
+    const rise = sh.map((s, i) => { const pre = md(s - 20 * 60000, s - 1), L2 = P.filter((p) => p.t >= s && p.t <= Math.min(s + 15 * 60000, (sh[i + 1] || Infinity) - 60000)); return pre != null && pre <= fcP * 0.985 && L2.length ? Math.max(...L2.map((p) => p.w)) - pre : null; }).filter((v) => v != null);
+    const flat = rise.filter((v) => v < Math.max(STEER_OK.rise / 100 * fc, 2 * (h.noise || 0))).length;
+    if (rise.length >= 3 && flat > rise.length / 2) why.push(flat + ' מתוך ' + rise.length + ' השקיות לא נראו במשקל');
+    else if (flat && rise.length >= 3) warn.push(flat + ' מתוך ' + rise.length + ' השקיות לא נראו במשקל');
+    // the temperature for the compensation
+    const nT = L.filter((p) => p.ts).length, nS = L.filter((p) => p.ts === 's').length;
+    if (!nT) warn.push('אין טמפרטורה – בלי פיצוי טמפרטורה'); else if (nS && r.tc && r.tc.k) warn.push('טמפ׳ לפיצוי מ-Seymour (' + Math.round(nS / L.length * 100) + '% מהקריאות)');
+    h.ok = !why.length; return h;
+  });
+}
+/* the virtual pot of the healthy scales: at every reading, the mean of their weights as a part of their own full weight of that
+   day (×the main scale's usual full weight, so its numbers read like grams of a pot). An irrigation day runs from its first shot to
+   the next day's first shot: the scales taken in and their full weights change only there, where the water comes in, so the line
+   never jumps in the middle of a dryback (the change is lost in the rise of the shot). A scale with no reading in a 5-min slot
+   keeps its last one for 15 min, so the mean does not jump between the scales when one reading is late. */
+function steerJoin(runs, sets, days, S) {
+  const B = 300000, own = (r) => r.days.map((d) => d.fc || null), Kv = midOf(own(runs[0])) || Math.max(...runs[0].P.map((p) => p.w));
+  // P is in today's frame (the steps after a day are in it); the day's own weights (what the scale showed then) = P − D.shift, against
+  // its own full weight D.fc – the scale's own numbers. A day with no full weight: the usual one, in P's frame
+  const part = runs.map((r) => { const all = midOf(r.days.map((d) => d.fc ? d.fc + (d.shift || 0) : null)) || Math.max(...r.P.map((p) => p.w));
+    return (w, k) => { const d = r.days[k]; return d.fc ? (w - (d.shift || 0)) / d.fc : w / all; }; });
+  const start = days.map((d) => S.find((t) => t >= d.L0 - 2 * 3600000 && t < d.N0 - 2 * 3600000) || d.L0);
+  const dayOf = (t) => { for (let k = 0; k < days.length; k++) if (t >= start[k] - 60000) return k; return days.length - 1; };   // the shot itself (±1 min) opens the day
+  const bins = runs.map((r) => { const m = new Map(); r.P.forEach((p) => m.set(Math.round(p.t / B), p)); return m; });
+  const keys = [...new Set([].concat(...bins.map((m) => [...m.keys()])))].sort((a, b) => a - b), seen = runs.map(() => null), out = [];
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  keys.forEach((b) => {
+    const now = runs.map((r, i) => { const p = bins[i].get(b); if (p) seen[i] = p; return p; }), t0 = Math.round(mean(now.filter(Boolean).map((p) => p.t))), k = dayOf(t0), lev = [];
+    let any = false; runs.forEach((r, i) => { if (!sets[k].includes(r)) return; const p = now[i] || (seen[i] && t0 - seen[i].t <= 15 * 60000 ? seen[i] : null); if (!p) return; if (now[i]) any = true; lev.push(part[i](p.w, k)); });
+    if (any) out.push({ t: t0, w: Kv * mean(lev), hasT: true });
+  });
+  return out;
+}
+function steerDays(events, points, nDays, subs) {
+  const c = (R.grow && R.grow.cycle) || store.get('cycle') || {}, dev = c.scale || 'M5-grow', dev2 = c.scale2 || (dev === STEER_EC.dev ? '' : STEER_EC.dev);
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
-  const dev2 = c.scale2 || (dev === STEER_EC.dev ? '' : STEER_EC.dev), reset2 = dev2 ? resetAt(dev2) : 0, P2 = dev2 ? (points || []).filter((p) => p.device === dev2 && p.w != null && +p.w > 300).map((p) => ({ t: Date.parse(p.at), w: +p.w })).filter((p) => p.t >= reset2).sort((a, b) => a.t - b.t) : [];
+  const runs = [dev, dev2].filter(Boolean).map((d) => { const pr = steerPrep(d, points, c, subs); return pr.P.length ? Object.assign(steerOne(pr.P, S, subs, nDays, c), { dev: d, name: steerScaleName(d), tc: pr.tc, air: pr.air }) : null; }).filter(Boolean);
+  if (!runs.length) return steerOne([], S, subs, nDays, c).days;
+  runs.forEach((r) => { r.health = steerHealth(r, S); });
+  // today: a silent scale is out only while another one still reports (all silent: the advice itself says there is no new weight)
+  const fresh = runs.filter((r) => !r.health[0].stale);
+  if (fresh.length) runs.forEach((r) => { const h = r.health[0]; if (h.stale && h.ok) { h.ok = false; h.why.push('אין קריאה מאז ' + (h.last ? hm(h.last) : '—')); } });
+  const days0 = runs[0].days, has = (r, k) => (r.days[k].pts || []).length > 0, okOf = (k) => runs.filter((r) => r.health[k].ok && has(r, k));
+  // the scales disagree: both healthy, and one dries 2× as fast as the other or more (the day, else the night). Then they are not
+  // averaged (Oz 19.12): the quieter scale that day (the lower noise) carries the numbers alone; the other one is named
+  const noiseOf = (r, k) => r.health[k].noise == null ? Infinity : r.health[k].noise;
+  const dis = days0.map((d, k) => { const ok = okOf(k); if (ok.length < 2) return null;
+    for (const f of ['rateDay', 'rateNight']) { const v = ok.map((r) => r.days[k][f]); if (v.some((x) => x == null || !(x > 0.05))) continue; const hi = Math.max(...v), lo = Math.min(...v); if (hi / lo < STEER_OK.ratio) continue;
+      const keep = ok.slice().sort((a, b) => noiseOf(a, k) - noiseOf(b, k))[0], drop = ok.filter((r) => r !== keep);
+      return { f, ratio: hi / lo, v: ok.map((r) => [r.name, r.days[k][f]]), keep: keep.dev, keepName: keep.name, drop: drop.map((r) => r.dev), dropName: drop.map((r) => r.name), noise: ok.map((r) => [r.name, r.health[k].noise]) }; }
+    return null; });
+  const sets = days0.map((d, k) => { const ok = okOf(k); return dis[k] ? ok.filter((r) => r.dev === dis[k].keep) : ok.length ? ok : runs.filter((r) => has(r, k)); });
+  // one healthy scale on every day that has one: its own numbers (a day with none healthy is marked noScale anyway); none ever: the one with readings
+  const good = [...new Set([].concat(...sets.map((L, k) => L.filter((r) => r.health[k].ok && has(r, k)))))], all = [...new Set([].concat(...sets))];
+  const base = good.length === 1 ? good[0] : !good.length && all.length <= 1 ? all[0] || runs[0] : null;
+  const out = base ? base.days : steerOne(steerJoin(runs, sets, days0, S), S, subs, nDays, c).days;
+  out.forEach((D, k) => {
+    D.virt = !base; D.used = sets[k].filter((r) => r.health[k].ok).map((r) => r.dev); D.noScale = !D.used.length && runs.some((r) => has(r, k));
+    D.scales = runs.map((r) => { const x = r.days[k], f = x.fc || midOf(r.days.map((y) => y.fc)), h = r.health[k];
+      return { dev: r.dev, name: r.name, ok: h.ok, why: h.why, warn: h.warn, noise: h.noise, used: D.used.includes(r.dev), full: f, rateDay: x.rateDay, rateNight: x.rateNight, p2: x.p2, p3: x.p3, steps: x.steps || [], tc: r.tc,
+        pts: f ? (x.pts || []).map((p) => [p.t, (f - p.w) / f * 100, p.w]) : [] }; });
+    if (!base) D.steps = [].concat(...D.scales.filter((s) => s.used).map((s) => s.steps.map((x) => Object.assign({ dev: s.dev }, x))));
+    if (dis[k]) D.disagree = dis[k];
+  });
+  return out;
+}
+/** the irrigation days of one scale (its readings P from steerPrep): { days, steps, P } */
+function steerOne(P, S, subs, nDays, c) {
+  const SM = subs || {};
   // a step of the scale: within 12 minutes, with no irrigation then, the weight moves more than an irrigation can move it
   // (the pot lifted or moved, the scale zeroed, water poured by hand). From that point the readings are shifted back by the
   // step, so the dryback keeps its meaning; the day is marked. The readings BEFORE the step are moved, so the newest ones stay
   // exactly what the scale shows now.
-  const steps = [], nearShot = (a, b) => S.some((t) => t >= a - 5 * 60000 && t <= b + 2 * 60000), SM = subs || {};
+  const steps = [], nearShot = (a, b) => S.some((t) => t >= a - 5 * 60000 && t <= b + 2 * 60000);
   // did the substrate sensors get water then too? (then the jump is real water – poured by hand – not the scale)
   const subRise = (a, b) => ['S', 'N'].some((k) => { const L = (SM[k] || []).filter((p) => p[0] >= a - 10 * 60000 && p[0] <= b + 20 * 60000); if (L.length < 2) return false;
     const pre = L.filter((p) => p[0] <= a), v0 = pre.length ? pre[pre.length - 1][1] : L[0][1]; return Math.max(...L.map((p) => p[1])) - v0 > 0.5; });
@@ -168,13 +305,11 @@ function steerDays(events, points, nDays, subs) {
       const top = Math.max(...L.filter((p) => p[0] >= L0 && p[0] <= N0).map((p) => p[1]).concat([0])) || Math.max(...L.map((p) => p[1])); D.sub[k] = { top, raw: L, pts: L.map((p) => [p[0], (top - p[1]) / top * 100]) }; });
     D.jump = D.steps.some((x) => !x.water) || P.some((p, i) => i && p.t > L0 && p.t < N0 && p.t - P[i - 1].t > 40 * 60000 && Math.abs(p.w - P[i - 1].w) > Math.max(120, ref * 0.05) && !S.some((t) => t > P[i - 1].t - 5 * 60000 && t < p.t));   // a gap in the data with irrigations in it is water, not a jump
     D.low = mn(wIn(L0, Math.min(N0, Date.now())));
-    if (P2.length) { const in2 = (a, b) => P2.filter((p) => p.t >= a && p.t <= b), pk2 = shots.map((t, i) => { const L = in2(t + 12 * 60000, Math.min(t + 40 * 60000, (shots[i + 1] || Infinity) - 60000)); return L.length ? Math.max(...L.map((p) => p.w)) : null; }).filter((v) => v != null).sort((a, b) => b - a);
-      if (pk2.length) { const f2 = pk2.length >= 3 ? pk2[1] : pk2[0]; D.pot2 = { dev: dev2, full: f2, pts: in2(L0 - 3600000, Math.min(N0 + 3600000, Date.now())).map((p) => [p.t, (f2 - p.w) / f2 * 100]) }; } }
     // the first drain of the day: the first runoff Seymour's drain trays measured after the first irrigation (S = coco, N = rockwool)
     D.drain = {}; ['S', 'N'].forEach((k) => { const f = (SM['rv' + k] || []).find((p) => p[1] > 0 && p[0] >= shots[0] && p[0] < N0 - 2 * 3600000); if (f) D.drain[k] = f[0]; });
     out.unshift(D);
   }
-  return out;
+  return { days: out, steps, P };
 }
 /** what to do now (today): where the pot is, the drying speed, and the irrigation times that would bring it to the targets */
 const med = (a) => { a = a.filter((v) => v != null && isFinite(v)).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
@@ -184,7 +319,7 @@ function steerAdvice(D) {
   const fc = d.fc || prevFc; if (!fc) return null;
   // the measured drying speeds; null = not measured, and then nothing is calculated from them (no default number). The day speed is made of
   // slopes inside the gaps between shots, so a jump of the scale that day does not spoil it; the night one is end to end, so it does
-  const rd = midOf(D.slice(0, 5).map((x) => x.rateDay)) || null, rn = med(D.slice(1, 6).filter((x) => !x.jump).map((x) => x.rateNight)) || null, both = rd != null && rn != null;
+  const rd = midOf(D.slice(0, 5).filter((x) => !x.noScale).map((x) => x.rateDay)) || null, rn = med(D.slice(1, 6).filter((x) => !x.jump && !x.noScale).map((x) => x.rateNight)) || null, both = rd != null && rn != null;
   // where the pot is now: against the weight right after the last irrigation (today's, or yesterday's last one)
   const yd = D.find((x, i) => i > 0 && x.lastPeak), settling = d.shots.length && d.lastPeak === null, ref = d.shots.length ? (d.lastPeak || d.lastRaw || fc) : (yd ? inToday(yd, yd.lastPeak) : fc);
   const inJump = now > d.L0 && now < d.L0 + 45 * 60000, md = (L) => { const v = L.map((p) => p.w).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
@@ -221,17 +356,37 @@ function steerAdvice(D) {
   if (A.phase === 'P0') A.tips.push(now < A.firstAt ? 'השקיה ראשונה: <b>' + hm(A.firstAt) + '</b> (' + t.first + ' דק׳ אחרי הדלקה) · ואז השקיות P1 כל 15–20 דק׳ עד שהמשקל מפסיק לעלות'
     : 'ההשקיה הראשונה תוכננה ל-' + hm(A.firstAt) + ' – <b>עוד לא הגיעה בנתונים מאלדר</b>. MyField מוריד את הנתונים מהבקר באיחור של עד כחצי שעה; אם עד ' + hm(A.firstAt + 40 * 60000) + ' לא תופיע – לבדוק בבקר שתוכנית 15 רצה');
   if (inJump) A.tips.push('<span class="muted">בשעה הראשונה אחרי הדלקת האורות הטמפרטורה קופצת והמשקל זז איתה – "עכשיו" מחושב מהמשקל של חצי השעה לפני ההדלקה</span>');
-  if (A.phase === 'P1') A.tips.push('P1 – להמשיך כל 15–20 דק׳ עד שהמשקל מגיע ל-' + fmt(fc) + ' g (עכשיו ' + fmt(wNow) + ')');
+  if (A.phase === 'P1') A.tips.push(d.virt ? 'P1 – להמשיך כל 15–20 דק׳ עד שהעציצים מתמלאים שוב' + (wNow != null ? ' (עכשיו ' + fmt(Math.max(0, (fc - wNow) / fc * 100), 1) + '% מתחת למלא)' : '')
+    : 'P1 – להמשיך כל 15–20 דק׳ עד שהמשקל מגיע ל-' + fmt(fc) + ' g (עכשיו ' + fmt(wNow) + ')');
   if (settling) A.tips.push('<span class="muted">ההשקיה האחרונה הייתה לפני פחות מ-12 דק׳ – מחכה שהנקז יסתיים; הייבוש נמדד מהמשקל שאחרי הנקז</span>');
   A.tips.push((both ? 'השקיה אחרונה מומלצת <b>' + hm(A.lastAt) + '</b> – לפי קצב הייבוש שנמדד (יום ' + fmt(rd, 2) + '%/ש׳, לילה ' + fmt(rn, 2) + '%/ש׳), כדי שהלילה יגיע ל-' + fmt(p3mid, 1) + '%' + (A.lastCalc > d.L1 - 0.5 * 3600000 ? ' (הלילה מתייבש מהר – גם השקיה בסוף היום לא מספיקה; להוריד ייבוש בלילה באקלים)' : '')
     : 'השקיה אחרונה: אין מספיק נתונים על קצב הייבוש ' + (rd != null ? 'בלילה' : rn != null ? 'ביום' : 'ביום ובלילה') + ', לכן אין שעה מחושבת') + ' · יעד השלב ' + hm(A.lastTarget) + ' (' + t.last + ' ש׳ לפני כיבוי)' + (lastShot && lastShot > A.lastAt + 20 * 60000 ? ' · <span style="color:var(--amber)">היום כבר הושקה ב-' + hm(lastShot) + ' – מאוחר יותר</span>' : ''));
   if (A.phase === 'P3') A.tips.push('P3 – בלי השקיות עד מחר ב-<b>' + hm(now < d.L0 ? A.firstAt : A.nextFirstAt) + '</b> · ' + (rn == null ? 'אין מספיק נתונים לצפי הייבוש בלילה' : 'צפוי ייבוש לילה ~' + fmt(Math.min(40, (d.p3 ? d.p3.pct : A.dry || 0) + rn * Math.max(0, (d.N0 - Math.max(now, d.L1)) / 3600000)), 1) + '%'));
-  (D[0].steps || []).forEach((x) => A.tips.push('<span style="color:var(--amber)">ב-' + hm(x.t) + ' המשקל ' + (x.dw > 0 ? 'עלה' : 'ירד') + ' בבת אחת ב-' + fmt(Math.abs(x.dw)) + ' גרם בלי השקיה מאלדר' +
+  const many = (d.scales || []).length > 1, base = many && !d.virt ? (d.scales.find((x) => x.used) || {}).dev : '';
+  (D[0].steps || []).forEach((x) => A.tips.push('<span style="color:var(--amber)">' + (many && (x.dev || base) ? esc(steerScaleName(x.dev || base)) + ': ' : '') + 'ב-' + hm(x.t) + ' המשקל ' + (x.dw > 0 ? 'עלה' : 'ירד') + ' בבת אחת ב-' + fmt(Math.abs(x.dw)) + ' גרם בלי השקיה מאלדר' +
     (x.gap ? ' (בזמן הפסקה בנתונים / ריסט של התחנה)' : '') + (x.water ? ' – וגם חיישני המצע עלו: כנראה השקיה ידנית, נשאר בחישוב' : (x.checked ? ' וחיישני המצע לא זזו – נגיעה במשקל או הזזת העציץ' : ' (העציץ הוזז, המשקל אופס, או השקיה ידנית?)') + ' – תוקן אוטומטית, החישוב ממשיך מהמשקל שלפני הקפיצה') + '</span>'));
   const jd = D.slice(D[0].steps && D[0].steps.length ? 1 : 0, 3).find((x) => x.jump); if (jd) A.tips.push('<span style="color:var(--amber)">ב-' + dm(jd.L0) + ' המשקל קפץ באמצע היום (הראה 0 או הוזז) – המספרים של אותו יום פחות אמינים</span>');
   const pr = D.find((x) => x.p3 && !x.p3.ongoing);
   if (pr) { const p3 = pr.p3.pct; if (p3 < t.p3[0]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מתחת ליעד: להקדים את ההשקיה האחרונה או להוריד פתיחה בסוף היום'); else if (p3 > t.p3[1]) A.tips.push('הלילה האחרון ' + fmt(p3, 1) + '% – מעל היעד: לאחר את ההשקיה האחרונה או להגדיל אותה'); }
+  A.tips.unshift(...steerScaleTips(D));
+  // no healthy scale today: no dryback and no times from it – only the stage's own targets
+  if (d.noScale) { Object.assign(A, { none: true, dry: null, wNow: null, rd: null, rn: null, interval: null, nextAt: null, lastCalc: null, p3proj: null, lastAt: A.lastTarget, hOff: t.last });
+    A.tips = steerScaleTips(D).concat(['השקיה ראשונה לפי יעד השלב ' + hm(now < d.L0 ? A.firstAt : A.phase === 'P3' ? A.nextFirstAt : A.firstAt) + ' · אחרונה לפי יעד השלב ' + hm(A.lastTarget) + ' (' + t.last + ' ש׳ לפני כיבוי)']); }
   return A;
+}
+/** what the screen says about the scales: which ones the numbers come from, which one is out and why, and when they disagree */
+function steerScaleTips(D) {
+  const d = D && D[0], L = (d && d.scales) || [], out = []; if (!L.length) return out;
+  const nm = (x) => esc(x.name), used = L.filter((x) => x.used);
+  if (d.noScale) out.push('<span style="color:var(--red,#ff5d6c)"><b>⚠ אין משקל תקין – אין הצעה לייבוש ולשעות ההשקיה מהמשקל</b></span>');
+  else if (L.length > 1 || used.length !== L.length) out.push('⚖️ החישוב לפי: <b>' + used.map(nm).join(' + ') + '</b>' + (used.length > 1 ? ' (ממוצע של הייבוש של כל אחד, באחוזים מהמלא שלו)' : ' בלבד'));
+  L.filter((x) => !x.ok).forEach((x) => out.push('<span style="color:var(--amber)">⚠ ' + nm(x) + ' לא נכנס לחישוב: ' + x.why.map(esc).join(' · ') + '</span>'));
+  L.filter((x) => x.ok && x.warn.length).forEach((x) => out.push('<span class="muted">' + nm(x) + ': ' + x.warn.map(esc).join(' · ') + '</span>'));
+  const dd = d.disagree ? d : D[1] && D[1].disagree ? D[1] : null;
+  if (dd) { const g = dd.disagree, nz = g.noise.map((v) => esc(v[0]) + ' ' + fmt(v[1], 1)).join(' מול ');
+    out.push('<span style="color:var(--amber)">⚠ המשקלים לא מסכימים (פי ' + fmt(g.ratio, 1) + ')' + (dd === d ? '' : ' ב-' + dm(dd.L0)) + ' – החישוב לפי ' + esc(g.keepName) + ' (רעש נמוך יותר)' +
+      ': קצב הייבוש ' + (g.f === 'rateDay' ? 'ביום' : 'בלילה') + ' ' + g.v.map((v) => esc(v[0]) + ' ' + fmt(v[1], 2)).join(' מול ') + ' %/ש׳, רעש ' + nz + ' g · ' + g.dropName.map(esc).join(', ') + ' לא בחישוב' + (dd === d ? '' : ' באותו יום') + '</span>'); }
+  return out;
 }
 /* the icon and colour of a note: app.js noteIcon when the page has it, else the plain note */
 const steerNoteIcon = (n) => typeof noteIcon === 'function' ? noteIcon(n) : { i: '📝', c: '#f5b942' };
@@ -252,7 +407,7 @@ function steerChart(el, d, adv, o) {
   Object.keys(d.sub || {}).forEach((k) => { let xy = 0, yy = 0, n = 0; d.sub[k].pts.forEach((p) => { if (p[0] < t0 || p[0] > t1) return; const q = near(p[0]); if (!q) return; xy += dry(q.w) * p[1]; yy += p[1] * p[1]; n++; });
     sc[k] = n >= 10 && yy > 0 ? Math.max(0.05, Math.min(2, xy / yy)) : 1; });
   // lite (the monitor): our 4 EC sensors as one line (their average) – each one is still listed when hovering
-  const SUBS = Object.assign({}, d.sub || {}), LY = o.lite ? { pot2: false, drain: false, ec: false } : steerLayers();   // the monitor: the pot alone
+  const SUBS = Object.assign({}, d.sub || {}), LY = o.lite ? { each: false, drain: false, ec: false } : steerLayers();   // the monitor: the pot alone
   // the room page: only the pot by default – the substrate sensors and the second scale are layers you turn on under the chart
   if (LY) Object.keys(SUBS).forEach((k) => { if (/^ec/.test(k) ? !LY.ec : !LY.drain) delete SUBS[k]; });
   if (o.lite) { const ek = Object.keys(SUBS).filter((k) => /^ec/.test(k)); if (ek.length > 1) { const B = {}; ek.forEach((k) => SUBS[k].pts.forEach((p) => { const b = Math.round(p[0] / 300000); (B[b] = B[b] || []).push(p[1] * sc[k]); }));
@@ -299,8 +454,9 @@ function steerChart(el, d, adv, o) {
   Object.keys(SUBS).forEach((k) => { let q = ''; SUBS[k].pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.min(bot, p[1] * sc[k])).toFixed(1); });
     if (q) s += '<path d="' + q + '" fill="none" stroke="' + (SUB_COL[k] || '#888') + '" stroke-width="' + (o.lite ? 1.6 : 1.4) + '" stroke-linejoin="round" opacity="' + (o.lite ? .6 : .85) + '"' + (/^ec/.test(k) ? ' stroke-dasharray="2 3"' : '') + '/>'; });
   // the second scale (its own % below its full weight of the day)
-  if (d.pot2 && (!LY || LY.pot2)) { let q = ''; d.pot2.pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.max(top, Math.min(bot, p[1]))).toFixed(1); });
-    if (q) s += '<path d="' + q + '" fill="none" stroke="var(--ink,#e8eef7)" stroke-width="1.6" stroke-dasharray="6 4" opacity=".55"/>'; }
+  // each scale on its own (its own % below its own full weight of the day); one that is out of the numbers: dotted and faint
+  steerEach(d).forEach((x) => { if (LY && !LY.each) return; let q = ''; x.pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.max(top, Math.min(bot, p[1]))).toFixed(1); });
+    if (q) s += '<path d="' + q + '" fill="none" stroke="' + x.col + '" stroke-width="1.6" stroke-dasharray="' + (x.used ? '6 4' : '2 3') + '" opacity="' + (x.used ? .8 : .45) + '"/>'; });
   // the pot
   let path = ''; d.pts.forEach((p, i) => { if (p.t < t0 || p.t > t1) return; path += (path && p.t - d.pts[i - 1].t < 30 * 60000 ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(dry(p.w)).toFixed(1); });
   s += '<path d="' + path + '" fill="none" stroke="var(--ink,#e8eef7)" stroke-width="2.2" stroke-linejoin="round"/>';
@@ -318,8 +474,12 @@ function steerChart(el, d, adv, o) {
     s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +
       '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800;stroke:#0b1220;stroke-width:4px;paint-order:stroke">עכשיו ' + f1(Math.max(0, vn)) + '% מהמלא</text>';
   }
+  // the scales: one out of the numbers, none healthy, or the two disagree – written on the chart (the monitor shows no tips)
+  const outS = (d.scales || []).filter((x) => !x.used && x.pts.length), warnS = d.noScale ? '⚠ אין משקל תקין' : d.disagree ? '⚠ המשקלים לא מסכימים – לפי ' + d.disagree.keepName : outS.length ? '⚠ ' + outS.map((x) => x.name).join(', ') + ' לא בחישוב' : '';
+  if (warnS) s += '<text x="' + (W - Rr - 4) + '" y="' + (T + 12) + '" text-anchor="end" style="fill:#f5b942;font-size:11px;font-weight:800;stroke:#0b1220;stroke-width:3px;paint-order:stroke">' + esc(warnS) + '</text>';
   s += '<line class="stx" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink,#e8eef7)" stroke-width="1" opacity="0" pointer-events="none"/></svg>';
-  const legend = steerToggles(d, fc, LY);
+  // a day with no advice (a day before today): what the scales were that day, under the chart
+  const legend = steerToggles(d, fc, LY) + (adv ? '' : steerScaleTips([d]).map((x) => '<div class="small" style="margin-top:3px">' + x + '</div>').join(''));
   el.__st = { d, fc, L, W, Rr, t0, t1, Z, sc };
   el.__st.LY = LY;
   if (o.noChips) { el.innerHTML = s; steerHover(el); return; }
@@ -337,8 +497,8 @@ function steerChart(el, d, adv, o) {
 }
 /* the small legend in the corner of the monitor's chart */
 function steerLegend(d, SUBS) {
-  const it = [['var(--ink,#e8eef7)', 'משקל 1', ''], d.pot2 ? ['var(--ink,#e8eef7)', 'משקל 2', '6 4'] : null].concat(Object.keys(SUBS).map((k) => [SUB_COL[k] || '#888', k === 'ecAvg' ? 'EC מצע שלנו (ממוצע)' : SUB_NAME[k], /^ec/.test(k) ? '2 3' : ''])).filter(Boolean);
-  return '<div class="stlg">' + it.map(([c, n, da]) => '<span><svg width="18" height="6"><line x1="0" x2="18" y1="3" y2="3" stroke="' + c + '" stroke-width="' + (n === 'משקל 1' ? 3 : 2) + '"' + (da ? ' stroke-dasharray="' + da + '"' : '') + '/></svg>' + esc(n) + '</span>').join('') + '<span>💧 השקיה</span><span style="color:#3ddc97">▮ יעד יום</span><span style="color:#9d8cff">▮ יעד לילה</span></div>';
+  const it = [['var(--ink,#e8eef7)', steerMainName(d), '']].concat(steerEach(d).map((x) => [x.col, x.name, x.used ? '6 4' : '2 3'])).concat(Object.keys(SUBS).map((k) => [SUB_COL[k] || '#888', k === 'ecAvg' ? 'EC מצע שלנו (ממוצע)' : SUB_NAME[k], /^ec/.test(k) ? '2 3' : ''])).filter(Boolean);
+  return '<div class="stlg">' + it.map(([c, n, da]) => '<span><svg width="18" height="6"><line x1="0" x2="18" y1="3" y2="3" stroke="' + c + '" stroke-width="' + (n === steerMainName(d) ? 3 : 2) + '"' + (da ? ' stroke-dasharray="' + da + '"' : '') + '/></svg>' + esc(n) + '</span>').join('') + '<span>💧 השקיה</span><span style="color:#3ddc97">▮ יעד יום</span><span style="color:#9d8cff">▮ יעד לילה</span></div>';
 }
 /* hovering / touching the chart: a line at that time and every value then – the scales in grams and % below full, the drain
    trays' moisture and our EC sensors in their own units (not the scaled lines) */
@@ -355,9 +515,9 @@ function steerHover(el) {
   const show = (cx) => {
     const r = svg.getBoundingClientRect(), x = (cx - r.left) / r.width * S.W; if (x < S.L || x > S.W - S.Rr) { tip.hidden = true; xl.setAttribute('opacity', 0); return; }
     const t = S.t0 + (x - S.L) / (S.W - S.L - S.Rr) * (S.t1 - S.t0), out = [];
-    const p = near(d.pts, t, (q) => q.t); if (p) out.push(row('#e8eef7', 'משקל 1', fmt(p.w) + ' g · ' + fmt(Math.max(0, (S.fc - p.w) / S.fc * 100), 1) + '%'));
+    const p = near(d.pts, t, (q) => q.t); if (p) out.push(row('#e8eef7', esc(steerMainName(d)), (d.virt ? '' : fmt(p.w) + ' g · ') + fmt(Math.max(0, (S.fc - p.w) / S.fc * 100), 1) + '%'));
     const LYh = S.LY || {};
-    if (d.pot2 && LYh.pot2) { const q = near(d.pot2.pts, t, (z) => z[0]); if (q) out.push(row('#e8eef7', 'משקל 2', fmt(d.pot2.full * (1 - q[1] / 100)) + ' g · ' + fmt(Math.max(0, q[1]), 1) + '%')); }
+    if (LYh.each) steerEach(d).forEach((x) => { const q = near(x.pts, t, (z) => z[0]); if (q) out.push(row(x.col, esc(x.name) + (x.used ? '' : ' (לא בחישוב)'), fmt(q[2]) + ' g · ' + fmt(Math.max(0, q[1]), 1) + '%')); });
     Object.keys(d.sub || {}).filter((k) => /^ec/.test(k) ? LYh.ec : LYh.drain).forEach((k) => { const q = near(d.sub[k].raw || [], t, (z) => z[0]); if (q) out.push(row(SUB_COL[k] || '#888', SUB_NAME[k] || k, /^ec/.test(k) ? fmt(q[1], 2) + ' mS' : fmt(q[1], 1) + '%')); });
     const sh = d.shots.filter((z) => Math.abs(z - t) < 6 * 60000); if (sh.length) out.push('<div><span>💧 השקיה</span><b>' + hm(sh[0]) + '</b></div>');
     (typeof notesIn === 'function' ? notesIn(t - 6 * 60000, t + 6 * 60000, 'steer') : []).slice(0, 2).forEach((n) => { const ic = steerNoteIcon(n); out.push('<div style="display:block;max-width:240px;white-space:normal"><span style="color:' + ic.c + '">' + ic.i + ' ' + esc(n.text) + '</span>' + (n.cond && typeof condText === 'function' ? '<br><span style="font-size:11px">' + condText(n.cond) + '</span>' : '') + '</div>'); });
@@ -394,15 +554,20 @@ function steerNow(D) {
     cls: A.dry > b[1] + 3 ? 'bad' : A.dry > b[1] ? 'warn' : 'good', steps: (d.steps || []).filter((x) => !x.water).length };
 }
 
+/* the scales drawn on their own next to the line of the numbers: when there are two, or the one with readings is out */
+const STEER_SCOL = ['#93c5fd', '#fdba74'];
+function steerEach(d) { const L = d.scales || []; return L.length > 1 || L.some((x) => !x.used) ? L.map((x, i) => Object.assign({ col: STEER_SCOL[i % 2] }, x)).filter((x) => x.pts.length) : []; }
+/* the name of the thick line: the scale it is, or the mean of the scales in the numbers */
+function steerMainName(d) { const u = (d.scales || []).filter((x) => x.used); return u.length > 1 ? 'ממוצע ' + u.map((x) => x.name).join(' + ') : u.length ? u[0].name : (d.scales || []).length ? 'משקל (לא תקין)' : 'משקל 1'; }
 /* the layers of the room page's chart: the pot always; the second scale, the drain sensors and our EC substrate sensors on demand */
-function steerLayers() { return Object.assign({ pot2: false, drain: false, ec: false }, store.get('stLayers') || {}); }
+function steerLayers() { return Object.assign({ each: true, drain: false, ec: false }, store.get('stLayers') || {}); }
 function steerToggles(d, fc, LY) {
-  const keys = Object.keys(d.sub || {}), has = { pot2: !!d.pot2, drain: keys.some((k) => !/^ec/.test(k)), ec: keys.some((k) => /^ec/.test(k)) };
+  const keys = Object.keys(d.sub || {}), has = { each: steerEach(d).length > 0, drain: keys.some((k) => !/^ec/.test(k)), ec: keys.some((k) => /^ec/.test(k)) };
   const col = (g) => { const k = keys.find((x) => (g === 'ec') === /^ec/.test(x)); return k ? SUB_COL[k] || '#888' : '#888'; };
-  const T = [['pot2', 'משקל 2', 'var(--ink,#e8eef7)'], ['drain', 'חיישני נקז', col('drain')], ['ec', 'חיישני EC מצע', col('ec')]].filter((x) => has[x[0]]);
+  const T = [['each', 'כל משקל בנפרד', 'var(--ink,#e8eef7)'], ['drain', 'חיישני נקז', col('drain')], ['ec', 'חיישני EC מצע', col('ec')]].filter((x) => has[x[0]]);
   const btn = 'font:inherit;font-size:12.5px;font-weight:700;border-radius:99px;padding:4px 11px;cursor:pointer;';
   return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">' +
-    '<span style="font-size:12.5px;font-weight:700">━ הקו הלבן = ייבוש מאז מלא (0% = ' + fmt(fc) + ' g)</span>' +
+    '<span style="font-size:12.5px;font-weight:700">━ הקו הלבן = ייבוש מאז מלא' + (d.virt ? ' – ' + esc(steerMainName(d)) : ' (0% = ' + fmt(fc) + ' g)') + '</span>' +
     T.map(([k, n, c]) => { const on = LY && LY[k]; return '<button data-ly="' + k + '" style="' + btn + 'border:1px solid ' + (on ? c : 'var(--line)') + ';background:' + (on ? 'var(--card2)' : 'transparent') + ';color:' + (on ? 'var(--ink)' : 'var(--muted)') + '">' + (on ? '✓ ' : '+ ') + n + '</button>'; }).join('') +
     '</div><div class="muted small" style="margin-top:3px">💧 השקיה · <b style="color:#d89a5b">ד</b> / <b style="color:#22c3e6">צ</b> = הנקז הראשון בדרום / בצפון · ירוק = יעד ייבוש בין השקיות · סגול = יעד ייבוש בלילה · הנקודה האדומה = עכשיו</div>';
 }
