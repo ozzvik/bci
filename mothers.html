@@ -130,6 +130,10 @@
   .fll { list-style: none; margin: 4px 0; padding: 0; font-size: 14px; line-height: 1.5; } .fll li { padding: 7px 0; border-top: 1px solid var(--line); } .fll li:first-child { border-top: 0; }
   .chl { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; } .chl:empty { display: none; } .chb { font-size: 12.5px; font-weight: 700; border: 1px solid var(--line); border-radius: 10px; padding: 1px 9px; background: var(--card2); color: var(--muted); } .chb.back, .chb.up { background: #0b2219; border-color: #1f9e68; color: #7ee8b8; } .chb.down, .chb.low { background: #2a0d12; border-color: #c2414e; color: #ff9aa4; } .chb.gone { border-style: dashed; border-color: #f5b942; color: var(--ink); }
   @media (max-width: 620px) { .flg { grid-template-columns: 1fr; } }
+  /* the mother filter: a wide table, the name stays in place while it is scrolled */
+  #mtCard > summary { cursor: pointer; } #mtCard > summary h2 { display: inline; } #mtBox h3 { font-size: 15px; margin: 16px 0 4px; } #mtBox .an-trs button.on { color: #e6edf8; } #mtBox .srch { width: auto; margin: 0; padding: 6px 8px; } #mtBox .shr { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; } #mtBox input[type=number] { width: 70px; }
+  .mtt th:first-child { position: sticky; inset-inline-start: 0; background: var(--card); z-index: 1; border-inline-end: 1px solid var(--line); } .mtt tbody tr { cursor: auto; } .mtt td, .mtt th { vertical-align: top; } .mtt thead button { font-size: 12px; font-weight: 700; color: var(--muted); padding: 6px 0; } .mtt thead button.on { color: var(--accent); }
+  .mtt .why { white-space: normal; min-width: 195px; max-width: 320px; } .mtt .why small { line-height: 1.45; } .mtt .mtg { font-weight: 800; } #mtCmp td { white-space: normal; min-width: 104px; } .mtt .lab { display: inline-block; border: 1px dashed var(--amber); border-radius: 8px; padding: 1px 7px; margin-top: 4px; font-size: 12px; font-weight: 700; } .mtt button.pk { font-size: 20px; min-width: 36px; min-height: 36px; } .mtt td .btn { font-size: 13px; font-weight: 600; padding: 5px 10px; border: 1px solid var(--line); }
   /* saving a table: what was done on it */
   .ask { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; } .ask button { font: inherit; text-align: start; color: var(--ink); background: var(--card2); border: 2px solid var(--line); border-radius: 16px; padding: 14px; cursor: pointer; line-height: 1.4; } .ask button b { display: block; font-size: 18px; } .ask button.a { border-color: #1f9e68; } .ask button.b { border-style: dashed; border-color: #6b7a90; } .ask .w { color: var(--amber); font-weight: 700; }
   /* the mother's record */
@@ -420,7 +424,63 @@ const ML = (() => {
     out.forEach((x) => { x.smp = !!F.smp; if (x.k !== 'seen') x.sc = P.filter((p) => p.sc && (x.k === 'tbl' || x.k === 'tshare' ? p.tb : p.k) === x.key).length; });
     return out.sort((a, b) => FV.indexOf(a.v) - FV.indexOf(b.v) || FK.indexOf(a.k) - FK.indexOf(b.k));
   }
-  return { SEEN, at, order, step, changes, changeSum, newF, chTr, filt, findings, sample, sampleState, qDone, SC, MP, MIN, OLD_MIN, ROOT_MIN, ROOT_LOW, ORDER, lc, ph, rk, round, rounds, parse, encode, isQ, gm, qm, setQ, quality, viewOf, pots, tables, openRows, draftRows, saveRows, same, tail, compare, byMother, ranking, unknown, rooting, recs, motherRecs };
+
+  /* ---- the mother filter: one row per mother of the list that stands in the room and is not retired. Only the verdicts of compare() above,
+     per trait: t[trait] = { n checked, s high, w low, es / ew expected from the neighbours, v } ---- */
+  /* every HLVd mark that was ever saved, by mother: also from a mapped-only table, and from a pot that is not there any more. A suspicion, not a finding */
+  function labMarks(S) {
+    const o = {}, R = rounds(S); (R.length ? R.map((r) => [r, (S.rounds[r.ph] || {}).last]) : [[null, S && S.last]]).forEach(([r, L]) => Object.entries(L || {}).forEach(([a, x]) => { if (parse(x.s).M.includes('hlvd')) (o[lc(x.m)] || (o[lc(x.m)] = [])).push({ r, at: a }); }));
+    return o;
+  }
+  const SG = { up: ['strong', 'strongT'], ok: ['ok'], dn: ['weak', 'weakT'], mix: ['mixed'] }, POS = ['strong', 'strongT', 'mixed'], NEG = ['weak', 'weakT', 'mixed'];
+  /* how many of the checked plants are at a level: 1 high, 0 normal, −1 low */
+  const lvCount = (o, v) => v > 0 ? o.s : v < 0 ? o.w : o.n - o.s - o.w;
+  /* the rounds in which she was strictly under her neighbours in growth or in problems. Only tables that somebody confirmed as scored: a
+     guessed table is left out of both sides, a mapped-only one is never in */
+  function badRounds(RP, TR) {
+    const o = {}, T = TR.filter((t) => t.k === 'vig' || t.k === 'iss');
+    RP.forEach(({ r, P }) => { const Q = P.filter((p) => p.sc && !p.guess), by = {}; T.forEach((t) => Object.values(byMother(Q, t.v)).forEach((x) => { if (x.v === 'weak') (by[x.k] || (by[x.k] = [])).push(t.k); })); Object.entries(by).forEach(([k, L]) => (o[k] || (o[k] = [])).push({ r, T: L })); });
+    return o;
+  }
+  /* the suggestion for one row: tag = keep / drop / watch / few / '' (like the rest), and why = the facts it stands on. Stretch has no good or bad side: not used */
+  function suggest(x, TR) {
+    const Q = TR.filter((t) => !t.free), of = (L) => Q.filter((t) => L.includes(x.t[t.k].v)).map((t) => ({ tr: t, o: x.t[t.k] })), neg = of(NEG), pos = of(POS), low = x.root && x.root.low ? [{ k: 'root', r: x.root }] : [], one = x.bad.length === 1;
+    const put = (k, L) => L.filter((y) => k === 'neg' || y.o.v !== 'mixed').map((y) => Object.assign({ k }, y)), g = x.g && (neg.length || pos.length) ? [{ k: 'guess', n: x.g }] : [], bad = x.bad.length ? [{ k: one ? 'one' : 'bad', L: x.bad }] : [];
+    const all = bad.concat(put('neg', neg), put('pos', pos), low, g), is = (tag, why) => ({ tag, why });
+    if (x.bad.length > 1) return is('drop', all);
+    if (one) return is('watch', all);
+    if (x.n < MIN) return is('few', [{ k: 'few', n: x.n }].concat(low));
+    if (neg.length) return is('watch', all);
+    if (pos.length) return x.lab.length ? is('watch', [{ k: 'hl' }].concat(all)) : is(low.length ? 'watch' : 'keep', all);
+    return low.length ? is('watch', low) : is('', [{ k: 'ok' }]);
+  }
+  /* X = { P: the plants of the picked round, RP: [{ r, P }] the rounds up to it, lab: labMarks(), by: changes().by, mothers }. TR = AN_TR */
+  function momRows(X, TR) {
+    const mo = {}, A = {}, G = {}, bad = badRounds(X.RP, TR), C = {}; (X.mothers || []).forEach((m) => { mo[lc(m.id)] = m; });
+    X.P.forEach((p) => { if (!p.known || (mo[p.k] || {}).retired) return; const o = A[p.k] || (A[p.k] = { k: p.k, m: p.m, strain: p.strain, all: 0, n: 0, g: 0, t: {} }); o.all++; if (p.sc) { o.n++; if (p.guess) o.g++; } });
+    TR.forEach((t) => { G[t.k] = byMother(X.P, t.v, (p) => chk(t, p)); }); changeSum(X.P, X.by || {}, TR.filter((t) => t.k !== 'iss')).m.forEach((c) => { C[c.k] = c; });
+    return Object.values(A).map((o) => { TR.forEach((t) => { o.t[t.k] = G[t.k][o.k] || { n: 0, s: 0, w: 0, es: 0, ew: 0, v: 'few' }; });
+      Object.assign(o, { ch: C[o.k] || null, root: rooting(mo[o.k]), lab: (X.lab || {})[o.k] || [], bad: bad[o.k] || [] }); return Object.assign(o, suggest(o, TR)); });
+  }
+  /* the filter. vd = { trait: [up / ok / dn / mix] }, sh = { trait: { v: level, p: at least that % of the checked } }, root = at least that %, strain = [].
+     Everything that is picked must hold. few = under MIN checked plants for a picked trait (rooting: no count, or a small one): it cannot be told, so it is not "no" */
+  const newMF = () => ({ vd: {}, sh: {}, root: null, strain: [] });
+  function momFilt(L, F) {
+    const vd = Object.keys(F.vd).filter((k) => F.vd[k].length), sh = Object.keys(F.sh), R = { L: [], few: [], no: 0, n: 0, any: vd.length + sh.length > 0 || F.root != null };
+    L.forEach((o) => { if (F.strain.length && !F.strain.includes(o.strain)) return; R.n++;
+      if (vd.concat(sh).some((k) => o.t[k].n < MIN) || (F.root != null && (!o.root || o.root.small))) { R.few.push(o); return; }
+      const ok = vd.every((k) => F.vd[k].some((c) => SG[c].includes(o.t[k].v))) && sh.every((k) => lvCount(o.t[k], F.sh[k].v) * 100 >= F.sh[k].p * o.t[k].n) && (F.root == null || o.root.pct >= F.root); if (ok) R.L.push(o); else R.no++; });
+    return R;
+  }
+  /* the better first (up = the other way round); a mother without enough data for that column always last */
+  const MTAG = ['keep', 'drop', 'watch', '', 'few'];
+  function momSort(L, by, up) {
+    const nm = (a, b) => a.m.localeCompare(b.m, undefined, { numeric: true }), tn = (o, k) => o.t[k].n >= MIN ? net(o.t[k]) : null, d = up ? -1 : 1;
+    const val = (o) => by === 'tag' ? -MTAG.indexOf(o.tag) : by === 'root' ? (o.root && !o.root.small ? o.root.pct : null) : by === 'ch' ? (o.ch && o.ch.cmp ? (o.ch.back + o.ch.up - o.ch.down) / o.ch.cmp : null) : tn(o, by);
+    if (by === 'm') return L.slice().sort((a, b) => d * nm(a, b));
+    return L.slice().sort((a, b) => { const x = val(a), y = val(b); return (x == null) - (y == null) || (x == null ? 0 : d * (y - x)) || (tn(b, 'vig') || 0) - (tn(a, 'vig') || 0) || nm(a, b); });
+  }
+  return { labMarks, badRounds, suggest, momRows, newMF, momFilt, momSort, lvCount, MTAG, SEEN, at, order, step, changes, changeSum, newF, chTr, filt, findings, sample, sampleState, qDone, SC, MP, MIN, OLD_MIN, ROOT_MIN, ROOT_LOW, ORDER, lc, ph, rk, round, rounds, parse, encode, isQ, gm, qm, setQ, quality, viewOf, pots, tables, openRows, draftRows, saveRows, same, tail, compare, byMother, ranking, unknown, rooting, recs, motherRecs };
 })();
 /* flower quality, as [low, normal, high] = [0, 1, 2]. high = the side we want. Development has no "high" */
 const QT = [
@@ -1215,6 +1275,7 @@ function renderRoom() {
       '<div class="tst">' + M.T.map((x) => '<button data-tb="' + esc(x.t) + '" class="' + x.state + (RM.tb === x.t ? ' on' : '') + '"><b>' + esc(x.t) + '</b><small class="st">' + stIcon(x) + ' ' + (x.state === ML.MP ? LX('מופה', 'mapped') : stTxt(x)) + (x.state === ML.SC && x.guess ? '?' : '') + '</small><small>' + (x.n ? mkN(x.mk) : '') + '</small>' + (M.sq && M.sq.T[x.t] ? '<small>★ <bdi dir="ltr">' + M.sq.T[x.t].full + '/' + M.sq.T[x.t].n + '</bdi></small>' : '') + '</button>').join('') + '</div><div id="tPan"></div>' +
       (data.length ? '<ul class="rcl" style="margin-top:12px">' + data.map((x) => recHtml(x)).join('') + '</ul>' : '') + '</div>' +
     '<div class="card rc"><h2>💡 ' + LX('המלצות', 'Recommendations') + '</h2>' + (todo.length ? '<ul class="rcl">' + todo.map((x) => recHtml(x)).join('') + '</ul>' : '<p class="small" style="margin:6px 0 0">' + LX('אין אמא או שולחן שבולטים מעבר למקרה.', 'No mother or table stands out beyond chance.') + '</p>') + '</div>' +
+    '<details class="card rc" id="mtCard"' + (MT.open ? ' open' : '') + '><summary><h2>🌿 ' + LX('סינון אמהות', 'Mother filter') + '</h2></summary><div id="mtBox"></div></details>' +
     '<details class="card rc" id="flCard"' + (FL.open ? ' open' : '') + '><summary><h2>🔎 ' + LX('סינון צמחים', 'Plant filter') + '</h2></summary><div id="flBox"></div></details>' +
     '<div class="card rc"><h2>🏆 ' + LX('דירוג האמהות', 'Ranking of the mothers') + '</h2><div class="ctx" style="margin-top:6px"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select><button class="btn" id="exCsv">' + T('exCsv') + '</button><button class="btn" id="exWk">⬇ CSV ' + LX('לפי שבוע', 'by week') + '</button><button class="btn" id="exWa">' + T('exWa') + '</button><button class="btn" id="lbl">' + T('labels') + '</button></div>' +
       (RK.length ? '<div class="rkh"><span>' + T('mother') + '</span><span>' + LX('צימוח בחדר', 'Growth in the room') + '</span><span>' + LX('על סמך', 'Based on') + '</span><span>🌱 ' + LX('השרשה (נפרד מהדירוג)', 'Rooting (not in the ranking)') + '</span></div>' + RK.map(rkRow).join('') : '<p class="small muted">' + LX('אין אמא עם ' + ML.MIN + ' צמחים מדורגים ומעלה.', 'No mother with ' + ML.MIN + ' scored plants or more.') + '</p>') +
@@ -1230,6 +1291,7 @@ function renderRoom() {
   $('rkS').onchange = (e) => { D.strain = e.target.value; renderRoom(); }; $('lbl').onclick = labels; $('exCsv').onclick = () => rankCsv(RK.concat(FW)); $('exWk').onclick = wkPick; $('exWa').onclick = () => rankWa(RK, FW);
   if ($('rkFew')) $('rkFew').ontoggle = () => { RM.few = $('rkFew').open; };
   $('rmDeep').ontoggle = () => { if (RM.deep === $('rmDeep').open && $('rmAn').innerHTML) return; RM.deep = $('rmDeep').open; if (RM.deep) renderDeep(); };
+  $('mtCard').ontoggle = () => { if (MT.open === $('mtCard').open) return; MT.open = $('mtCard').open; if (MT.open) mtDraw(); }; if (MT.open) mtDraw();
   $('flCard').ontoggle = () => { if (FL.open === $('flCard').open) return; FL.open = $('flCard').open; if (FL.open) flDraw(); }; if (FL.open) flDraw();
   renderMap(); if (RM.deep) renderDeep(); if (again) window.scrollTo(0, y);
 }
@@ -1448,6 +1510,101 @@ function rankWaText(RK, FW) {
 }
 function rankWa(RK, FW) { waSend(rankWaText(RK, FW)); }
 function waSend(txt) { if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); }
+/* ---------- the mother filter: a row per mother, a suggestion with its reason, comparing a few, and out to WhatsApp / CSV.
+   Only reads. The rules are in ML (momRows, suggest, momFilt); here they are put into words. The suggestion changes nothing in the list of mothers ---------- */
+const MT = { open: false, F: ML.newMF(), by: 'tag', up: false, pick: [], n: 30, dd: false, sl: {}, lv: {}, down: false, wait: false };
+const MTG = { keep: ['🟢', 'מועמדת לשמירה', 'Candidate to keep'], drop: ['🔴', 'מועמדת לוותר עליה', 'Candidate to drop'], watch: ['🟡', 'למעקב', 'Watch'], few: ['⚪', 'אין מספיק מידע', 'Not enough data'], '': ['', 'כמו השאר', 'Like the rest'] };
+const tgN = (t) => (MTG[t][0] + ' ' + LX(MTG[t][1], MTG[t][2])).trim(), labN = () => '🧪 ' + LX('לבדוק במעבדה (חשד ל-HLVd)', 'Test in the lab (HLVd suspected)');
+/* a verdict in the words of the trait: for problems "more than expected", for stretch no good or bad side */
+const MVD = { strong: ['▲', 'מעל הצפוי', 'Above expected'], strongT: ['△', 'נטייה מעל הצפוי', 'Leans above expected'], ok: ['=', 'כצפוי', 'As expected'], weakT: ['▽', 'נטייה מתחת לצפוי', 'Leans below expected'], weak: ['▼', 'מתחת לצפוי', 'Below expected'], mixed: ['◆', 'לא אחידה', 'Uneven'], few: ['?', 'מדגם קטן', 'Small sample'] };
+const MVT = { iss: { weakT: ['▽', 'נטייה ליותר מהצפוי', 'Leans to more than expected'], weak: ['▼', 'יותר מהצפוי', 'More than expected'] }, st: { strong: ['▲', 'חזקה מהצפוי', 'Stronger than expected'], strongT: ['△', 'נטייה לחזקה', 'Leans strong'], weakT: ['▽', 'נטייה לחלשה', 'Leans weak'], weak: ['▼', 'חלשה מהצפוי', 'Weaker than expected'] } };
+const mvN = (tr, v) => { const x = (MVT[tr.k] || {})[v] || MVD[v]; return x[0] + ' ' + LX(x[1], x[2]); }, SGV = { up: 'strong', ok: 'ok', dn: 'weak', mix: 'mixed' }, noSg = (t) => t.replace(/^\S+ /, '');
+const mlN = (tr, v) => tr.k === 'iss' ? v < 0 ? LX('עם בעיות', 'with problems') : LX('בלי בעיות', 'no problems') : lvN(tr, v), mtHi = (tr) => !!(tr.o && tr.o[2]), mtLv = (tr) => tr.k === 'iss' ? [0, -1] : mtHi(tr) ? [1, 0, -1] : [0, -1];
+/* "חזק 5 · חלש 1 מתוך 40", and what the neighbours in the same tables show */
+const mtCnt = (tr, o) => (mtHi(tr) ? [1, -1] : [-1]).map((v) => mlN(tr, v) + ' ' + ML.lvCount(o, v)).join(' · ') + ' ' + LX('מתוך', 'of') + ' ' + o.n, mtExp = (tr, o) => o.rest ? LX('צפוי ', 'expected ') + (mtHi(tr) ? o.es.toFixed(1) + ' · ' : '') + o.ew.toFixed(1) : '';
+const mtChg = (c) => !c || !(c.cmp || c.gone) ? '' : ['back', 'up', 'down', 'nomk', 'chg'].filter((k) => c[k]).map((k) => chN(k) + ' ' + c[k]).concat(c.cmp ? [LX('מתוך ', 'of ') + c.cmp + ' ' + LX('בדיקות חוזרות', 'repeated checks')] : [LX('לא נבדקו שוב ', 'not checked again ') + c.gone]).join(' · ');
+const mtRoot = (r) => r ? rootTxt(r) + (r.small ? ' ⚠ ' + LX('מדגם קטן', 'small sample') : r.low ? ' ⚠ ' + LX('נמוכה', 'low') : '') : LX('אין ספירה', 'no count');
+/* the reasons of a suggestion, each one a short sentence with its numbers */
+function mtWhy(x, cur) {
+  const rd = (L) => L.map((b) => (b.r ? wkN(b.r, cur) : LX('הסקר', 'the survey')) + ' (' + b.T.map((k) => trN(AN_TR.find((t) => t.k === k))).join(', ') + ')').join(', ');
+  const say = { bad: (w) => LX('בולטת לרעה מול השכנים ב-' + w.L.length + ' סקרים: ', 'clearly worse than the neighbours in ' + w.L.length + ' surveys: ') + rd(w.L), one: (w) => LX('סקר אחד בלבד שבו בלטה לרעה: ', 'one survey only in which she was clearly worse: ') + rd(w.L),
+    few: (w) => LX('דורגו ' + w.n + ' צמחים, צריך לפחות ' + ML.MIN, w.n + ' plants scored, at least ' + ML.MIN + ' are needed'), root: (w) => LX('השרשה נמוכה: ', 'low rooting: ') + rootTxt(w.r), guess: (w) => plN(w.n) + ' ' + LX('משולחן שדורג בהערכה', 'from a table scored by a guess'),
+    hl: () => LX('יש סימון HLVd, ולכן היא לא מועמדת לשמירה', 'there is an HLVd mark, so she is not a candidate to keep'), ok: () => LX('אין הבדל ברור מהשכנים', 'no clear difference from the neighbours') };
+  return x.why.map((w) => say[w.k] ? say[w.k](w) : trN(w.tr) + ' ' + mvN(w.tr, w.o.v) + ': ' + mtCnt(w.tr, w.o) + ', ' + mtExp(w.tr, w.o));
+}
+function mtLab(x, cur) { if (!x.lab.length) return ''; const w = [...new Set(x.lab.map((l) => l.r ? wkN(l.r, cur) : ''))].filter(Boolean), n = new Set(x.lab.map((l) => l.at)).size; return LX(n === 1 ? 'סומן בצמח אחד' : 'סומן ב-' + plN(n), 'marked on ' + plN(n)) + (w.length ? ' (' + w.join(', ') + ')' : ''); }
+function mtRun() {
+  const m = model(), F = MT.F;
+  if (!m.mt) { const O = ML.order(m.raw), i = O.findIndex((r) => r.ph === m.ph); m.mt = ML.momRows({ P: m.P, RP: i < 0 ? [{ r: null, P: m.P }] : O.slice(0, i + 1).map((r) => ({ r, P: model(r.ph).P })), lab: ML.labMarks(m.raw), by: chOf(m).by, mothers: m.M }, AN_TR); }
+  F.strain = F.strain.filter((s) => m.mt.some((o) => o.strain === s)); MT.pick = MT.pick.filter((k) => m.mt.some((o) => o.k === k));   /* another room or round */
+  const R = ML.momFilt(m.mt, F); R.L = ML.momSort(R.L, MT.by, MT.up); return { m, F, R, cur: rdOf(m.ph) || {} };
+}
+/* what was picked, in words */
+function mtDesc(F) {
+  const o = [], or = (L) => L.join(LX(' או ', ' or ')); AN_TR.forEach((t) => { const c = F.vd[t.k] || [], h = F.sh[t.k]; if (c.length) o.push(trN(t) + ': ' + or(c.map((x) => noSg(mvN(t, SGV[x]))))); if (h) o.push(trN(t) + ': ' + mlN(t, h.v) + ' ' + LX('בלפחות ', 'in at least ') + h.p + '% ' + LX('מהנבדקים', 'of the checked')); });
+  if (F.root != null) o.push(T('rooting') + ': ' + LX('לפחות ', 'at least ') + F.root + '%'); if (F.strain.length) o.push(T('strain') + ': ' + or(F.strain)); return o;
+}
+const mtSum = (R) => R.any ? R.L.length + ' ' + LX('מתוך', 'of') + ' ' + R.n + ' ' + LX('אמהות מתאימות', 'mothers match') + ' · ' + R.no + ' ' + LX('לא מתאימות', 'do not') + ' · ' + R.few.length + ' ' + LX('בלי מספיק מידע', 'without enough data') : R.n + ' ' + LX('אמהות', 'mothers');
+const mtTags = (L) => ML.MTAG.map((t) => [t, L.filter((o) => o.tag === t).length]).filter((x) => x[1]).map((x) => tgN(x[0]) + ': ' + x[1]).join(' · '), mtNote = () => LX('התגית היא הצעה בלבד ולא משנה כלום ברשימת האמהות. ההחלטה של עוז.', 'The tag is only a suggestion and changes nothing in the list of mothers. The decision is Oz’s.');
+/* the cells of one mother, the same in the table and in the comparison, in the order of mtCols */
+function mtCells(x, cur) {
+  const td = (c, b, s) => '<td' + (c ? ' class="' + c + '"' : '') + '><b>' + b + '</b>' + s.filter(Boolean).map((y) => '<small>' + esc(y) + '</small>').join('') + '</td>', sd = (t, o) => t.free || o.n < ML.MIN ? '' : ['strong', 'strongT'].includes(o.v) ? 'up' : ['weak', 'weakT'].includes(o.v) ? 'dn' : '';
+  return ['<td class="why"><span class="mtg">' + tgN(x.tag) + '</span>' + mtWhy(x, cur).map((w) => '<small>' + esc(w) + '</small>').join('') + (x.lab.length ? '<span class="lab">' + labN() + '</span><small>' + esc(mtLab(x, cur)) + '</small>' : '') + '</td>']
+    .concat(AN_TR.map((t) => { const o = x.t[t.k]; return !o.n ? '<td class="none">' + LX('לא נבדק', 'not checked') + '</td>' : td(o.n < ML.MIN ? 'few' : sd(t, o), mvN(t, o.v), [mtCnt(t, o), mtExp(t, o)]); }),
+      [mtChg(x.ch) ? '<td class="why"><small>' + esc(mtChg(x.ch)) + '</small></td>' : '<td class="none">—</td>', '<td' + (x.root && !x.root.small ? '' : ' class="few"') + '>' + esc(mtRoot(x.root)) + '</td>']);
+}
+const mtCols = () => [['tag', LX('הצעה וסיבה', 'Suggestion and reason')]].concat(AN_TR.map((t) => [t.k, trN(t)]), [['ch', LX('שינוי משבוע קודם', 'Change since an earlier week')], ['root', T('rooting')]]);
+/* the criteria: per trait the verdict against the neighbours, and the least share of the checked plants at a level */
+function mtCritHtml(m, F, n) {
+  const chip = (g, v, l, on) => '<button data-mf="' + g + '" data-mv="' + esc(v) + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + esc(l) + '</button>', row = (l, b) => '<div class="flg"><b>' + l + '</b><div>' + b + '</div></div>', num = (at, v, l) => '<input type="number" inputmode="numeric" min="1" max="100" class="srch" ' + at + ' value="' + (v == null ? '' : v) + '" aria-label="' + esc(l) + ' %">';
+  const line = (t) => { const c = F.vd[t.k] || [], h = F.sh[t.k]; return row(trN(t), '<div class="an-trs">' + (mtHi(t) ? ['up', 'ok', 'dn', 'mix'] : ['ok', 'dn']).map((x) => chip('vd:' + t.k, x, mvN(t, SGV[x]), c.includes(x))).join('') + '</div><div class="shr small"><select class="srch" data-sv="' + t.k + '" aria-label="' + esc(trN(t)) + '">' + mtLv(t).map((v) => '<option value="' + v + '"' + ((h ? h.v : MT.lv[t.k]) === v ? ' selected' : '') + '>' + esc(mlN(t, v)) + '</option>').join('') + '</select> ' + LX('בלפחות', 'in at least') + ' ' + num('data-sp="' + t.k + '"', h && h.p, trN(t)) + ' ' + LX('% מהצמחים שנבדקו', '% of the checked plants') + '</div>'); };
+  return '<details class="dd" id="mtCrit"' + (MT.dd ? ' open' : '') + '><summary>⚙ ' + LX('קריטריונים', 'Criteria') + (n ? ' · ' + n + ' ' + LX('נבחרו', 'picked') : '') + '</summary><p class="muted small" style="margin:0">' + LX('כל מה שנבחר חייב להתקיים יחד. בתוך שורה של כפתורים מספיק אחד. אמא עם פחות מ-' + ML.MIN + ' צמחים שנבדקו במדד שנבחר לא נפסלת, אלא נספרת בנפרד.', 'Everything that is picked must hold together. In one row of buttons any of them is enough. A mother with fewer than ' + ML.MIN + ' checked plants for a picked trait is not ruled out, she is counted apart.') + '</p>' +
+    AN_TR.map(line).join('') + row(T('rooting'), '<div class="shr small">' + LX('לפחות', 'at least') + ' ' + num('id="mtRt"', F.root, T('rooting')) + ' %</div>') + row(T('strain'), '<div class="an-trs">' + [...new Set(m.mt.map((o) => o.strain))].sort().map((x) => chip('strain', x, x, F.strain.includes(x))).join('') + '</div>') + '</details>';
+}
+function mtCmpHtml(pk, cur) {
+  if (!pk.length) return ''; const C = pk.map((x) => mtCells(x, cur)), h = '<h3>⚖ ' + LX('השוואה', 'Compare') + ' (' + pk.length + ')</h3>'; if (pk.length < 2) return h + '<p class="small muted">' + LX('לבחור עוד אמא אחת לפחות (עד 4).', 'Pick at least one more mother (up to 4).') + '</p>';
+  return h + '<div class="wrapx" data-sl="cmp"><table class="qlt mtt" id="mtCmp"><thead><tr><th></th>' + pk.map((x) => '<th><button class="pk" data-pk="' + esc(x.k) + '" aria-label="' + LX('להוריד מההשוואה', 'Remove from the comparison') + ' ' + esc(x.m) + '">✕</button> ' + nmB(x.m) + '<small>' + esc(x.strain) + ' · ' + LX('דורגו ', 'scored ') + x.n + '</small></th>').join('') + '</tr></thead><tbody>' +
+    mtCols().map(([, l], i) => '<tr><th style="white-space:normal;min-width:84px">' + l + '</th>' + C.map((c) => c[i]).join('') + '</tr>').join('') + '</tbody></table></div>';
+}
+function mtTabHtml(L, cur) {
+  const one = (x) => { const on = MT.pick.includes(x.k); return '<th><button class="pk" data-pk="' + esc(x.k) + '" aria-pressed="' + on + '" aria-label="' + LX('לבחור להשוואה', 'Pick to compare') + ' ' + esc(x.m) + '">' + (on ? '☑' : '☐') + '</button> <button class="nm" data-mo="' + esc(x.m) + '">' + esc(x.m) + '</button><small>' + esc(x.strain) + '</small><small>' + LX('דורגו ', 'scored ') + x.n + ' ' + LX('מתוך', 'of') + ' ' + x.all + '</small></th>'; };
+  if (!L.length) return '<p class="small muted">' + LX('אין אמא שמתאימה.', 'No mother matches.') + '</p>';
+  return '<div class="wrapx" data-sl="tab"><table class="qlt mtt" id="mtTab"><thead><tr>' + [['m', T('mother')]].concat(mtCols()).map(([k, l]) => { const on = MT.by === k; return '<th' + (on ? ' aria-sort="' + ((k === 'm') !== MT.up ? 'ascending' : 'descending') + '"' : '') + '><button data-so="' + k + '" class="' + (on ? 'on' : '') + '">' + l + (on ? MT.up ? ' ▴' : ' ▾' : '') + '</button></th>'; }).join('') + '<th></th></tr></thead><tbody>' +
+    L.slice(0, MT.n).map((x) => '<tr>' + one(x) + mtCells(x, cur).join('') + '<td><button class="btn" data-pl="' + esc(x.k) + '">🔎 ' + LX('הצמחים שלה', 'Her plants') + '</button></td></tr>').join('') + '</tbody></table></div>' + (L.length > MT.n ? '<button class="btn" id="mtMore">' + LX('להציג עוד', 'Show more') + ' (' + (L.length - MT.n) + ')</button>' : '');
+}
+function mtDraw() {
+  const box = $('mtBox'); MT.wait = false; if (!box) return; box.querySelectorAll('[data-sl]').forEach((w) => { MT.sl[w.dataset.sl] = w.scrollLeft; }); const Z = mtRun(), { m, F, R, cur } = Z, D0 = mtDesc(F);
+  box.innerHTML = '<p class="muted small" style="margin:4px 0 0">' + mtNote() + '</p>' + mtCritHtml(m, F, D0.length) +
+    '<div class="flr"><b class="flc">' + esc(mtSum(R)) + '</b>' + (D0.length ? '<div class="small">' + esc(D0.join(' · ')) + '</div>' : '') + '<div class="small">' + esc(mtTags(R.L)) + '</div><div class="ctx">' + (D0.length ? '<button class="btn" id="mtClr">✕ ' + LX('לנקות', 'Clear') + '</button>' : '') + '<button class="btn" id="mtWa">' + T('exWa') + '</button><button class="btn" id="mtCsv">' + T('exCsv') + '</button></div></div>' +
+    mtCmpHtml(MT.pick.map((k) => m.mt.find((o) => o.k === k)), cur) + mtTabHtml(R.L, cur) + (R.few.length ? '<p class="small">⚪ <b>' + LX('אין מספיק מידע למה שנבחר', 'Not enough data for what was picked') + ' (' + R.few.length + '):</b> ' + R.few.map((x) => nmB(x.m)).join(', ') + '</p>' : '') +
+    '<p class="muted small">' + LX('"צפוי" = לפי הצמחים האחרים באותם שולחנות, באותם כללים של הדירוג. הצעה לוותר דורשת בליטה ברורה לרעה בצימוח או בבעיות בשני סקרים לפחות, משולחנות שאושרו כמדורגים. מתיחה מוצגת בלי טוב או רע ולא משפיעה על התגית. סימון HLVd הוא חשד, לא ממצא.', '"Expected" = from the other plants in the same tables, by the rules of the ranking. A suggestion to drop needs a clear difference for the worse in growth or problems in at least two surveys, from tables confirmed as scored. Stretch is shown with no good or bad side and does not affect the tag. An HLVd mark is a suspicion, not a finding.') + '</p>';
+  box.querySelectorAll('[data-sl]').forEach((w) => { if (MT.sl[w.dataset.sl]) w.scrollLeft = MT.sl[w.dataset.sl]; });
+  $('mtCrit').ontoggle = () => { MT.dd = $('mtCrit').open; }; const all = (q, fn) => box.querySelectorAll(q).forEach((b) => { b.onclick = () => fn(b); }), num = (e) => { const v = parseFloat(e.value); return isFinite(v) ? Math.max(1, Math.min(100, v)) : null; };
+  all('[data-mf]', (b) => { const [g, k] = b.dataset.mf.split(':'), L = g === 'vd' ? F.vd[k] || (F.vd[k] = []) : F[g], i = L.indexOf(b.dataset.mv); if (i < 0) L.push(b.dataset.mv); else L.splice(i, 1); mtDraw(); });
+  const share = (k) => { const v = num(box.querySelector('[data-sp="' + k + '"]')); if (v == null) delete F.sh[k]; else F.sh[k] = { v: +box.querySelector('[data-sv="' + k + '"]').value, p: v }; };
+  /* a number is told when the finger is already on the next button: drawing then would take that button away and lose the tap, so it waits for the release */
+  const soon = () => { if (MT.down) MT.wait = true; else mtDraw(); }, up = () => { if (!MT.down) return; MT.down = false; setTimeout(() => { if (MT.wait) mtDraw(); }, 60); }; box.onpointerdown = () => { MT.down = true; }; window.onpointerup = window.onpointercancel = up;
+  box.querySelectorAll('[data-sp]').forEach((e) => { e.onchange = () => { share(e.dataset.sp); soon(); }; }); box.querySelectorAll('[data-sv]').forEach((e) => { e.onchange = () => { const k = e.dataset.sv; MT.lv[k] = +e.value; if (F.sh[k]) { share(k); soon(); } }; }); $('mtRt').onchange = () => { F.root = num($('mtRt')); soon(); };
+  all('[data-so]', (b) => { const k = b.dataset.so; MT.up = MT.by === k ? !MT.up : false; MT.by = k; mtDraw(); }); all('[data-mo]', (b) => openMother(b.dataset.mo, 'info')); all('[data-pl]', (b) => mtPlants(b.dataset.pl));
+  all('[data-pk]', (b) => { const k = b.dataset.pk, i = MT.pick.indexOf(k); if (i >= 0) MT.pick.splice(i, 1); else if (MT.pick.length >= 4) return toast(LX('אפשר להשוות עד 4 אמהות', 'Up to 4 mothers can be compared')); else MT.pick.push(k); mtDraw(); });
+  if ($('mtClr')) $('mtClr').onclick = () => { MT.F = ML.newMF(); MT.lv = {}; mtDraw(); }; if ($('mtMore')) $('mtMore').onclick = () => { MT.n += 50; mtDraw(); };
+  $('mtWa').onclick = () => waSend(mtWaText(mtRun())); $('mtCsv').onclick = () => mtRun().R.L.length ? csvSave(mtCsvRows(mtRun()), 'mothers_filter_' + (svRoomName() || '')) : toast(LX('אין מה לייצא', 'Nothing to export'));
+}
+/* her plants in the plant filter: only she is picked there */
+function mtPlants(k) { FL.F = Object.assign(ML.newF(), { m: [k] }); FL.n = 30; FL.open = true; const c = $('flCard'); c.open = true; flDraw(); c.scrollIntoView({ block: 'start' }); }
+function mtWaText(Z) {
+  const { m, F, R, cur } = Z, rd = rdOf(m.ph), D0 = mtDesc(F), N = 15, fig = (x) => AN_TR.filter((t) => x.t[t.k].n).map((t) => { const o = x.t[t.k]; return trN(t) + ': ' + mtCnt(t, o) + (o.n < ML.MIN ? ' ⚠' : ' (' + [mtExp(t, o), mvN(t, o.v)].filter(Boolean).join(', ') + ')'); }).concat(mtChg(x.ch) ? [LX('שינוי: ', 'Change: ') + mtChg(x.ch)] : [], [T('rooting') + ': ' + mtRoot(x.root)]);
+  return '🌿 ' + LX('סינון אמהות', 'Mother filter') + ' · ' + svRoomName() + (rd ? ' · ' + rdName(rd) : '') + ' · ' + dm(Date.now()) + '\n' + (D0.length ? D0.join('\n') : LX('בלי סינון', 'No filter')) + '\n' + mtSum(R) + '\n' + mtTags(R.L) +
+    R.L.slice(0, N).map((x) => '\n\n*' + nmR(x.m) + '* (' + x.strain + ') · ' + tgN(x.tag) + '\n' + mtWhy(x, cur).map((w) => '• ' + w).join('\n') + (x.lab.length ? '\n' + labN() + ' · ' + mtLab(x, cur) : '') + '\n' + fig(x).join('\n')).join('') + (R.L.length > N ? '\n\n… +' + (R.L.length - N) : '') + (R.few.length ? '\n\n⚪ ' + LX('אין מספיק מידע למה שנבחר: ', 'Not enough data for what was picked: ') + R.few.map((x) => nmR(x.m)).join(', ') : '') + '\n\n' + mtNote();
+}
+function mtCsvRows(Z) {
+  const { m, F, R, cur } = Z, rd = rdOf(m.ph), D0 = mtDesc(F).join(' · '), CK = ['back', 'up', 'down', 'nomk', 'chg'], ex = (t, v) => mlN(t, v) + ' ' + LX('צפוי', 'expected');
+  const H = [LX('סבב', 'Round'), LX('סינון', 'Filter'), T('mother'), T('strain'), LX('הצעה (לא החלטה)', 'Suggestion (not a decision)'), LX('סיבה', 'Reason'), LX('לבדוק במעבדה', 'Test in the lab'), LX('צמחים בחדר', 'Plants in the room'), LX('צמחים מדורגים', 'Scored plants')]
+    .concat(AN_TR.flatMap((t) => [LX('נבדקו', 'checked')].concat(mtHi(t) ? [mlN(t, 1), mlN(t, -1), ex(t, 1), ex(t, -1)] : [mlN(t, -1), ex(t, -1)], [LX('מול השכנים', 'against the neighbours')]).map((h) => trN(t) + ': ' + h)), [LX('בדיקות חוזרות', 'Repeated checks')], CK.map((k) => noSg(chN(k))), [T('rooting') + ' %', LX('ייחורים שנספרו', 'Cuttings counted'), LX('ייחורים שהשרישו', 'Cuttings rooted'), LX('השרשה: הערה', 'Rooting: note')]);
+  return [H].concat(R.L.map((x) => { const c = x.ch, r = x.root; return [rd ? rdName(rd) : '', D0, x.m, x.strain, tgN(x.tag), mtWhy(x, cur).join(' · '), x.lab.length ? labN() + ' · ' + mtLab(x, cur) : '', x.all, x.n]
+    .concat(AN_TR.flatMap((t) => { const o = x.t[t.k], e = (v) => o.n && o.rest ? v.toFixed(1) : '', c0 = (v) => o.n ? v : ''; return [o.n].concat(mtHi(t) ? [c0(o.s), c0(o.w), e(o.es), e(o.ew)] : [c0(o.w), e(o.ew)], [o.n ? noSg(mvN(t, o.v)) : '']); }), [c ? c.cmp : 0], CK.map((k) => c ? c[k] : ''), [r ? r.pct : '', r ? r.n : '', r ? r.k : '', !r ? LX('אין ספירה', 'no count') : r.small ? LX('מדגם קטן', 'small sample') : r.low ? LX('נמוכה', 'low') : '']); }));
+}
+/* ---------- end of the mother filter ---------- */
 /* ---------- the plant filter: which plants, what changed since an earlier week, what stands out, and out to WhatsApp / CSV.
    Only reads the survey. The rules are in ML (filt, changes, findings); here they are put into words ---------- */
 const FL = { open: false, F: ML.newF(), n: 30, mn: 10, xn: 8, dd: {} };
