@@ -123,6 +123,13 @@
   details.dd { margin-top: 12px; } details.dd > summary { cursor: pointer; font-weight: 700; padding: 10px 2px; font-size: 14.5px; } .rc details.dd { border-top: 1px solid var(--line); margin-top: 6px; }
   .an-mapw text.gl { pointer-events: none; font-weight: 900; } .an-leg i.lg { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; font-style: normal; color: #0b1220; } .an-leg i.ho { background: none; border: 1.5px dashed #8593aa; }
   .an-vd { justify-self: start; }
+  /* the plant filter: a row of chips per trait, lists, and the week-to-week badge */
+  #flCard > summary { cursor: pointer; } #flCard > summary h2 { display: inline; } #flBox h3 { font-size: 15px; margin: 16px 0 4px; } #flBox p.muted.small { margin: 8px 0 0; } #flBox .an-trs button.on { color: #e6edf8; }
+  .flg { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 10px; align-items: center; margin-top: 8px; font-size: 14px; } .flg .an-trs { margin-top: 0; } #flBox details.dd > summary { padding: 6px 2px; } #flBox .dd .an-trs { margin: 0 0 8px; }
+  .flr { margin-top: 12px; padding: 10px 12px; border: 1px solid #3b8cff; border-radius: 12px; background: var(--card2); } .flr .flc { font-size: 17px; }
+  .fll { list-style: none; margin: 4px 0; padding: 0; font-size: 14px; line-height: 1.5; } .fll li { padding: 7px 0; border-top: 1px solid var(--line); } .fll li:first-child { border-top: 0; }
+  .chl { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; } .chl:empty { display: none; } .chb { font-size: 12.5px; font-weight: 700; border: 1px solid var(--line); border-radius: 10px; padding: 1px 9px; background: var(--card2); color: var(--muted); } .chb.back, .chb.up { background: #0b2219; border-color: #1f9e68; color: #7ee8b8; } .chb.down, .chb.low { background: #2a0d12; border-color: #c2414e; color: #ff9aa4; } .chb.gone { border-style: dashed; border-color: #f5b942; color: var(--ink); }
+  @media (max-width: 620px) { .flg { grid-template-columns: 1fr; } }
   /* saving a table: what was done on it */
   .ask { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; } .ask button { font: inherit; text-align: start; color: var(--ink); background: var(--card2); border: 2px solid var(--line); border-radius: 16px; padding: 14px; cursor: pointer; line-height: 1.4; } .ask button b { display: block; font-size: 18px; } .ask button.a { border-color: #1f9e68; } .ask button.b { border-style: dashed; border-color: #6b7a90; } .ask .w { color: var(--amber); font-weight: 700; }
   /* the mother's record */
@@ -141,6 +148,8 @@
   .fb.q0 { background: #5a1e26; border-color: #ff5d6c; } .fb.q2 { background: #0f3d2a; border-color: #3ddc97; } .fb.q1.on { background: #34425a; }
   .pot .pv { position: absolute; bottom: 1px; left: 2px; font-size: 10px; opacity: .45; filter: grayscale(1); letter-spacing: 0; }
   .pot .nd { position: absolute; bottom: 1px; right: 2px; font-size: 9px; text-decoration: none; }
+  .pot.smp { padding-top: 7px; } .pot .sm { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: #0b1220; color: #7fd8ff; font-size: 9px; line-height: 10px; height: 10px; padding: 0 2px; border-radius: 0 0 6px 6px; }
+  #svSmp { border-color: #2f9fd0; padding: 6px 9px; font-size: 13px; line-height: 1.2; white-space: nowrap; } .an-leg i.sr { background: none; border: 2px solid #4cc3f5; }
   .pot u { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; box-sizing: border-box; border-radius: 50%; border: 2px solid #0b1220; } .pot u.all { background: #0b1220; }
   .qlt { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; } .qlt th, .qlt td { padding: 8px; border-top: 1px solid var(--line); text-align: start; white-space: nowrap; } .qlt thead th { border: 0; color: var(--muted); font-size: 12px; } .qlt small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; } .qlt .big { font-size: 18px; }
   .qlt button { font: inherit; font-size: 16px; font-weight: 800; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; } .qlt tbody tr { cursor: pointer; } .qlt .up b { color: var(--green); } .qlt .dn b { color: var(--red); } .qlt .few, .qlt .none { color: var(--muted); } .qlt .few b { font-weight: 400; }
@@ -254,10 +263,10 @@ const ML = (() => {
   }
   /* strict = 3+ plants, in 2+ places, at least twice the expected, and under 1 in 200 by chance; trend = 3+ plants and under 1 in 20.
      The chance is computed as if plants were independent, and they are not quite (neighbours, clones) – so these are signs, not proof. */
+  const side = (n, k, e, at) => { const p = tail(k, n, Math.min(1, Math.max(0.01, e / n))); return k < 3 || k < 2 * e || p >= 0.05 ? 0 : p >= 0.005 ? 1 : at.size >= 2 ? 2 : 1; };
   function verdict(o) {
     if (o.n < MIN) return { v: 'few' }; if (!o.rest) return { v: 'ok' };
-    const side = (k, e, at) => { const p = tail(k, o.n, Math.min(1, Math.max(0.01, e / o.n))); return k < 3 || k < 2 * e || p >= 0.05 ? 0 : p >= 0.005 ? 1 : at.size >= 2 ? 2 : 1; };
-    const w = side(o.w, o.ew, o.wAt), s = side(o.s, o.es, o.sAt);
+    const w = side(o.n, o.w, o.ew, o.wAt), s = side(o.n, o.s, o.es, o.sAt);
     return { v: w && s ? 'mixed' : w ? (w > 1 ? 'weak' : 'weakT') : s ? (s > 1 ? 'strong' : 'strongT') : 'ok' };
   }
   const ORDER = ['strong', 'strongT', 'mixed', 'ok', 'weakT', 'weak', 'few'], net = (o) => o.n ? (o.s - o.w) / o.n : 0;
@@ -304,7 +313,114 @@ const ML = (() => {
     if (r && r.low) out.push({ k: 'root', L: [{ m: m.id, r }] }); else if (r && r.small) out.push({ k: 'rootSmall', r });
     return out;
   }
-  return { SC, MP, MIN, OLD_MIN, ROOT_MIN, ROOT_LOW, ORDER, lc, ph, rk, round, rounds, parse, encode, isQ, gm, qm, setQ, quality, viewOf, pots, tables, openRows, draftRows, saveRows, same, tail, compare, byMother, ranking, unknown, rooting, recs, motherRecs };
+
+  /* ---- week to week. TR = the traits (CH_TR below): v = −1 low / 0 normal / 1 high; has = checked for that trait (without it: a scored
+     plant); free = no good or bad side (stretch) ---- */
+  const at = (p) => p.tb + '|' + (p.r + 1) + '|' + (p.i + 1), chk = (tr, p) => tr.has ? tr.has(p.M) : p.sc;
+  /* the rounds in the order of the cycle: by week inside a stage, as a table of an old week can be saved late */
+  function order(S) { const L = rounds(S), first = {}; L.forEach((r) => { if (!(r.st in first)) first[r.st] = r.t0; }); return L.sort((a, b) => first[a.st] - first[b.st] || (a.w == null ? -1 : a.w) - (b.w == null ? -1 : b.w) || a.t0 - b.t0); }
+  /* a = the level before, b = the level now, null = not checked in the picked round; M = the marks now. null out = nothing to say.
+     Growth and stretch: a scored plant with no mark is normal only by default, so strong -> normal is "not marked strong again" (nomk), never
+     worse. Worse = an explicit low mark, or a lower quality level that was written down */
+  const step = (tr, a, b, M) => b === 0 && a > 0 && !tr.has && !(tr.free ? tr.mark(M || []) : tr.low(M || [])) ? 'nomk' : b == null ? ((tr.free ? a : a < 0) ? 'gone' : null) : a === b ? (a < 0 && !tr.free ? 'low' : 'same') : tr.free ? (b ? 'chg' : 'back') : a < 0 ? 'back' : b > a ? 'up' : 'down';
+  /* every plant of round key against the latest earlier round in which the same place, with the same mother, was checked for the same trait.
+     Another mother written in that place in between = another plant: no comparison. by: place -> trait -> { a, b, r = that round, s = step,
+     un = normal now only as nothing was marked, g = one of the two tables is a guess (saved with no word on whether it was scored) } */
+  function changes(S, key, mothers, TR) {
+    const L = order(S), i = L.findIndex((r) => r.ph === ph(key)), prev = i > 0 ? L.slice(0, i).reverse() : [], out = { cur: L[i] || null, prev, by: {} }; if (!prev.length) return out;
+    const last = (r) => S.rounds[r.ph].last || {}, now = last(L[i]), E = prev.map((r) => { const by = {}; pots(round(S, r.ph), mothers).forEach((p) => { by[at(p)] = p; }); return { r, last: last(r), by }; });
+    pots(round(S, key), mothers).forEach((p) => { const k = at(p), other = (l) => l[k] && lc(l[k].m) !== p.k; if (p.k === '?' || other(now)) return; const o = {};
+      TR.forEach((tr) => { for (const e of E) { if (other(e.last)) return; const q = e.by[k]; if (!chk(tr, q)) continue; const a = tr.v(q.M), b = chk(tr, p) ? tr.v(p.M) : null, s = step(tr, a, b, p.M); if (s) o[tr.k] = { a, b, r: e.r, s, un: b === 0 && !tr.has && !tr.mark(p.M), g: q.guess || (b != null && p.guess) }; return; } });
+      if (Object.keys(o).length) out.by[k] = o; });
+    return out;
+  }
+  /* the change counts of one trait. low = low earlier and checked again (stretch: strong or weak earlier); cmp = all that were checked again */
+  const chNew = () => ({ cmp: 0, low: 0, back: 0, up: 0, down: 0, still: 0, same: 0, chg: 0, gone: 0, nomk: 0, un: 0, g: 0 });
+  const wasLow = (tr, c) => tr.free ? c.a !== 0 && c.s !== 'nomk' : c.a < 0;
+  function chAdd(o, tr, c) { if (c.g) o.g++; if (c.s === 'gone') { o.gone++; return; } o.cmp++; if (wasLow(tr, c)) o.low++; if (c.s === 'back' && c.un) o.un++; o[c.s === 'low' ? 'still' : c.s]++; }
+  function changeSum(P, by, TR) {
+    const T = {}, M = {}; P.forEach((p) => { const c = by[at(p)]; if (c) TR.forEach((tr) => { if (!c[tr.k]) return; chAdd(T[tr.k] || (T[tr.k] = chNew()), tr, c[tr.k]); chAdd(M[p.k] || (M[p.k] = Object.assign(chNew(), { k: p.k, m: p.m, strain: p.strain })), tr, c[tr.k]); }); });
+    return { t: TR.filter((tr) => T[tr.k]).map((tr) => Object.assign({ tr }, T[tr.k])), m: Object.values(M).sort((a, b) => (b.back + b.up + b.down) - (a.back + a.up + a.down) || b.nomk - a.nomk || b.cmp - a.cmp || a.m.localeCompare(b.m, undefined, { numeric: true })) };
+  }
+
+  /* ---- the fixed sample for flower quality: the same MIN plants of every known mother, each week and on every phone, with nothing stored.
+     A plant's number comes only from the key of the cycle, its mother, its table and row, and which plant of that mother it is in the row
+     (not its place in the row: a pot of another mother put in before it moves the place, and must not move the sample). First one plant from
+     each table, then a second one… Returns by = { place: 1 }, moms = the mothers in it, few = known mothers with under MIN plants ---- */
+  const hash = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return (h ^ (h >>> 16)) >>> 0; };
+  function sample(P, key) {
+    const G = {}, X = { by: {}, moms: [], few: [] }, low = (a, b) => a.h - b.h || (a.id < b.id ? -1 : 1), num = (id) => ({ id, h: hash(id) });
+    P.forEach((p) => { if (p.known) (G[p.k] || (G[p.k] = [])).push(p); });
+    Object.keys(G).sort().forEach((k) => {
+      const L = G[k].slice().sort((a, b) => a.i - b.i), o = { k, m: L[0].m, n: L.length }, T = {}, nth = {}; if (L.length < MIN) { X.few.push(o); return; }
+      L.forEach((p) => { const w = JSON.stringify([key, k, p.tb, p.r]), t = T[p.tb] || (T[p.tb] = Object.assign(num(JSON.stringify([key, k, p.tb])), { L: [] })); nth[w] = (nth[w] || 0) + 1; t.L.push(Object.assign(num(w + '#' + nth[w]), { p })); });
+      const R = Object.values(T).sort(low); R.forEach((t) => t.L.sort(low)); let c = 0;
+      for (let j = 0; c < MIN; j++) for (const t of R) if (c < MIN && t.L[j]) { X.by[at(t.L[j].p)] = 1; c++; }
+      X.moms.push(o);
+    });
+    return X;
+  }
+  /* how many of the quality traits a plant was checked for · the state of the sample plants: n, full = all the traits, part = some of them */
+  const qDone = (M, QT) => QT.filter((t) => t.has(M)).length;
+  function sampleState(P, QT) {
+    const o = { n: 0, full: 0, part: 0, T: {} };
+    P.forEach((p) => { if (!p.smp) return; const d = qDone(p.M, QT); [o, o.T[p.tb] || (o.T[p.tb] = { n: 0, full: 0, part: 0 })].forEach((y) => { y.n++; if (d === QT.length) y.full++; else if (d) y.part++; }); });
+    return o;
+  }
+
+  /* ---- the plant filter. smp = only the sample plants. F = { lv: { trait: [levels] }, mk: [marks], ch: [change states], cht: [traits of the change], strain, m, tb: [] }.
+     OR inside each, AND between them. A plant not checked for one of them never matches ---- */
+  const newF = () => ({ lv: {}, mk: [], ch: [], cht: [], strain: [], m: [], tb: [], smp: false });
+  /* the traits a change is looked for in: the ones picked for it, else all */
+  const chTr = (F, TR) => F.cht.length ? TR.filter((t) => F.cht.includes(t.k)) : TR;
+  const sight = (F, p) => F.mk.some((c) => SEEN.includes(c) && p.M.includes(c));
+  function conds(F, TR, by) {
+    const L = TR.filter((t) => (F.lv[t.k] || []).length).map((t) => ({ chk: (p) => chk(t, p), hit: (p) => F.lv[t.k].includes(t.v(p.M)) }));
+    if (F.mk.length) L.push({ chk: (p) => p.sc || sight(F, p), hit: (p) => p.sc ? F.mk.some((c) => p.M.includes(c)) : sight(F, p) });
+    if (F.ch.length || F.cht.length) { const T = chTr(F, TR), of = (p) => { const c = by[at(p)] || {}; return T.map((t) => c[t.k]).filter((x) => x && (x.s !== 'gone' || F.ch.includes('gone'))); };
+      L.push({ chk: (p) => of(p).length > 0, hit: (p) => of(p).some((x) => !F.ch.length || F.ch.includes(x.s)) }); }
+    return L;
+  }
+  const inScope = (F, p) => (!F.smp || !!p.smp) && (!F.strain.length || F.strain.includes(p.strain)) && (!F.m.length || F.m.includes(p.k)) && (!F.tb.length || F.tb.includes(p.tb));
+  /* L = the plants that match; x of n = matches among the checked; out = sightings from tables that were only mapped, counted apart */
+  function filt(P, F, TR, by) {
+    const C = conds(F, TR, by), scope = P.filter((p) => inScope(F, p)), pool = scope.filter((p) => C.every((c) => c.chk(p))), M = {}, t = { x: 0, n: 0, out: 0, sc: scope.filter((p) => p.sc).length }, L = [], scM = {}; scope.forEach((p) => { if (p.sc) scM[p.k] = (scM[p.k] || 0) + 1; });
+    pool.forEach((p) => { const o = M[p.k] || (M[p.k] = { k: p.k, m: p.m, strain: p.strain, x: 0, n: 0, out: 0, sc: scM[p.k] || 0, L: [] }), ok = C.every((c) => c.hit(p)), ext = F.mk.length > 0 && !p.sc;
+      [o, t].forEach((y) => { if (ext) { if (ok) y.out++; } else { y.n++; if (ok) y.x++; } }); if (ok) { o.L.push(p); L.push(p); } });
+    L.sort((a, b) => a.tb.localeCompare(b.tb, undefined, { numeric: true }) || a.r - b.r || a.i - b.i);
+    return Object.assign(t, { any: C.length > 0, scope, L, mothers: Object.values(M).filter((o) => o.L.length).sort((a, b) => b.L.length - a.L.length || b.x / (b.n || 1) - a.x / (a.n || 1) || a.m.localeCompare(b.m, undefined, { numeric: true })), zero: Object.values(M).filter((o) => !o.L.length).length });
+  }
+
+  /* ---- what stands out: facts with their numbers, no cause ---- */
+  /* mothers (tb: tables) whose share of hits is above the rest of the room, by the rules of verdict(); under MIN plants the same rule, told as few = a small sample */
+  function above(pool, hit, tb) {
+    const G = Object.values(compare(pool.map((p) => Object.assign({}, p, { M: hit(p) ? ['x'] : [] })), (M) => M.length ? -1 : 0, (p) => tb ? p.tb : p.k, (p) => tb ? p.k : p.tb)), X = G.reduce((a, o) => a + o.w, 0);
+    return G.filter((o) => (tb || o.known) && o.rest && o.w / o.n > (X - o.w) / o.rest && (o.v === 'weak' || (!tb && (o.v === 'weakT' || (o.v === 'few' && side(o.n, o.w, o.ew, o.wAt))))))
+      .map((o) => ({ m: o.m, key: o.k, strain: o.strain, x: o.w, n: o.n, rx: X - o.w, rn: o.rest, places: o.wAt.size, v: o.v === 'weak' ? 'strict' : o.v === 'weakT' ? 'trend' : 'few' }));
+  }
+  const FK = ['share', 'tshare', 'rec', 'wor', 'mom', 'tbl', 'seen'], FV = ['strict', 'trend', 'few'];
+  /* always against the whole room (with smp: against the rest of the sample); strain, mother and table only choose what is told. T = the traits it is told for: the ones of the filter,
+     none when it is only about marks, else all */
+  function findings(P, F, TR, by) {
+    if (F.smp) P = P.filter((p) => p.smp);
+    const C = conds(F, TR, by), scope = P.filter((p) => inScope(F, p)), ms = new Set(scope.map((p) => p.k)), tbs = new Set(scope.map((p) => p.tb)), out = [], lv = TR.filter((t) => (F.lv[t.k] || []).length), T = lv.length ? lv : F.mk.length && C.length === 1 ? [] : chTr(F, TR), CT = F.cht.length ? chTr(F, TR) : T;
+    const put = (k, L, tr) => L.forEach((x) => { if (ms.has(x.key)) out.push(Object.assign({ k, tr }, x)); }), one = C.length === 1 && lv.length === 1 && F.lv[lv[0].k].length === 1 ? F.lv[lv[0].k][0] : 0;
+    const told = (k, x) => one === x.side && out.some((y) => y.k === k && y.v !== 'few' && y.key === x.key);   /* the filter itself is that one level: not told twice */
+    if (C.length) { const Q = P.filter((p) => C.every((c) => c.chk(p)) && (p.sc || !F.mk.length)), hit = (p) => C.every((c) => c.hit(p)); put('share', above(Q, hit)); above(Q, hit, true).filter((x) => tbs.has(x.key)).forEach((x) => out.push(Object.assign({ k: 'tshare' }, x))); }
+    CT.forEach((tr) => { const c = (p) => (by[at(p)] || {})[tr.k], Q = P.filter((p) => c(p) && c(p).b != null);
+      /* g = how many of the mother's comparisons lean on a guessed table */
+      const putC = (k, L, t, on) => put(k, L.map((x) => Object.assign(x, { g: Q.filter((p) => p.k === x.key && on(p) && on(p).g).length })), t);
+      putC('rec', above(Q.filter((p) => wasLow(tr, c(p))), (p) => c(p).s === 'back'), tr, (p) => wasLow(tr, c(p)) && c(p)); if (!tr.free) putC('wor', above(Q.filter((p) => c(p).a >= 0), (p) => c(p).s === 'down'), tr, (p) => c(p).a >= 0 && c(p)); });
+    T.forEach((tr) => { const on = (p) => chk(tr, p), sides = (o) => (['weak', 'weakT', 'mixed'].includes(o.v) ? [-1] : []).concat(['strong', 'strongT', 'mixed'].includes(o.v) ? [1] : []);
+      const fact = (o, side) => ({ key: o.k, m: o.m, strain: o.strain, side, x: side < 0 ? o.w : o.s, n: o.n, e: side < 0 ? o.ew : o.es, places: (side < 0 ? o.wAt : o.sAt).size, v: o.v === 'weak' || o.v === 'strong' ? 'strict' : 'trend' });
+      put('mom', Object.values(byMother(P, tr.v, on)).filter((o) => o.known).flatMap((o) => sides(o).map((s) => fact(o, s))).filter((x) => !told('share', x)), tr);
+      Object.values(compare(P.filter(on), tr.v, (p) => p.tb, (p) => p.k)).filter((o) => tbs.has(o.k) && ['weak', 'strong'].includes(o.v)).map((o) => fact(o, o.v === 'weak' ? -1 : 1)).filter((x) => !told('tshare', x)).forEach((x) => out.push(Object.assign({ k: 'tbl', tr }, x))); });
+    if (!F.mk.length) seen(scope).forEach((x) => out.push(Object.assign(x, { v: 'strict', x: x.L.length })));
+    /* sc = the scored plants of that mother / table: quality is checked on a part of them only */
+    out.forEach((x) => { x.smp = !!F.smp; if (x.k !== 'seen') x.sc = P.filter((p) => p.sc && (x.k === 'tbl' || x.k === 'tshare' ? p.tb : p.k) === x.key).length; });
+    return out.sort((a, b) => FV.indexOf(a.v) - FV.indexOf(b.v) || FK.indexOf(a.k) - FK.indexOf(b.k));
+  }
+  return { SEEN, at, order, step, changes, changeSum, newF, chTr, filt, findings, sample, sampleState, qDone, SC, MP, MIN, OLD_MIN, ROOT_MIN, ROOT_LOW, ORDER, lc, ph, rk, round, rounds, parse, encode, isQ, gm, qm, setQ, quality, viewOf, pots, tables, openRows, draftRows, saveRows, same, tail, compare, byMother, ranking, unknown, rooting, recs, motherRecs };
 })();
 /* flower quality, as [low, normal, high] = [0, 1, 2]. high = the side we want. Development has no "high" */
 const QT = [
@@ -319,10 +435,12 @@ const QT = [
 /* the marks of a plant as numbers, per trait: −1 weak / a problem, +1 strong, 0 normal */
 const AN_NEG = ['pest', 'dis', 'def', 'mut', 'hlvd', 'brit'];
 const AN_TR = [
-  { k: 'vig', he: 'עוצמת צימוח', en: 'Growth vigour', sub: [['💪 חזק / 🌳 עבה = +1', '💪 strong / 🌳 thick = +1'], ['🥀 חלש / 🐌 מעוכב / 🍃 דקיק = \u200e−1', '🥀 weak / 🐌 stunted / 🍃 thin = −1']], v: (M) => (M.includes('v_s') || M.includes('thick') ? 1 : 0) - (M.includes('v_w') || M.includes('stunt') || M.includes('thin') ? 1 : 0) },
-  { k: 'st', he: 'מתיחה', en: 'Stretch', sub: [['📏 חזקה = +1', '📏 strong = +1'], ['🔻 חלשה = \u200e−1', '🔻 weak = −1']], v: (M) => (M.includes('st_s') ? 1 : 0) - (M.includes('st_w') ? 1 : 0) },
+  { k: 'vig', he: 'עוצמת צימוח', en: 'Growth vigour', o: [['חלש', 'Weak'], ['רגיל', 'Normal'], ['חזק', 'Strong']], mark: (M) => M.some((c) => ['v_s', 'v_n', 'v_w', 'thick', 'stem_n', 'thin', 'stunt'].includes(c)), low: (M) => M.some((c) => ['v_w', 'thin', 'stunt'].includes(c)), sub: [['💪 חזק / 🌳 עבה = +1', '💪 strong / 🌳 thick = +1'], ['🥀 חלש / 🐌 מעוכב / 🍃 דקיק = \u200e−1', '🥀 weak / 🐌 stunted / 🍃 thin = −1']], v: (M) => (M.includes('v_s') || M.includes('thick') ? 1 : 0) - (M.includes('v_w') || M.includes('stunt') || M.includes('thin') ? 1 : 0) },
+  { k: 'st', he: 'מתיחה', en: 'Stretch', free: true, o: [['חלשה', 'Weak'], ['רגילה', 'Normal'], ['חזקה', 'Strong']], mark: (M) => M.some((c) => ['st_s', 'st_n', 'st_w'].includes(c)), sub: [['📏 חזקה = +1', '📏 strong = +1'], ['🔻 חלשה = \u200e−1', '🔻 weak = −1']], v: (M) => (M.includes('st_s') ? 1 : 0) - (M.includes('st_w') ? 1 : 0) },
   { k: 'iss', he: 'בעיות', en: 'Problems', sub: [['🐛 מזיקים · 🍂 מחלה · 🟡 חוסר · 🌀 עיוות · 🦠 HLVd · 🥢 שביר = \u200e−1', '🐛 pests · 🍂 disease · 🟡 deficiency · 🌀 deformed · 🦠 HLVd · 🥢 brittle = −1']], v: (M) => M.some((c) => AN_NEG.includes(c)) ? -1 : 0 },
 ].concat(QT);
+/* the traits that are followed from week to week and filtered by level */
+const CH_TR = AN_TR.filter((t) => t.k !== 'iss');
 </script>
 <script id="lamplogic">
 /* mother room lights: what the page says about a card. No network and no page here, so the tests run it. */
@@ -792,20 +910,31 @@ function svStep(d) {
 }
 /* the newest mark of this pot from another round (same place, same mother), when this round has none yet */
 function svPrev(t, ri, i, x) { if (x.s !== 'n' || x.k) return null; const L = ((SV.data || {}).last || {})[t + '|' + (ri + 1) + '|' + (i + 1)]; return L && L.ph != null && L.ph !== curPh() && ML.lc(L.m) === ML.lc(x.m) && ML.parse(L.s).M.length ? L : null; }
+/* ---------- the fixed sample for flower quality (ML.sample): only in the room of the grow cycle, in the rounds of flowering.
+   The table that is open now counts as it is on the screen, so the marks are where they will be after the save ---------- */
+const smpOn = (ph) => !!(SV.data && SV.data.key) && (!SV.room || SV.room === SV.data.room) && String(ph).split('#')[0] === stageById('flower').name;
+function svSmp() {
+  if (!smpOn(curPh())) return {}; const raw = SV.data, M = D.mothers, W = SV.rows.map((R) => R.map((x) => x.m)), j = JSON.stringify([SV.table, W]), c = SV.smp; if (c && c.raw === raw && c.M === M && c.j === j) return c.by;
+  return (SV.smp = { raw, M, j, by: ML.sample(ML.pots({ maps: Object.assign({}, raw.maps, { [SV.table]: W }) }, M), raw.key).by }).by;
+}
+/* the sample plants of the open table in the order she walks, d = how many quality traits are checked */
+const svSmpList = () => { const by = svSmp(); return svWalkList().filter((c) => by[SV.table + '|' + (c.r + 1) + '|' + (c.i + 1)]).map((c) => ({ c, d: ML.qDone(svMarks(SV.rows[c.r][c.i].s), QT) })); };
+const smpWord = (d) => LX('צמח מדגם · איכות ', 'Sample plant · quality ') + (d ? d + '/' + QT.length : LX('לא נבדקה', 'not checked'));
+/* ---------- end of the sample ---------- */
 function svTable() {
   svDraftSave();
-  const v = $('view'), t = SV.table, all = SV.rows.flat(), odd = all.filter((x) => svGM(x.s).length).length, qn = all.filter((x) => svQM(x.s).length).length, ctx = growCtx();
+  const v = $('view'), t = SV.table, all = SV.rows.flat(), odd = all.filter((x) => svGM(x.s).length).length, qn = all.filter((x) => svQM(x.s).length).length, ctx = growCtx(), sml = svSmpList(), smp = new Set(sml.map((y) => y.c.r + ',' + y.c.i));
   SV.mapping = SV.cur.i < 0 || !all.length;
   const side = (ri) => ri < 2 ? T('svSideN') : T('svSideS'), arrow = (ri) => SV.walk.dir[ri] === 'we' ? T('svWE') : T('svEW');
   const rowsHtml = SV.walk.order.map((ri) => { const R = SV.rows[ri], seq = svSeq(ri), on = SV.cur.r === ri;
     return '<div class="svrow ' + (on ? 'act' : '') + '" data-r="' + ri + '"><h4>' + T('svRow') + ' ' + (ri + 1) + ' <small>' + side(ri) + ' · ' + arrow(ri) + ' · ' + R.length + '</small></h4><div class="pots">' +
-      seq.map((i, k) => { const x = R[i], cur = on && SV.cur.i === i, pv = svPrev(t, ri, i, x); return '<button class="pot ' + (svGM(x.s).length ? 'x ' : '') + (cur ? 'cur' : '') + '" style="--c:' + svCol(x.m) + '" data-p="' + ri + ',' + i + '"><em>' + (k + 1) + '</em>' + (x.s !== 'n' ? '<i' + (svGM(x.s).length > 1 ? ' style="font-size:11px"' : '') + '>' + svIcon(x.s) + '</i>' : '') + (svQM(x.s).length ? '<u class="' + (svQM(x.s).length === QT.length ? 'all' : '') + '"></u>' : '') + (pv ? '<i class="pv" title="' + esc(LX('בסבב הקודם', 'last round') + ': ' + (rdOf(pv.ph) ? rdName(rdOf(pv.ph)) : phName(pv.ph)) + ' · ' + svName(pv.s)) + '">' + svIcon(pv.s) + '</i>' : '') + (x.note ? '<s class="nd" title="' + esc(x.note) + '">📝</s>' : '') + '<span>' + esc(svShort(x.m).slice(0, 7)) + '</span></button>'; }).join('') +
+      seq.map((i, k) => { const x = R[i], cur = on && SV.cur.i === i, pv = svPrev(t, ri, i, x); return '<button class="pot ' + (svGM(x.s).length ? 'x ' : '') + (cur ? 'cur ' : '') + (smp.has(ri + ',' + i) ? 'smp' : '') + '" style="--c:' + svCol(x.m) + '" data-p="' + ri + ',' + i + '"><em>' + (k + 1) + '</em>' + (smp.has(ri + ',' + i) ? '<b class="sm">★</b>' : '') + (x.s !== 'n' ? '<i' + (svGM(x.s).length > 1 ? ' style="font-size:11px"' : '') + '>' + svIcon(x.s) + '</i>' : '') + (svQM(x.s).length ? '<u class="' + (svQM(x.s).length === QT.length ? 'all' : '') + '"></u>' : '') + (pv ? '<i class="pv" title="' + esc(LX('בסבב הקודם', 'last round') + ': ' + (rdOf(pv.ph) ? rdName(rdOf(pv.ph)) : phName(pv.ph)) + ' · ' + svName(pv.s)) + '">' + svIcon(pv.s) + '</i>' : '') + (x.note ? '<s class="nd" title="' + esc(x.note) + '">📝</s>' : '') + '<span>' + esc(svShort(x.m).slice(0, 7)) + '</span></button>'; }).join('') +
       '<button class="potadd ' + (on && SV.cur.i < 0 ? 'cur' : '') + '" data-add="' + ri + '">+</button></div></div>'; }).join('');
   const c = SV.cur, cx = c.i >= 0 ? SV.rows[c.r][c.i] : null, pos = c.i >= 0 ? svSeq(c.r).indexOf(c.i) + 1 : null;
-  v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + (qn ? ' · 🌸 ' + qn : '') + '</span><button class="btn primary" id="svSave">' + T('svDone') + '</button></div>' +
+  v.innerHTML = '<div class="ctx"><button class="btn" id="svBack">‹ ' + T('back') + '</button><b style="font-size:18px">' + T('svTitle') + ' ' + esc(t) + '</b><span class="pill">' + (ctx ? esc(ctxText(ctx)) : '') + '</span><span class="muted small">' + all.length + ' ' + T('svPlants') + ' · ' + odd + ' ' + T('svOdd') + (qn ? ' · 🌸 ' + qn : '') + (sml.length ? ' · ★ ' + LX('מדגם', 'sample') + ' ' + sml.filter((y) => y.d === QT.length).length + '/' + sml.length : '') + '</span><button class="btn primary" id="svSave">' + T('svDone') + '</button></div>' +
     '<div class="svwalk"><span class="muted small">' + T('svOrder') + ':</span>' + SV.walk.order.map((ri, k) => '<span class="wk">' + (k + 1) + '. ' + T('svRow') + ' ' + (ri + 1) + ' ' + (SV.walk.dir[ri] === 'we' ? '→' : '←') + '</span>').join('') + '<button class="btn" id="svDirAll">' + svDirLbl() + '</button><button class="btn" id="svSetup">⚙ ' + T('svChange') + '</button><button class="btn" id="svHand">' + (HAND() === 'r' ? '✋ ' + T('svRight') : '🤚 ' + T('svLeft')) + '</button></div>' +
     (SV.setup ? svSetupHtml() : '') + rowsHtml +
-    '<div class="mq svp h' + HAND() + '" id="svPanel"><div class="svnow">' + (cx ? '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + pos + '</b> <span class="nm2" style="--c:' + svCol(cx.m) + '">' + esc(cx.m) + '</span> ' + (cx.s !== 'n' ? svIcon(cx.s) + ' ' + svName(cx.s) : '') + '<button class="btn" id="svEdit">✎</button>' : '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · ' + T('svAddHere') + '</b> <span class="muted small">' + arrow(c.r) + '</span>') +
+    '<div class="mq svp h' + HAND() + '" id="svPanel"><div class="svnow">' + (cx ? '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · #' + pos + '</b> <span class="nm2" style="--c:' + svCol(cx.m) + '">' + esc(cx.m) + '</span> ' + (cx.s !== 'n' ? svIcon(cx.s) + ' ' + svName(cx.s) : '') + '<button class="btn" id="svEdit">✎</button>' + (smp.has(c.r + ',' + c.i) ? '<button class="btn" id="svSmp" title="' + LX('איכות הפרחים שנבדקה השבוע', 'Flower quality checked this week') + '">★ ' + smpWord(ML.qDone(svMarks(cx.s), QT)) + ' 🌸</button>' : '') : '<b>' + T('svRow') + ' ' + (c.r + 1) + ' · ' + T('svAddHere') + '</b> <span class="muted small">' + arrow(c.r) + '</span>') +
     '<span class="sp"></span><button class="btn" id="svPrev">‹</button><button class="btn" id="svNext">›</button></div>' +
     (SV.mapping || SV.picking ? svPickerHtml() : '') + '</div>';
   $('svBack').onclick = () => { const was = SV.dirty; svDraftSave(); SV.table = null; renderSurvey(); if (was) toast('✎ ' + LX('נשמר רק בטלפון. השולחן יישמר בשרת רק ב"סיימתי שולחן"', 'Kept on this phone only. The table is saved to the server only with "Table done"')); };   // the draft stays in the phone – the table goes on from there next time
@@ -817,9 +946,9 @@ function svTable() {
   v.querySelectorAll('[data-p]').forEach((b) => { const [ri, i] = b.dataset.p.split(',').map(Number); b.onclick = () => { if (SV.cur.r === ri && SV.cur.i === i) svEditMenu(); else { SV.picking = null; svSetCur({ r: ri, i }); } }; });
   v.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => svSetCur({ r: +b.dataset.add, i: -1 }); });
   $('svPrev').onclick = () => svStep(-1); $('svNext').onclick = () => svStep(1);
-  if ($('svEdit')) $('svEdit').onclick = svEditMenu;
+  if ($('svEdit')) $('svEdit').onclick = svEditMenu; if ($('svSmp')) $('svSmp').onclick = () => svFanOpen('q');
   if (SV.mapping || SV.picking) svPickerWire();
-  $('svSave').onclick = svSave;
+  $('svSave').onclick = () => svSave();
   svFan();
 }
 /* the walk order: tap the rows in the order she works them; the arrow = the direction of that row */
@@ -965,9 +1094,16 @@ function svPhoto(ri, pi) {
 }
 /* "table done" asks one question – was the table scored, or only mapped? Each answer says what will be saved */
 function svSheet(html) { const o = $('svAsk'); if (o) o.remove(); const b = document.createElement('div'); b.id = 'svAsk'; b.className = 'sheet'; b.style.zIndex = 70; b.innerHTML = '<div class="in">' + html + '</div>'; document.body.appendChild(b); b.onclick = (e) => { if (e.target === b || e.target.closest('.x')) b.remove(); }; return b; }
-function svSave() {
+/* anyway = she was told about the sample plants that are not fully checked, and saves as it is */
+function svSave(anyway) {
   if (SV.saving) return; svDraftSave();
   const all = SV.rows.flat(), mk = all.filter((x) => svGM(x.s).length).length, qn = all.filter((x) => svQM(x.s).length).length, had = all.filter((x) => x.k === ML.SC || x.k === 'old').length, nw = all.length - had; if (!all.length) return toast(T('svPickFirst'));
+  const sml = anyway === true ? [] : svSmpList(), miss = sml.filter((y) => y.d < QT.length), part = miss.filter((y) => y.d).length;
+  if (miss.length) {
+    const a = svSheet('<h3>★ ' + T('svTitle') + ' ' + esc(SV.table) + ' – ' + LX('מדגם האיכות', 'the quality sample') + '<button class="x" aria-label="close">✕</button></h3><p>' + LX(miss.length + ' מתוך ' + sml.length + ' צמחי המדגם בשולחן לא נבדקו בכל ' + QT.length + ' המדדים', miss.length + ' of the ' + sml.length + ' sample plants on this table are not checked for all ' + QT.length + ' traits') + (part ? ' (' + LX('נבדקו חלקית: ', 'partly checked: ') + part + ')' : '') + '.</p><div class="ask">' +
+      '<button class="a" data-m="go"><b>★ ' + LX('לעבור לראשון שחסר', 'Go to the first one') + '</b></button><button class="b" data-m="save"><b>' + LX('לשמור בכל זאת', 'Save anyway') + '</b>' + LX('מה שלא נבדק יישאר "לא נבדק".', 'What was not checked stays "not checked".') + '</button></div>');
+    a.querySelectorAll('[data-m]').forEach((x) => { x.onclick = () => { a.remove(); if (x.dataset.m === 'save') return svSave(true); SV.picking = null; svSetCur(miss[0].c); }; }); return;
+  }
   const b = svSheet('<h3>' + T('svTitle') + ' ' + esc(SV.table) + ' – ' + LX('מה עשית?', 'what did you do?') + '<button class="x" aria-label="close">✕</button></h3><div class="ask">' +
     '<button class="a" data-k="' + ML.SC + '"><b>✓ ' + LX('דירגתי את השולחן', 'I scored the table') + '</b>' + LX('עברתי על כל הצמחים. ', 'I looked at every plant. ') + (mk ? LX(mk + ' סומנו, ' + (all.length - mk) + ' יישמרו כרגילים.', mk + ' marked, ' + (all.length - mk) + ' are saved as normal.') : '<span class="w">' + LX('לא סומן אף צמח' + (qn ? ' בצימוח' : '') + ': כל ' + all.length + ' יישמרו כרגילים.', 'No plant is marked: all ' + all.length + ' are saved as normal.') + '</span>') + '</button>' +
     '<button class="b" data-k="' + ML.MP + '"><b>' + (qn ? '🌸 ' + LX('דירגתי רק איכות פרחים', 'I only rated flower quality') : '🗺 ' + (had ? LX('רק תיקנתי את המפה', 'I only fixed the map') : LX('רק מיפיתי', 'I only mapped it'))) + '</b>' + (qn ? LX('איכות הפרחים נשמרת ב-' + qn + ' צמחים שנבדקו. ', 'Flower quality is saved for the ' + qn + ' plants checked. ') : '') + (had ? LX('הדירוג שנשמר קודם נשאר.', 'The scores saved before stay.') + (nw ? ' ' + LX(plN(nw) + ' בלי דירוג, לא ייספרו.', plN(nw) + ' without a score, not counted.') : '') :
@@ -1021,7 +1157,8 @@ const VIG = AN_TR[0].v, MODELS = {};
 /* ph = which round; none = the round the room page shows */
 function model(ph) {
   if (ph === undefined) ph = rmPh(); const raw = SV.data, M = D.mothers, L = SV.L, n = store.get('svTables'), c = MODELS[ph]; if (c && c.raw === raw && c.M === M && c.L === L && c.n === n) return c;
-  const S = ML.round(raw, ph), P = ML.pots(S, M), T = ML.tables(P, S ? svTables() : [], S && S.done); return (MODELS[ph] = { raw, ph, S, M, L, n, P, T, SP: P.filter((p) => p.sc), R: ML.ranking(P, VIG), an: {} });
+  const S = ML.round(raw, ph), P = ML.pots(S, M), T = ML.tables(P, S ? svTables() : [], S && S.done), smp = smpOn(ph) ? ML.sample(P, raw.key) : null; if (smp) P.forEach((p) => { p.smp = !!smp.by[ML.at(p)]; });
+  return (MODELS[ph] = { smp, sq: smp ? ML.sampleState(P, QT) : null, raw, ph, S, M, L, n, P, T, SP: P.filter((p) => p.sc), R: ML.ranking(P, VIG), an: {} });
 }
 /* which plants count for a trait: the scored ones, and for flower quality the ones checked for that very trait */
 const inTr = (tr, p) => tr.has ? tr.has(p.M) : p.sc, popOf = (tr) => tr.has ? model().P.filter((p) => tr.has(p.M)) : model().SP;
@@ -1074,10 +1211,11 @@ function renderRoom() {
   const RL = ML.rounds(SV.data), rp = rmPh();
   v.innerHTML = '<div class="ctx" id="rmTop">' + (svRoomSel() || '<span class="pill">🏠 ' + esc(svRoomName()) + '</span>') + (RL.length > 1 ? '<label class="pill">🗓 ' + LX('סבב', 'Round') + ' <select id="rmPh" class="srch" style="width:auto;margin:0;padding:4px 8px">' + RL.map((r) => '<option value="' + esc(r.ph) + '"' + (r.ph === rp ? ' selected' : '') + '>' + esc(phLabel(r)) + '</option>').join('') + '</select></label>' : RL.length ? '<span class="pill">🗓 ' + esc(phLabel(RL[0])) + '</span>' : '') + (ctx ? '<span class="pill">' + esc(ctx.cycle) + ' · ' + esc(ctxText(ctx)) + '</span>' : '') + '</div>' +
     (!has.length ? '<div class="card rc"><p style="margin:0">' + LX('אין עדיין סקר לחדר הזה.', 'There is no survey of this room yet.') + '</p><button class="btn primary" id="goSv" style="margin-top:10px">📋 ' + LX('להתחיל סקר', 'Start the survey') + '</button></div>' :
-    '<div class="card rc"><h2>📋 ' + LX('מצב השולחנות', 'The tables') + '</h2><div class="small">' + '<b>' + sct.length + '</b> ' + LX('מתוך', 'of') + ' ' + M.T.length + ' ' + LX('שולחנות דורגו', 'tables scored') + ' · <b>' + M.SP.length.toLocaleString('en-US') + '</b> ' + LX('מתוך', 'of') + ' ' + M.P.length.toLocaleString('en-US') + ' ' + LX('צמחים נספרים בדירוג', 'plants count in the ranking') + (at ? ' · ' + LX('שמירה אחרונה', 'last saved') + ' ' + dm(at) : '') + '</div>' +
-      '<div class="tst">' + M.T.map((x) => '<button data-tb="' + esc(x.t) + '" class="' + x.state + (RM.tb === x.t ? ' on' : '') + '"><b>' + esc(x.t) + '</b><small class="st">' + stIcon(x) + ' ' + (x.state === ML.MP ? LX('מופה', 'mapped') : stTxt(x)) + (x.state === ML.SC && x.guess ? '?' : '') + '</small><small>' + (x.n ? mkN(x.mk) : '') + '</small></button>').join('') + '</div><div id="tPan"></div>' +
+    '<div class="card rc"><h2>📋 ' + LX('מצב השולחנות', 'The tables') + '</h2><div class="small">' + '<b>' + sct.length + '</b> ' + LX('מתוך', 'of') + ' ' + M.T.length + ' ' + LX('שולחנות דורגו', 'tables scored') + ' · <b>' + M.SP.length.toLocaleString('en-US') + '</b> ' + LX('מתוך', 'of') + ' ' + M.P.length.toLocaleString('en-US') + ' ' + LX('צמחים נספרים בדירוג', 'plants count in the ranking') + (at ? ' · ' + LX('שמירה אחרונה', 'last saved') + ' ' + dm(at) : '') + '</div>' + smpLine(M) +
+      '<div class="tst">' + M.T.map((x) => '<button data-tb="' + esc(x.t) + '" class="' + x.state + (RM.tb === x.t ? ' on' : '') + '"><b>' + esc(x.t) + '</b><small class="st">' + stIcon(x) + ' ' + (x.state === ML.MP ? LX('מופה', 'mapped') : stTxt(x)) + (x.state === ML.SC && x.guess ? '?' : '') + '</small><small>' + (x.n ? mkN(x.mk) : '') + '</small>' + (M.sq && M.sq.T[x.t] ? '<small>★ <bdi dir="ltr">' + M.sq.T[x.t].full + '/' + M.sq.T[x.t].n + '</bdi></small>' : '') + '</button>').join('') + '</div><div id="tPan"></div>' +
       (data.length ? '<ul class="rcl" style="margin-top:12px">' + data.map((x) => recHtml(x)).join('') + '</ul>' : '') + '</div>' +
     '<div class="card rc"><h2>💡 ' + LX('המלצות', 'Recommendations') + '</h2>' + (todo.length ? '<ul class="rcl">' + todo.map((x) => recHtml(x)).join('') + '</ul>' : '<p class="small" style="margin:6px 0 0">' + LX('אין אמא או שולחן שבולטים מעבר למקרה.', 'No mother or table stands out beyond chance.') + '</p>') + '</div>' +
+    '<details class="card rc" id="flCard"' + (FL.open ? ' open' : '') + '><summary><h2>🔎 ' + LX('סינון צמחים', 'Plant filter') + '</h2></summary><div id="flBox"></div></details>' +
     '<div class="card rc"><h2>🏆 ' + LX('דירוג האמהות', 'Ranking of the mothers') + '</h2><div class="ctx" style="margin-top:6px"><select id="rkS" class="srch" style="width:auto;margin:0"><option value="">' + T('allStrains') + '</option>' + strains.map((s) => '<option' + (s === D.strain ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select><button class="btn" id="exCsv">' + T('exCsv') + '</button><button class="btn" id="exWk">⬇ CSV ' + LX('לפי שבוע', 'by week') + '</button><button class="btn" id="exWa">' + T('exWa') + '</button><button class="btn" id="lbl">' + T('labels') + '</button></div>' +
       (RK.length ? '<div class="rkh"><span>' + T('mother') + '</span><span>' + LX('צימוח בחדר', 'Growth in the room') + '</span><span>' + LX('על סמך', 'Based on') + '</span><span>🌱 ' + LX('השרשה (נפרד מהדירוג)', 'Rooting (not in the ranking)') + '</span></div>' + RK.map(rkRow).join('') : '<p class="small muted">' + LX('אין אמא עם ' + ML.MIN + ' צמחים מדורגים ומעלה.', 'No mother with ' + ML.MIN + ' scored plants or more.') + '</p>') +
       (FW.length ? '<details class="dd" id="rkFew"' + (RM.few ? ' open' : '') + '><summary>? ' + LX('אין מספיק מידע', 'Not enough data') + ': ' + FW.length + ' ' + LX('אמהות עם פחות מ-' + ML.MIN + ' צמחים מדורגים', 'mothers with fewer than ' + ML.MIN + ' scored plants') + '</summary><div class="fews">' + FW.map((o) => '<button data-mo="' + esc(o.m) + '"><b>' + esc(o.m) + '</b> <small>' + o.n + ' ' + LX('דורגו', 'scored') + (o.all > o.n ? ' ' + LX('מתוך', 'of') + ' ' + o.all : '') + '</small></button>').join('') + '</div></details>' : '') +
@@ -1092,8 +1230,12 @@ function renderRoom() {
   $('rkS').onchange = (e) => { D.strain = e.target.value; renderRoom(); }; $('lbl').onclick = labels; $('exCsv').onclick = () => rankCsv(RK.concat(FW)); $('exWk').onclick = wkPick; $('exWa').onclick = () => rankWa(RK, FW);
   if ($('rkFew')) $('rkFew').ontoggle = () => { RM.few = $('rkFew').open; };
   $('rmDeep').ontoggle = () => { if (RM.deep === $('rmDeep').open && $('rmAn').innerHTML) return; RM.deep = $('rmDeep').open; if (RM.deep) renderDeep(); };
+  $('flCard').ontoggle = () => { if (FL.open === $('flCard').open) return; FL.open = $('flCard').open; if (FL.open) flDraw(); }; if (FL.open) flDraw();
   renderMap(); if (RM.deep) renderDeep(); if (again) window.scrollTo(0, y);
 }
+/* the sample in the picked week: checked in all the traits, partly, and the mothers that are not in it */
+const smpLine = (m) => !m.smp ? '' : '<div class="small" id="rmSmp" style="margin-top:6px">★ <b>' + LX('מדגם איכות', 'Quality sample') + ':</b> ' + (m.sq.n ? '<b>' + m.sq.full + '</b> ' + LX('מתוך', 'of') + ' ' + m.sq.n + ' ' + LX('צמחים נבדקו בכל ' + QT.length + ' המדדים', 'plants checked for all ' + QT.length + ' traits') + (m.sq.part ? ' · ' + m.sq.part + ' ' + LX('נבדקו חלקית', 'partly checked') : '') + ' · ' + LX(m.smp.moms.length === 1 ? 'אמא אחת' : m.smp.moms.length + ' אמהות', m.smp.moms.length === 1 ? '1 mother' : m.smp.moms.length + ' mothers') + ', ' + LX(ML.MIN + ' צמחים לאמא', ML.MIN + ' plants each') : LX('אין אמא עם ' + ML.MIN + ' צמחים ומעלה', 'no mother with ' + ML.MIN + ' plants or more')) +
+  (m.smp.few.length ? ' · <span class="muted">' + LX((m.smp.few.length === 1 ? 'אמא אחת' : m.smp.few.length + ' אמהות') + ' עם פחות מ-' + ML.MIN + ' צמחים לא במדגם', (m.smp.few.length === 1 ? '1 mother' : m.smp.few.length + ' mothers') + ' with fewer than ' + ML.MIN + ' plants not in the sample') + '</span>' : '') + '</div>';
 /* the flower quality ranking: one line per mother, one cell per trait */
 const qCell = (y) => { if (!y) return '<td class="none">—</td>'; const few = y.n < ML.MIN, p = Math.round(y.net * 100), sg = ['strong', 'strongT', 'weakT', 'weak', 'mixed'].includes(y.v) ? ' ' + VDT[y.v][0] : '';
   return '<td class="' + (few ? 'few' : p > 0 ? 'up' : p < 0 ? 'dn' : '') + '"><b dir="ltr">' + (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%' + sg + '</b><small dir="ltr">▲' + y.s + ' ▼' + y.w + ' / ' + y.n + '</small></td>'; };
@@ -1112,8 +1254,8 @@ function rkRow(o) {
 }
 /* a tap on a table: its state, how it is known, and the ways to set it right. Nothing is written without the button + a yes */
 function tablePanel() {
-  const b = $('tPan'), x = model().T.find((y) => y.t === RM.tb); if (!x) { b.innerHTML = ''; return; }
-  b.innerHTML = '<div class="tpan"><b>' + T('svTitle') + ' ' + esc(x.t) + ' · ' + stIcon(x) + ' ' + stTxt(x) + (x.n && x.guess ? ' ' + LX('(הערכה)', '(a guess)') : '') + '</b><div class="small muted">' + (x.n ? x.n + ' ' + T('svPlants') + ' · ' + mkN(x.mk) + (x.q ? ' · 🌸 ' + LX('איכות נבדקה ב-', 'quality checked on ') + plN(x.q) : '') + (x.state === ML.SC && x.sc < x.n ? ' · ' + (x.n - x.sc) + ' ' + LX('צמחים לא דורגו', 'plants not scored') : '') + (x.at ? ' · ' + LX('נשמר', 'saved') + ' ' + dm(x.at) + ' ' + hm(x.at) : '') : '') + '</div>' +
+  const b = $('tPan'), x = model().T.find((y) => y.t === RM.tb), sq = x && model().sq && model().sq.T[x.t]; if (!x) { b.innerHTML = ''; return; }
+  b.innerHTML = '<div class="tpan"><b>' + T('svTitle') + ' ' + esc(x.t) + ' · ' + stIcon(x) + ' ' + stTxt(x) + (x.n && x.guess ? ' ' + LX('(הערכה)', '(a guess)') : '') + '</b><div class="small muted">' + (x.n ? x.n + ' ' + T('svPlants') + ' · ' + mkN(x.mk) + (x.q ? ' · 🌸 ' + LX('איכות נבדקה ב-', 'quality checked on ') + plN(x.q) : '') + (sq ? ' · ★ ' + LX('מדגם: ' + sq.full + ' מתוך ' + sq.n + ' נבדקו במלואם', 'sample: ' + sq.full + ' of ' + sq.n + ' fully checked') + (sq.part ? ', ' + sq.part + ' ' + LX('חלקית', 'partly') : '') : '') + (x.state === ML.SC && x.sc < x.n ? ' · ' + (x.n - x.sc) + ' ' + LX('צמחים לא דורגו', 'plants not scored') : '') + (x.at ? ' · ' + LX('נשמר', 'saved') + ' ' + dm(x.at) + ' ' + hm(x.at) : '') : '') + '</div>' +
     (x.n && x.guess ? '<div class="small" style="margin-top:6px">' + (x.state === ML.SC ? LX('נשמר בלי לציין אם דורג. יש בו ' + x.mk + ' סימונים, ולכן הוא נחשב מדורג.', 'Saved without saying whether it was scored. It has ' + x.mk + ' marks, so it counts as scored.') : LX('נשמר בלי לציין אם דורג. יש בו פחות מ-' + ML.OLD_MIN + ' סימונים, ולכן הוא נחשב מופה בלבד.', 'Saved without saying whether it was scored. It has fewer than ' + ML.OLD_MIN + ' marks, so it counts as mapped only.')) + '</div>' : '') +
     '<div class="btns"><button class="btn" data-go="' + esc(x.t) + '">📋 ' + LX('לפתוח בסקר', 'Open in the survey') + '</button>' + (x.n && (x.state === ML.MP || x.guess || x.sc < x.n) ? '<button class="btn primary" data-dc="' + ML.SC + '">✓ ' + LX('לאשר: השולחן דורג', 'Confirm: it was scored') + '</button>' : '') + (x.n && (x.state === ML.SC || x.guess) ? '<button class="btn" data-dc="' + ML.MP + '">🗺 ' + LX('רק מופה', 'Only mapped') + '</button>' : '') + '</div></div>';
   b.querySelector('[data-go]').onclick = () => svGo(x.t); b.querySelectorAll('[data-dc]').forEach((c) => { c.onclick = () => svDeclare(x.t, c.dataset.dc, rmPh()); });
@@ -1131,13 +1273,14 @@ function mapDraw() {
   w.innerHTML = roomMapSvg(SV.L, { maxW: 1000, plants: P.map((p, j) => ({ t: p.t, r: p.r, x: p.x, n: p.n, j, fill: col(p), sel: AN.pick && AN.pick === p.k })), under, emptyTxt: LX('לא נסקר', 'not surveyed') });
   w.querySelectorAll('.an-p').forEach((c) => { const p = P[+c.dataset.j], v = env ? (Math.abs(E.get(p) || 0) > 0.3 ? Math.sign(E.get(p)) : 0) : tr.v(p.M), g = AN.layer === 'strain' ? '' : !inTr(tr, p) ? (!tr.has && !env && ML.gm(p.M).length ? '!' : '') : v < 0 ? '−' : v > 0 ? '+' : !tr.has && !env && ML.gm(p.M).length ? '•' : '';
     if (!inTr(tr, p) && AN.layer !== 'strain' && !c.hasAttribute('stroke')) { c.setAttribute('stroke', '#6b7a90'); c.setAttribute('stroke-dasharray', '2 2'); }
+    if (p.smp) { const o = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); [['class', 'smr'], ['cx', c.getAttribute('cx')], ['cy', c.getAttribute('cy')], ['r', (+c.getAttribute('r') + 1.4).toFixed(1)], ['fill', 'none'], ['stroke', '#4cc3f5'], ['stroke-width', '1.6'], ['pointer-events', 'none']].forEach(([k, z]) => o.setAttribute(k, z)); c.after(o); }
     if (g) { const r = +c.getAttribute('r'), t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); t.setAttribute('class', 'gl'); t.setAttribute('x', c.getAttribute('cx')); t.setAttribute('y', (+c.getAttribute('cy') + r * 0.7).toFixed(1)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', (r * 2.1).toFixed(1)); t.setAttribute('fill', inTr(tr, p) ? '#0b1220' : '#f5b942'); t.textContent = g; c.after(t); }
     c.onclick = () => { AN.pick = p.k; AN.at = p.tb + '|' + p.r + '|' + p.i; mapDraw(); mapPick(); }; });
 }
 function mapPick() {
   const M = model(), p = M.P.find((q) => q.tb + '|' + q.r + '|' + q.i === AN.at), b = $('anPick'); if (!b) return; if (!p || p.k !== AN.pick) { AN.pick = null; b.textContent = LX('לגעת בצמח: מי הוא, ואיפה עוד האמא שלו עומדת', 'Tap a plant: who it is, and where else its mother stands'); return; }
   const sib = M.P.filter((q) => q.k === p.k), sc = sib.filter((q) => inTr(trOf(), q)), bad = sc.filter((q) => trOf().v(q.M) < 0);
-  b.innerHTML = '<b class="nm" style="color:' + strainCol(p.strain) + '">' + esc(p.m) + '</b> · ' + place(p) + ' · ' + (p.M.length ? svIcon(p.s) + ' ' + esc(svName(p.s)) + (p.sc || !svGM(p.s).length ? '' : ' (' + LX('לא נספר, השולחן רק מופה', 'not counted, the table is only mapped') + ')') : p.sc ? LX('רגיל', 'normal') : LX('לא דורג', 'not scored')) + (p.note ? ' · ' + esc(p.note) : '') + '<br>' +
+  b.innerHTML = '<b class="nm" style="color:' + strainCol(p.strain) + '">' + esc(p.m) + '</b> · ' + place(p) + ' · ' + (p.M.length ? svIcon(p.s) + ' ' + esc(svName(p.s)) + (p.sc || !svGM(p.s).length ? '' : ' (' + LX('לא נספר, השולחן רק מופה', 'not counted, the table is only mapped') + ')') : p.sc ? LX('רגיל', 'normal') : LX('לא דורג', 'not scored')) + (p.note ? ' · ' + esc(p.note) : '') + (p.smp ? ' · ★ ' + LX('צמח מדגם, איכות נבדקה ', 'sample plant, quality checked ') + ML.qDone(p.M, QT) + '/' + QT.length : '') + '<br>' + chPlant(p) +
     (p.known ? LX('לאמא הזו', 'This mother has') + ' ' + sib.length + ' ' + LX('צמחים', 'plants') + ', ' + inT(new Set(sib.map((q) => q.tb)).size) + ' ' + LX('(מוקפים בלבן)', '(outlined in white)') + '. ' + (sc.length ? LX(trOf().he, trOf().en) + ': ' + LX('דורגו', 'scored') + ' ' + sc.length + ', ' + LX('מהם', 'of them') + ' ' + bad.length + ' ' + LX('עם סימון שלילי', 'with a negative mark') : LX('אף אחד לא דורג', 'None was scored')) + ' <button class="btn" id="anOpen">' + LX('לדף האמא', 'Mother page') + '</button>'
       : '<span class="small-n">⚠ ' + LX('האמא לא ברשימה', 'The mother is not in the list') + '</span> <button class="btn" id="anFix">' + LX('לתקן בסקר', 'Fix in the survey') + '</button>');
   if ($('anOpen')) $('anOpen').onclick = () => openMother(p.m, 'info'); if ($('anFix')) $('anFix').onclick = () => svGo(p.tb);
@@ -1147,7 +1290,7 @@ function renderMap() {
   const old = $('anMapW'); if (old) RM.sl = old.scrollLeft; const lg = (c, g, t) => '<span><i class="lg" style="background:' + c + '">' + g + '</i>' + t + '</span>', ring = '<span><i class="lg ho"></i>' + (trOf().has && AN.layer !== 'strain' ? LX('לא נבדק במדד הזה', 'not checked for this trait') : LX('מופה, לא דורג', 'mapped, not scored')) + '</span>';
   b.innerHTML = (AN.layer === 'strain' ? '' : trBtns()) + '<div class="an-trs" id="anL">' + [['marks', LX('סימונים', 'Marks')], ['env', LX('מקום (מעבר למצופה מהאמא)', 'Place (beyond the mother)')], ['strain', LX('זן', 'Strain')]].map(([k, l]) => '<button data-l="' + k + '" class="' + (k === AN.layer ? 'on' : '') + '">' + l + '</button>').join('') + '</div><div class="wrapx an-mapw" id="anMapW"></div><div id="anPick" class="an-pick small"></div>' +
     '<div class="an-leg">' + (AN.layer === 'strain' ? [...new Set(model().P.map((p) => p.strain))].sort().map((s) => lg(strainCol(s), '', s === '?' ? LX('? לא ברשימה', '? not in the list') : esc(s))).join('') : AN.layer === 'env' ? lg('#ff5d6c', '−', LX('חלש ממה שהאמא שלו מראה במקומות אחרים', 'weaker than its mother elsewhere')) + lg('#3ddc97', '+', LX('חזק מהמצופה', 'stronger than expected')) + lg('#2a3547', '', LX('כמצופה', 'as expected')) + ring : lg('#ff5d6c', '−', LX('חלש / בעיה', 'weak / problem')) + lg('#3ddc97', '+', LX('חזק', 'strong')) + lg('#f5b942', '•', LX('סימון אחר', 'other mark')) + lg('#3a4659', '', LX('רגיל', 'normal')) + ring + '<span><i class="lg ho" style="color:#f5b942">!</i>' + LX('סימון בשולחן שרק מופה, לא נספר', 'a mark in a mapped-only table, not counted') + '</span>') +
-    '<span>' + LX('מתחת לשולחן: % ▼ = אחוז הסימונים השליליים · שורה 1 בצד ', 'under a table: % ▼ = share of negative marks · row 1 on the ') + { left: LX('שמאל', 'left'), right: LX('ימין', 'right'), top: LX('למעלה', 'top'), bottom: LX('למטה', 'bottom') }[layoutSide(SV.L, SV.L.row1 === 'left' ? 'left' : 'right')] + '</span></div>';
+    (model().smp ? '<span><i class="lg sr"></i>★ ' + LX('צמח מדגם איכות', 'quality sample plant') + '</span>' : '') + '<span>' + LX('מתחת לשולחן: % ▼ = אחוז הסימונים השליליים · שורה 1 בצד ', 'under a table: % ▼ = share of negative marks · row 1 on the ') + { left: LX('שמאל', 'left'), right: LX('ימין', 'right'), top: LX('למעלה', 'top'), bottom: LX('למטה', 'bottom') }[layoutSide(SV.L, SV.L.row1 === 'left' ? 'left' : 'right')] + '</span></div>';
   mapDraw(); mapPick(); trWire(b); const w = $('anMapW'); w.scrollLeft = RM.sl == null ? w.scrollWidth : RM.sl; w.onscroll = () => { RM.sl = w.scrollLeft; };   /* opens on the side of table 1 */
   b.querySelectorAll('#anL button').forEach((x) => { x.onclick = () => { AN.layer = x.dataset.l; store.set('anLayer', AN.layer); renderMap(); }; });
 }
@@ -1271,19 +1414,22 @@ function wkPick() {
   C.forEach((c) => { c.onchange = () => { b.querySelector('#wkAll').checked = C.every((x) => x.checked); }; });
   b.querySelector('#wkGo').onclick = () => { const L = C.filter((c) => c.checked).map((c) => c.dataset.wk); if (!L.length) return toast(LX('לא נבחר שבוע', 'No week picked')); b.remove(); wkCsv(L); };
 }
+/* one line per pot: the columns, and the cells of one pot in round r (tst = the state of its table, x = what was saved on it) */
+const wkHead = () => [LX('שבוע', 'Week'), LX('שלב', 'Stage'), T('svTitle'), T('svRow'), LX('מקום בשורה', 'Place in row'), T('mother'), T('strain'), LX('מצב השולחן', 'Table state'), LX('מצב הצמח', 'Plant state'), LX('סימונים', 'Marks')].concat(QT.map((t) => LX(t.he, t.en)), [LX('להמשיך לעקוב', 'Keep watching'), LX('הערה', 'Note'), LX('מי', 'Who'), LX('תאריך', 'Date')]);
+const wkRow = (r, tst, tb, ro, po, x) => { const P = ML.parse(x.s), G = ML.gm(P.M);
+  return [r.w == null ? '' : r.w, r.sub || r.st || '', tb, ro, po, x.m, (svMom(x.m) || {}).strain || '', tst || '', P.k === ML.SC ? LX('נבדק', 'checked') : P.k === ML.MP ? LX('מופה', 'mapped') : '', G.filter((c) => c !== 'fu').map(tagName).join(', ')]
+    .concat(QT.map((t) => { const v = t.of(P.M); return v == null ? '' : (t.o[2] ? t.o[v] : t.o[v ? 1 : 0])[LANG === 'en' ? 1 : 0]; }), [G.includes('fu') ? LX('כן', 'yes') : '', x.note || '', x.who || '', x.t ? dayKey(x.t) + ' ' + hm(x.t) : '']); };
+function csvSave(rows, name) {
+  const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', csv = '\ufeff' + rows.map((r) => r.map(q).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = name + '_' + dayKey(Date.now()) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  toast('⬇ ' + (rows.length - 1) + ' ' + LX('שורות', 'lines'));
+}
 function wkCsv(keys) {
-  const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', RL = ML.rounds(SV.data).filter((r) => keys.includes(r.ph)), num = (a, b) => (+a - +b) || String(a).localeCompare(String(b));
-  const H = [LX('שבוע', 'Week'), LX('שלב', 'Stage'), T('svTitle'), T('svRow'), LX('מקום בשורה', 'Place in row'), T('mother'), T('strain'), LX('מצב השולחן', 'Table state'), LX('מצב הצמח', 'Plant state'), LX('סימונים', 'Marks')].concat(QT.map((t) => LX(t.he, t.en)), [LX('להמשיך לעקוב', 'Keep watching'), LX('הערה', 'Note'), LX('מי', 'Who'), LX('תאריך', 'Date')]);
-  const rows = [];
+  const RL = ML.rounds(SV.data).filter((r) => keys.includes(r.ph)), num = (a, b) => (+a - +b) || String(a).localeCompare(String(b)), rows = [];
   RL.forEach((r) => { const S = ML.round(SV.data, r.ph), st = {}; model(r.ph).T.forEach((x) => { st[x.t] = stTxt(x); });
-    Object.keys(S.last || {}).map((k) => [k.split('|'), S.last[k]]).sort((a, b) => num(a[0][0], b[0][0]) || num(a[0][1], b[0][1]) || num(a[0][2], b[0][2])).forEach(([[tb, ro, po], x]) => {
-      const P = ML.parse(x.s), G = ML.gm(P.M);
-      rows.push([r.w == null ? '' : r.w, r.sub || r.st || '', tb, ro, po, x.m, (svMom(x.m) || {}).strain || '', st[tb] || '', P.k === ML.SC ? LX('נבדק', 'checked') : P.k === ML.MP ? LX('מופה', 'mapped') : '', G.filter((c) => c !== 'fu').map(tagName).join(', ')]
-        .concat(QT.map((t) => { const v = t.of(P.M); return v == null ? '' : (t.o[2] ? t.o[v] : t.o[v ? 1 : 0])[LANG === 'en' ? 1 : 0]; }), [G.includes('fu') ? LX('כן', 'yes') : '', x.note || '', x.who || '', x.t ? dayKey(x.t) + ' ' + hm(x.t) : ''])); }); });
+    Object.keys(S.last || {}).map((k) => [k.split('|'), S.last[k]]).sort((a, b) => num(a[0][0], b[0][0]) || num(a[0][1], b[0][1]) || num(a[0][2], b[0][2])).forEach(([[tb, ro, po], x]) => rows.push(wkRow(r, st[tb], tb, ro, po, x))); });
   if (!rows.length) return toast(LX('אין צמחים בשבועות שנבחרו', 'No plants in the weeks picked'));
-  const csv = '\ufeff' + [H].concat(rows).map((r) => r.map(q).join(',')).join('\r\n'), wk = RL.length === 1 && RL[0].w != null ? '_w' + RL[0].w : '';
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'survey_' + (svRoomName() || '') + wk + '_' + dayKey(Date.now()) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
-  toast('⬇ ' + rows.length + ' ' + LX('שורות', 'lines'));
+  csvSave([wkHead()].concat(rows), 'survey_' + (svRoomName() || '') + (RL.length === 1 && RL[0].w != null ? '_w' + RL[0].w : ''));
 }
 function rankCsv(L) {
   const M = model(), S = scores(), vig = LX('צימוח', 'growth'), rep = LX('ממוצע דיווחים', 'reports average'), av = (a) => a.length ? avg(a).toFixed(1) : '', q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
@@ -1300,7 +1446,109 @@ function rankWaText(RK, FW) {
     top.map((o) => { const r = ML.rooting(svMom(o.m)), h = o.v !== v ? '\n*' + VDn(o.v) + '*\n' : ''; v = o.v; return h + o.m + ': 💪' + o.s + ' 🥀' + o.w + ' / ' + o.n + (r ? ' · 🌱' + Math.round(r.pct) + '%/' + r.n + (r.small ? ' ⚠' : '') : ''); }).join('\n') + (RK.length > top.length ? '\n… +' + (RK.length - top.length) : '') +
     (FW.length ? '\n\n? ' + LX('אין מספיק מידע', 'Not enough data') + ': ' + FW.length + ' ' + LX('אמהות', 'mothers') : '') + (un && !D.strain ? '\n⚠ ' + un + ' ' + LX('צמחים עם אמא שלא ברשימה', 'plants with a mother not in the list') : '');
 }
-function rankWa(RK, FW) { const txt = rankWaText(RK, FW); if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); }
+function rankWa(RK, FW) { waSend(rankWaText(RK, FW)); }
+function waSend(txt) { if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); }
+/* ---------- the plant filter: which plants, what changed since an earlier week, what stands out, and out to WhatsApp / CSV.
+   Only reads the survey. The rules are in ML (filt, changes, findings); here they are put into words ---------- */
+const FL = { open: false, F: ML.newF(), n: 30, mn: 10, xn: 8, dd: {} };
+const FL_MK = ['pest', 'dis', 'def', 'hlvd', 'fu', 'mut', 'odd', 'brit', 'stiff', 'stunt', 'thin', 'thick'];
+const CHS = { back: ['↩', 'חזר לרגיל', 'Back to normal'], up: ['⬆', 'השתפר', 'Improved'], down: ['⬇', 'הורע', 'Worse'], low: ['●', 'עדיין נמוך', 'Still low'], nomk: ['◌', 'לא סומן שוב כחזק', 'Not marked strong again'], chg: ['⇄', 'השתנתה (מתיחה)', 'Changed (stretch)'], same: ['=', 'ללא שינוי', 'No change'], gone: ['?', 'לא נבדק שוב', 'Not checked again'] };
+const chN = (s, b) => CHS[s][0] + ' ' + (s === 'back' && b > 0 ? LX('עלה מעל הרגיל', 'Above normal now') : LX(CHS[s][1], CHS[s][2]));
+const trN = (tr) => LX(tr.he, tr.en), lvN = (tr, v) => { const o = tr.o[v + 1] || tr.o[1]; return LX(o[0], o[1]); }, lowN = (tr) => tr.free ? lvN(tr, 1) + LX(' או ', ' or ') + lvN(tr, -1) : lvN(tr, -1);
+const pct = (x, n) => (n ? Math.round(x / n * 100) : 0) + '%', chOf = (m) => m.ch || (m.ch = ML.changes(m.raw, m.ph, m.M, CH_TR));
+const wkN = (r, cur) => r.w == null ? phName(r.st || r.sub) : (r.st && r.st !== cur.st ? r.st + ' ' : '') + LX('שבוע ', 'week ') + r.w;
+/* what a comparison leans on: no mark = normal only by default; a table that was scored by a guess */
+const chNote = (c) => [c.s === 'back' && c.un ? LX('לפי היעדר סימון', 'by the absence of a mark') : '', c.g ? LX('שולחן בהערכה', 'a guessed table') : ''].filter(Boolean).join(', ');
+/* "גודל פרחים: קטן (שבוע 3) ← רגיל (שבוע 5) · ↩ חזר לרגיל" */
+const chTxt = (tr, c, cur) => trN(tr) + ': ' + lvN(tr, c.a) + ' (' + wkN(c.r, cur) + ') ' + LX('←', '→') + ' ' + (c.b == null ? '' : lvN(tr, c.b) + ' (' + wkN(cur, cur) + ') · ') + chN(c.s, c.b) + (c.b == null ? ' (' + wkN(cur, cur) + ')' : '');
+const chBad = (tr, c, cur) => '<span class="chb ' + c.s + '">' + esc(chTxt(tr, c, cur)) + (chNote(c) ? ' <small>(' + chNote(c) + ')</small>' : '') + '</span>';
+/* the changes of one plant; same = the "no change" ones too */
+const chHtml = (p, ch, L, same) => { const o = ch.by[ML.at(p)] || {}; return L.filter((t) => o[t.k] && (same || o[t.k].s !== 'same')).map((t) => chBad(t, o[t.k], ch.cur)).join(''); };
+function chPlant(p) { const ch = chOf(model()), n = Object.values(ch.by[ML.at(p)] || {}).filter((c) => c.s === 'same').length, b = chHtml(p, ch, CH_TR); return b || n ? '<div class="chl">' + b + (n ? '<span class="chb">' + chN('same') + ': ' + (n === 1 ? LX('מדד אחד', '1 trait') : n + ' ' + LX('מדדים', 'traits')) + '</span>' : '') + '</div>' : ''; }
+/* the marks of a plant in words, with the "normal" levels too: they are what tells that the trait was checked */
+const plMarks = (p) => ML.gm(p.M).map(tagName).concat(QT.filter((t) => t.has(p.M)).map((t) => t.ic + ' ' + LX(t.sh[0], t.sh[1]) + ': ' + lvN(t, t.v(p.M)))).join(' · ') || (p.sc ? LX('רגיל', 'normal') : LX('לא נבדק', 'not checked'));
+function flRun() {
+  const m = model(), F = FL.F, ch = chOf(m), has = (k, g) => { const s = new Set(m.P.map(g)); F[k] = F[k].filter((x) => s.has(x)); };
+  has('strain', (p) => p.strain); has('m', (p) => p.k); has('tb', (p) => p.tb); if (!ch.prev.length) { F.ch = []; F.cht = []; } if (!m.smp) F.smp = false;   /* another room or round */
+  const R = ML.filt(m.P, F, CH_TR, ch.by), lv = CH_TR.filter((t) => (F.lv[t.k] || []).length);
+  return { m, F, ch, R, S: ML.changeSum(R.scope, ch.by, F.cht.length || !lv.length ? ML.chTr(F, CH_TR) : lv), X: ML.findings(m.P, F, CH_TR, ch.by) };
+}
+function flDesc(F, P) {
+  const nm = (k) => (P.find((p) => p.k === k) || { m: k }).m, or = (L) => L.join(LX(' או ', ' or ')), o = CH_TR.filter((t) => (F.lv[t.k] || []).length).map((t) => trN(t) + ': ' + or(F.lv[t.k].map((v) => lvN(t, v))));
+  if (F.mk.length) o.push(LX('סימונים', 'Marks') + ': ' + or(F.mk.map(tagName)));
+  if (F.ch.length || F.cht.length) o.push(LX('שינוי', 'Change') + ': ' + (F.ch.length ? or(F.ch.map((s) => chN(s))) : LX('כל מצב', 'any')) + (F.cht.length ? ' (' + or(ML.chTr(F, CH_TR).map(trN)) + ')' : ''));
+  if (F.smp) o.push(LX('רק צמחי מדגם האיכות', 'Only quality sample plants'));
+  if (F.strain.length) o.push(T('strain') + ': ' + or(F.strain)); if (F.m.length) o.push(T('mother') + ': ' + or(F.m.map(nm))); if (F.tb.length) o.push(T('svTitle') + ': ' + or(F.tb));
+  return o;
+}
+/* matches out of the checked, in words. A sighting in a table that was only mapped is counted apart */
+const flCount = (R) => R.x + ' ' + LX('מתוך', 'of') + ' ' + LX(plN(R.n) + (R.n === 1 ? ' שנבדק' : ' שנבדקו'), R.n + ' checked plants') + ' (' + pct(R.x, R.n) + LX(' מהנבדקים', ' of the checked') + ') · ' + LX('דורגו ', 'scored ') + R.sc + (R.out ? ' + ' + R.out + ' ' + LX('משולחנות שרק מופו', 'from mapped-only tables') : '');
+const flAll = (R) => R.any ? flCount(R) : plN(R.L.length), flMom = (R, o) => R.any ? flCount(o) + (o.n < ML.MIN ? ' ⚠ ' + LX('מדגם קטן', 'small sample') : '') : plN(o.L.length);
+/* a mother's name inside a Hebrew sentence: the mark after it keeps "A3: 18" from turning around */
+const nmR = (m) => m + LX('\u200f', '');
+/* a finding as [who, what] in plain words */
+function flFact(x) {
+  const of = x.x + ' ' + LX('מתוך', 'of') + ' ' + x.n + ' ', sh = ' (' + pct(x.x, x.n) + ')', rest = LX(', לעומת ', ', against ') + x.rx + ' ' + LX('מתוך', 'of') + ' ' + x.rn + (x.smp ? LX(' שנבדקו בשאר המדגם', ' checked in the rest of the sample') : LX(' שנבדקו בשאר החדר', ' checked in the rest of the room')) + ' (' + pct(x.rx, x.rn) + ')', t = x.tr ? trN(x.tr) + ': ' : '';
+  const end = (x.k === 'rec' && !x.tr.has ? ' · ' + LX('רגיל = גם בלי סימון', 'normal = also with no mark') : '') + (x.g ? ' · ' + x.g + ' ' + LX('מההשוואות לפי שולחן בהערכה', 'of the comparisons lean on a guessed table') : '') + ' · ' + LX('דורגו ', 'scored ') + x.sc + (x.v === 'trend' ? ' · ' + LX('נטייה בלבד', 'only a trend') : x.v === 'few' ? ' · ⚠ ' + LX('מדגם קטן, לא מסקנה', 'small sample, not a conclusion') : ''), mom = T('mother') + ' ' + nmR(x.m), tb = x.k === 'tbl' || x.k === 'tshare' ? T('svTitle') + ' ' + x.key : '';
+  if (x.k === 'share' || x.k === 'tshare') return [tb || mom, of + LX('צמחים שנבדקו מתאימים לסינון', 'checked plants match the filter') + sh + rest + end];
+  if (x.k === 'rec') return [mom, t + of + LX('צמחים שסומנו "' + lowN(x.tr) + '" בשבוע קודם חזרו לרגיל', 'plants marked "' + lowN(x.tr) + '" in an earlier week are back to normal') + sh + rest + end];
+  if (x.k === 'wor') return [mom, t + of + LX('צמחים הורעו מאז הבדיקה הקודמת', 'plants are worse than when last checked') + sh + rest + end];
+  if (x.k === 'seen') { const c = {}; x.L.forEach((p) => { c[p.m] = (c[p.m] || 0) + 1; }); const L = Object.entries(c).sort((a, b) => b[1] - a[1]); return [tagName(x.c), plN(x.L.length) + ' · ' + L.slice(0, 6).map(([m, n]) => nmR(m) + ' ×' + n).join(', ') + (L.length > 6 ? ' +' + (L.length - 6) : '')]; }
+  return [tb || mom, t + '"' + lvN(x.tr, x.side) + '" ' + LX('ב-', 'on ') + of + LX('צמחים שנבדקו', 'checked plants') + sh + ', ' + (x.k === 'tbl' ? (x.smp ? LX('לפי האמהות האלה בשאר המדגם צפוי ', 'from these mothers in the rest of the sample we would expect ') : LX('לפי האמהות האלה בשאר החדר צפוי ', 'from these mothers in the rest of the room we would expect ')) : x.smp ? LX('לפי שאר צמחי המדגם באותם שולחנות צפוי ', 'from the other sample plants in the same tables we would expect ') : LX('לפי השכנים באותם שולחנות צפוי ', 'from the neighbours in the same tables we would expect ')) + x.e.toFixed(1) + end];
+}
+/* the change of one trait as one line */
+const flChLine = (o) => trN(o.tr) + ': ' + [o.low ? LX('מתוך ' + o.low + ' שסומנו "' + lowN(o.tr) + '" בשבוע קודם ונבדקו שוב, ' + o.back + ' חזרו לרגיל' + (o.un ? ' (' + o.un + ' מהם לפי היעדר סימון)' : ''), 'of ' + o.low + ' marked "' + lowN(o.tr) + '" in an earlier week and checked again, ' + o.back + ' are back to normal' + (o.un ? ' (' + o.un + ' by the absence of a mark)' : '')) : LX('אין צמח שסומן "' + lowN(o.tr) + '" בשבוע קודם ונבדק שוב', 'no plant marked "' + lowN(o.tr) + '" in an earlier week was checked again'),
+  o.up ? o.up + ' ' + LX('השתפרו', 'improved') : '', o.down ? o.down + ' ' + LX('הורעו', 'worse') : '', o.nomk ? o.nomk + ' ' + LX('לא סומנו שוב כחזקים', 'not marked strong again') : '', o.chg ? o.chg + ' ' + LX('השתנו', 'changed') : '', o.gone ? o.gone + ' ' + LX('לא נבדקו שוב', 'not checked again') : '', o.g ? '⚠ ' + o.g + ' ' + LX('מההשוואות לפי שולחן בהערכה', 'of the comparisons lean on a guessed table') : ''].filter(Boolean).join(' · ');
+/* flower quality is checked on some plants only, maybe the ones that stood out: said next to every list of findings */
+const flQual = (P0, smp) => { const P = smp ? P0.filter((p) => p.smp) : P0, S = P.filter((p) => p.sc), n = S.filter((p) => ML.qm(p.M).length).length; return '🌸 ' + LX('איכות פרחים נבדקה ב-' + n + ' מתוך ' + S.length + ' צמחים שדורגו' + (smp ? ' במדגם' : '') + '. האחוזים באיכות הם מהצמחים שנבדקו, ולא מכל החדר.', 'Flower quality was checked on ' + n + ' of ' + S.length + ' scored plants' + (smp ? ' of the sample' : '') + '. The quality percents are of the checked plants, not of the room.'); };
+const flNone = () => LX('אין עדיין עם מה להשוות: אין שבוע מוקדם יותר מזה שנבחר.', 'Nothing to compare yet: there is no week earlier than the picked one.');
+function flDraw() {
+  const box = $('flBox'); if (!box) return; const Z = flRun(), { m, F, ch, R, S, X } = Z, chip = (g, v, l, on) => '<button data-fg="' + g + '" data-fv="' + esc(v) + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + esc(l) + '</button>', row = (l, b) => '<div class="flg"><b>' + l + '</b><div class="an-trs">' + b + '</div></div>';
+  const uniq = (f) => [...new Set(f)].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true })), moms = {}; m.P.forEach((p) => { if (!F.strain.length || F.strain.includes(p.strain) || F.m.includes(p.k)) moms[p.k] = p.m; });
+  const fold = (k, l, b) => '<details class="dd" data-dd="' + k + '"' + (FL.dd[k] ? ' open' : '') + '><summary>' + l + (F[k].length ? ' · ' + F[k].length + ' ' + LX('נבחרו', 'picked') : '') + '</summary><div class="an-trs">' + b + '</div></details>', more = (k, n) => n > 0 ? '<button class="btn" data-fm="' + k + '">' + LX('להציג עוד', 'Show more') + ' (' + n + ')</button>' : '';
+  const D0 = flDesc(F, m.P), cut = (L, n) => L.slice(0, n), C = S.m.filter((o) => o.cmp || o.gone), chT = LX('שינוי משבוע קודם', 'Change since an earlier week');
+  box.innerHTML = '<p class="muted small" style="margin:4px 0 0">' + LX('בתוך מדד: מספיק אחד מהסימונים שנבחרו. בין מדדים: הכול יחד. צמח שלא נבדק במדד לא נכנס.', 'Inside a trait: any of the picked marks. Between traits: all of them. A plant not checked for a trait is left out.') + '</p>' +
+    CH_TR.map((t) => row(trN(t), (t.has ? t.o.map((_, i) => i - 1) : [-1, 1]).map((v) => chip('lv:' + t.k, v, lvN(t, v), (F.lv[t.k] || []).includes(v))).join(''))).join('') +
+    row(LX('סימונים', 'Marks'), FL_MK.map((c) => chip('mk', c, tagName(c), F.mk.includes(c))).join('')) +
+    (ch.prev.length ? row(chT, Object.keys(CHS).map((s) => chip('ch', s, chN(s), F.ch.includes(s))).join('')) + fold('cht', LX('שינוי באיזה מדד', 'Change in which trait'), CH_TR.map((t) => chip('cht', t.k, trN(t), F.cht.includes(t.k))).join('')) : row(chT, '<span class="small muted">' + flNone() + '</span>')) +
+    (m.smp ? row(LX('מדגם איכות', 'Quality sample'), chip('smp', 1, LX('★ רק מדגם', '★ Sample only'), F.smp)) : '') +
+    fold('strain', T('strain'), uniq(m.P.map((p) => p.strain)).map((s) => chip('strain', s, s, F.strain.includes(s))).join('')) + fold('m', T('mother'), Object.keys(moms).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((k) => chip('m', k, moms[k], F.m.includes(k))).join('')) + fold('tb', T('svTitle'), uniq(m.P.map((p) => p.tb)).map((t) => chip('tb', t, t, F.tb.includes(t))).join('')) +
+    '<div class="flr"><b class="flc">' + esc(D0.length ? flAll(R) : LX('לא נבחר סינון', 'No filter picked')) + '</b>' + (D0.length ? '<div class="small">' + esc(D0.join(' · ')) + '</div>' : '') + '<div class="ctx">' + (D0.length ? '<button class="btn" id="flClr">✕ ' + LX('לנקות', 'Clear') + '</button>' : '') + '<button class="btn" id="flWa">' + T('exWa') + '</button><button class="btn" id="flCsv">⬇ CSV ' + (D0.length ? LX('צמחים', 'plants') : LX('כל הצמחים', 'all plants')) + '</button><button class="btn" id="flXCsv">⬇ CSV ' + LX('ממצאים', 'findings') + '</button></div></div>' +
+    (D0.length ? '<h3>🌿 ' + LX('לפי אמא', 'By mother') + '</h3>' + (R.mothers.length ? '<ul class="fll">' + cut(R.mothers, FL.mn).map((o) => '<li>' + nmB(o.m) + ' ' + esc(flMom(R, o)) + '</li>').join('') + '</ul>' + more('mn', R.mothers.length - FL.mn) + (R.zero ? '<p class="muted small">' + LX('נבדקו בלי התאמה: ', 'Checked with no match: ') + R.zero + ' ' + LX('אמהות', 'mothers') + '</p>' : '') : '<p class="small muted">' + LX('אין צמחים שמתאימים.', 'No plant matches.') + '</p>') +
+      (R.L.length ? '<h3>📍 ' + LX('הצמחים', 'The plants') + '</h3><ul class="fll">' + cut(R.L, FL.n).map((p) => '<li>' + nmB(p.m) + ' <span class="muted">' + place(p) + '</span> ' + esc(plMarks(p)) + (p.sc || !ML.gm(p.M).length ? '' : ' <small>(' + LX('השולחן רק מופה', 'the table is only mapped') + ')</small>') + (p.note ? ' · ' + esc(p.note) : '') + '<div class="chl">' + chHtml(p, ch, CH_TR, F.ch.includes('same')) + '</div></li>').join('') + '</ul>' + more('n', R.L.length - FL.n) : '') : '') +
+    '<h3>📈 ' + chT + '</h3>' + (!ch.prev.length ? '<p class="small muted">' + flNone() + '</p>' : !S.t.length ? '<p class="small muted">' + LX('אין צמחים שנבדקו גם בשבוע קודם.', 'No plant was also checked in an earlier week.') + '</p>' : '<ul class="fll">' + S.t.map((o) => '<li>' + esc(flChLine(o)) + '</li>').join('') + '</ul>' +
+      '<div class="wrapx"><table class="qlt"><thead><tr><th>' + T('mother') + '</th>' + [LX('חזרו לרגיל', 'Back to normal'), LX('השתפרו', 'Improved'), LX('הורעו', 'Worse'), LX('לא סומנו שוב כחזקים', 'Not marked strong again'), LX('לא נבדקו שוב', 'Not checked again'), LX('בהערכה', 'By a guess')].map((x) => '<th>' + x + '</th>').join('') + '</tr></thead><tbody>' + cut(C, FL.mn).map((o) => '<tr><th>' + nmB(o.m) + '</th><td>' + (o.low ? o.back + ' ' + LX('מתוך', 'of') + ' ' + o.low + (o.low < ML.MIN ? ' ⚠' : '') : '—') + '</td><td>' + o.up + '</td><td>' + o.down + ' ' + LX('מתוך', 'of') + ' ' + o.cmp + (o.cmp < ML.MIN ? ' ⚠' : '') + '</td><td>' + o.nomk + '</td><td>' + o.gone + '</td><td>' + o.g + '</td></tr>').join('') + '</tbody></table></div>' + more('mn', C.length - FL.mn) +
+      '<p class="muted small">' + LX('הטבלה סופרת צמח ומדד: צמח שהשתנה בשני מדדים נספר פעמיים. ⚠ = פחות מ-' + ML.MIN + ', מדגם קטן. הסיכום הולך לפי המדדים, הזן, האמא והשולחן שנבחרו, ולא לפי הרמה.', 'The table counts a plant and a trait: a plant that changed in two traits counts twice. ⚠ = under ' + ML.MIN + ', a small sample. It follows the picked traits, strain, mother and table, not the level.') + '</p>') +
+    '<h3>⭐ ' + LX('ממצאים', 'Findings') + '</h3>' + (X.length ? '<ul class="fll">' + cut(X, FL.xn).map((x) => { const f = flFact(x); return '<li><b>' + esc(f[0]) + '</b>: ' + esc(f[1]) + '</li>'; }).join('') + '</ul>' + more('xn', X.length - FL.xn) : '<p class="small muted">' + LX('אין ממצא שבולט מעבר למקרה.', 'Nothing stands out beyond chance.') + '</p>') +
+    '<p class="muted small">' + flQual(m.P, F.smp) + '</p><p class="muted small">' + (F.smp ? LX('עם "רק מדגם" ההשוואה היא בין צמחי המדגם בלבד. ', 'With "Sample only" the comparison is among the sample plants only. ') : '') + LX((F.smp ? '' : 'ההשוואה תמיד מול כל החדר, ') + 'באותם כללים של הדירוג. הנתונים האלה לא אומרים מה הסיבה.', (F.smp ? '' : 'Always compared with the whole room, ') + 'by the rules of the ranking. These data do not tell the cause.') + '</p>';
+  box.querySelectorAll('[data-fg]').forEach((b) => { b.onclick = () => { if (b.dataset.fg === 'smp') { F.smp = !F.smp; FL.n = 30; FL.mn = 10; FL.xn = 8; return flDraw(); } const [g, k] = b.dataset.fg.split(':'), v = g === 'lv' ? +b.dataset.fv : b.dataset.fv, L = g === 'lv' ? F.lv[k] || (F.lv[k] = []) : F[g], i = L.indexOf(v); if (i < 0) L.push(v); else L.splice(i, 1); FL.n = 30; FL.mn = 10; FL.xn = 8; flDraw(); }; });
+  box.querySelectorAll('[data-fm]').forEach((b) => { b.onclick = () => { FL[b.dataset.fm] += 50; flDraw(); }; });
+  box.querySelectorAll('[data-dd]').forEach((d) => { d.ontoggle = () => { FL.dd[d.dataset.dd] = d.open; }; });
+  if ($('flClr')) $('flClr').onclick = () => { FL.F = ML.newF(); flDraw(); };
+  const out = (rows, name) => rows.length > 1 ? csvSave(rows, name + (svRoomName() || '')) : toast(LX('אין מה לייצא', 'Nothing to export'));
+  $('flWa').onclick = () => waSend(flWaText(Z)); $('flCsv').onclick = () => out(flCsvRows(Z), 'plants_filter_'); $('flXCsv').onclick = () => out(flXRows(Z), 'findings_');
+}
+/* where the plants of one mother stand, short: "שולחן 3: 1#4, 2#7" = row 1 place 4, row 2 place 7. n = how many to write */
+function flPlaces(L, n) { const o = {}; L.slice(0, n).forEach((p) => { (o[p.tb] || (o[p.tb] = [])).push((p.r + 1) + '#' + (p.i + 1)); }); return Object.keys(o).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((t) => T('svTitle') + ' ' + t + ': ' + o[t].join(', ')).join(' · ') + (L.length > n ? ' … +' + (L.length - n) : ''); }
+function flWaText(Z) {
+  const { m, F, ch, R, S, X } = Z, rd = rdOf(m.ph), D0 = flDesc(F, m.P), cut = (L, n, f) => L.slice(0, n).map(f).join('\n') + (L.length > n ? '\n… +' + (L.length - n) : ''), sec = (t, b) => b ? '\n\n*' + t + '*\n' + b : '';
+  return '🔎 ' + LX('סינון צמחים', 'Plant filter') + ' · ' + svRoomName() + (rd ? ' · ' + rdName(rd) : '') + ' · ' + dm(Date.now()) + '\n' + (D0.length ? D0.join('\n') + '\n' + flAll(R) : LX('בלי סינון: ', 'No filter: ') + plN(R.L.length)) +
+    sec(LX('ממצאים', 'Findings'), cut(X, 8, (x) => '• ' + flFact(x).join(': ')) + (X.length ? '\n' + flQual(m.P, F.smp) : '')) + sec(LX('שינוי משבוע קודם', 'Change since an earlier week'), ch.prev.length ? cut(S.t, 8, (o) => '• ' + flChLine(o)) : flNone()) +
+    (D0.length ? sec(LX('לפי אמא (שורה#מקום)', 'By mother (row#place)'), cut(R.mothers, 10, (o) => '• ' + T('mother') + ' ' + nmR(o.m) + ': ' + flMom(R, o) + '\n' + flPlaces(o.L, 10))) : '');
+}
+/* one line per plant that matches: the columns of the weekly CSV, and per trait the level before, its week and what changed */
+function flCsvRows(Z) {
+  const { m, ch, R } = Z, st = {}, last = (m.S && m.S.last) || {}, r = rdOf(m.ph) || { w: null }; m.T.forEach((x) => { st[x.t] = stTxt(x); });
+  return [wkHead().concat(CH_TR.flatMap((t) => [LX('רמה קודמת', 'previous level'), LX('שבוע קודם', 'previous week'), LX('שינוי', 'change')].map((x) => trN(t) + ': ' + x)))].concat(R.L.map((p) => { const c = ch.by[ML.at(p)] || {};
+    return wkRow(r, st[p.tb], p.tb, p.r + 1, p.i + 1, p.ok ? Object.assign({}, last[ML.at(p)], { m: p.m }) : { m: p.m, s: '' }).concat(CH_TR.flatMap((t) => { const o = c[t.k]; return o ? [lvN(t, o.a), wkN(o.r, ch.cur), chN(o.s, o.b).replace(/^\S+ /, '') + (chNote(o) ? ' (' + chNote(o) + ')' : '')] : ['', '', '']; })); }));
+}
+const FL_K = { share: ['מעל שאר החדר בסינון', 'Above the rest of the room in the filter'], tshare: ['שולחן מעל שאר החדר בסינון', 'Table above the rest of the room in the filter'], rec: ['חזרה לרגיל', 'Back to normal'], wor: ['החמרה', 'Worse'], mom: ['אמא בולטת', 'Mother stands out'], tbl: ['שולחן בולט', 'Table stands out'], seen: ['סימון שנראה', 'Sighting'] };
+function flXRows(Z) {
+  const rd = rdOf(Z.m.ph), V = { strict: LX('בולט', 'stands out'), trend: LX('נטייה בלבד', 'only a trend'), few: LX('מדגם קטן, לא מסקנה', 'small sample, not a conclusion') };
+  return [[LX('סבב', 'Round'), LX('סינון', 'Filter'), LX('סוג', 'Kind'), T('mother') + ' / ' + T('svTitle'), T('strain'), LX('מדד', 'Trait'), LX('צמחים', 'Plants'), LX('נבדקו', 'Checked'), LX('דורגו', 'Scored'), LX('% מהנבדקים', '% of the checked'), Z.F.smp ? LX('% מהנבדקים בשאר המדגם', '% of the checked in the rest of the sample') : LX('% מהנבדקים בשאר החדר', '% of the checked in the rest of the room'), LX('צפוי', 'Expected'), LX('שולחנות / אמהות', 'Tables / mothers'), LX('חוזק', 'Strength'), LX('במילים', 'In words')]]
+    .concat(Z.X.map((x) => { const f = flFact(x), s = x.k === 'seen'; const tb = x.k === 'tbl' || x.k === 'tshare'; return [rd ? rdName(rd) : '', flDesc(Z.F, Z.m.P).join(' · '), LX(FL_K[x.k][0], FL_K[x.k][1]), tb ? x.key : x.m || '', tb ? '' : x.strain || '', x.tr ? trN(x.tr) : s ? tagName(x.c) : '', x.x, x.n || '', x.sc == null ? '' : x.sc, x.n ? Math.round(x.x / x.n * 100) : '', x.rn ? Math.round(x.rx / x.rn * 100) : '', x.e != null ? x.e.toFixed(1) : '', x.places || '', s ? '' : V[x.v], f.join(': ').replace(/\u200f/g, '')]; }));
+}
+/* ---------- end of the plant filter ---------- */
 /* QR labels: the mother room ones open the mother-room report, the grow-room ones (for the tables) the grow-room report */
 async function labels() {
   if (!window.QRCode) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
