@@ -506,25 +506,40 @@ function steerWater(d, pct) {
   if (pct == null || !isFinite(pct) || !(full > 0)) return null;
   const ml = pct / 100 * full; return { ml, pt: ml / STEER_SUB_ML * 100 };
 }
+/* the last night that ended and the time between the day's irrigations: [the day it is taken from (null = no number), its %, its target] */
+function steerPlain(D, sel) {
+  const d = D && D[sel || 0], n = sel ? d : D && D[1];   // today: the night that ended this morning; a day before: the night after it
+  return { night: n && n.p3 && !n.p3.ongoing && !n.noScale ? [n, n.p3.pct, n.tgt.p3] : [null], day: d && d.p2 && d.p2.avg != null && !d.noScale ? [d, d.p2.avg, d.tgt.p2] : [null] };
+}
+const STEER_WORD = ['נשאר רטוב מהיעד', 'ביעד', 'התייבש יותר מהיעד'], steerSide = (pct, band) => pct < band[0] ? 0 : pct > band[1] ? 2 : 1, ml10 = (w) => fmt(Math.round(w.ml / 10) * 10);
+/** the same two for the monitor: one line each (the verdict and the water lost) over a bar from wet to dry. alert = the night blinks */
+function steerMini(D, alert) {
+  if (!D || !D[0]) return '';
+  const P = steerPlain(D, 0), one = (icon, title, L, bl) => { const x = L[0], pct = L[1], band = L[2];
+    if (!x) return '<div><div class="l">' + icon + ' ' + title + ' <span>עוד אין מספיק נתונים</span></div></div>';
+    const k = steerSide(pct, band), col = ['#6cb0ff', '#3ddc97', '#f5b942'][k], w = steerWater(x, pct), max = Math.max(band[1] * 1.6, pct * 1.1), at = (v) => (v / max * 100).toFixed(1) + '%';
+    return '<div><div class="l' + (bl ? ' blinkr' : '') + '">' + icon + ' ' + title + ' <b style="color:' + col + '">' + STEER_WORD[k] + '</b> ' +
+      (w ? '<span><b>' + ml10(w) + '</b> מ״ל מים (' + ml10(steerWater(x, band[0])) + '–' + ml10(steerWater(x, band[1])) + ')</span>' : '<span>' + fmt(pct, 1) + '%</span>') + '</div>' +
+      '<div class="b"><span>רטוב</span><div class="g"><i style="right:' + at(band[0]) + ';width:' + at(band[1] - band[0]) + '"></i><u style="right:' + at(pct) + ';background:' + col + '"></u></div><span>יבש</span></div></div>'; };
+  return one('🌙', 'בלילה האחרון', P.night, alert) + one('☀️', 'בין השקיות', P.day);
+}
 /** the last night that ended + the time between the day's irrigations, each as a sentence, the water lost and a bar with the target */
 function steerSimple(D, sel) {
   const d = D && D[sel || 0]; if (!d) return '';
-  // today: the night that ended this morning; a day before: the night after it
-  const n = sel ? d : D[1], night = n && n.p3 && !n.p3.ongoing && !n.noScale ? n : null, day = d.p2 && d.p2.avg != null && !d.noScale ? d : null;
-  const row = (icon, title, x, pct, band, words) => {
+  const P = steerPlain(D, sel), row = (icon, title, L) => { const x = L[0], pct = L[1], band = L[2];
     if (!x) return '<div style="margin-top:10px"><b>' + icon + ' ' + title + '</b> <span class="muted small">עוד אין מספיק נתונים</span></div>';
-    const k = pct < band[0] ? 0 : pct > band[1] ? 2 : 1, col = ['var(--blue)', 'var(--green)', 'var(--amber)'][k], w = steerWater(x, pct), lo = steerWater(x, band[0]), hi = steerWater(x, band[1]);
-    const max = Math.max(band[1] * 1.6, pct * 1.1), at = (v) => (v / max * 100).toFixed(1) + '%', r10 = (v) => fmt(Math.round(v / 10) * 10);
-    return '<div style="margin-top:12px"><div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline"><b>' + icon + ' ' + title + '</b><b style="color:' + col + '">' + words[k] + '</b></div>' +
+    const k = steerSide(pct, band), col = ['var(--blue)', 'var(--green)', 'var(--amber)'][k], w = steerWater(x, pct), lo = steerWater(x, band[0]), hi = steerWater(x, band[1]);
+    const max = Math.max(band[1] * 1.6, pct * 1.1), at = (v) => (v / max * 100).toFixed(1) + '%';
+    return '<div style="margin-top:12px"><div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline"><b>' + icon + ' ' + title + '</b><b style="color:' + col + '">' + STEER_WORD[k] + '</b></div>' +
       '<div style="position:relative;height:14px;border-radius:99px;background:var(--line);margin:8px 0 4px"><div style="position:absolute;top:0;bottom:0;right:' + at(band[0]) + ';width:' + at(band[1] - band[0]) + ';background:var(--green);opacity:.45"></div>' +
       '<div style="position:absolute;top:-4px;right:calc(' + at(pct) + ' - 4px);width:8px;height:22px;border-radius:4px;background:' + col + ';border:2px solid var(--ink)"></div></div>' +
       '<div class="muted small" style="display:flex;justify-content:space-between"><span>רטוב</span><span>יבש</span></div>' +
-      '<div class="small" style="margin-top:2px">' + (w ? 'העציץ איבד בערך <b>' + r10(w.ml) + ' מ״ל מים</b>' + ' · ' + 'היעד: ' + r10(lo.ml) + '–' + r10(hi.ml) + ' מ״ל' + '<br>' : '') +
+      '<div class="small" style="margin-top:2px">' + (w ? 'העציץ איבד בערך <b>' + ml10(w) + ' מ״ל מים</b>' + ' · ' + 'היעד: ' + ml10(lo) + '–' + ml10(hi) + ' מ״ל' + '<br>' : '') +
       '<span class="muted">' + fmt(pct, 1) + '%' + (w ? ' = ' + fmt(w.pt, 1) + ' נק׳ לחות' : '') + '</span></div></div>';
   };
   return '<div class="card" id="steerSimple" style="margin:8px 0;padding:10px 12px"><b>👀 בפשטות: כמה העציץ התייבש</b>' +
-    row('🌙', sel ? 'בלילה שאחרי היום הזה' : 'בלילה האחרון', night, night && night.p3.pct, night && night.tgt.p3, ['נשאר רטוב מהיעד', 'ביעד', 'התייבש יותר מהיעד']) +
-    row('☀️', 'ביום, בין השקיה להשקיה (ממוצע)', day, day && day.p2.avg, day && day.tgt.p2, ['נשאר רטוב מהיעד', 'ביעד', 'התייבש יותר מהיעד']) +
+    row('🌙', sel ? 'בלילה שאחרי היום הזה' : 'בלילה האחרון', P.night) +
+    row('☀️', 'ביום, בין השקיה להשקיה (ממוצע)', P.day) +
     '<details style="margin-top:10px"><summary class="small" style="cursor:pointer">מה המספרים אומרים?</summary><div class="small muted" style="margin-top:4px">' +
     '<div>הפס הירוק = היעד של השלב. הסמן = איפה העציץ היה.</div>' +
     '<div>אחוז = כמה ירד מהמשקל של העציץ כשהוא מלא במים.</div>' +

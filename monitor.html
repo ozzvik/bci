@@ -15,7 +15,7 @@
   html, body { height: 100%; }
   body { margin: 0; background: #05080d; color: #e8eef7; overflow: hidden; }
   body.has-side { padding: 0 !important; } .side { display: none !important; }
-  .mon { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto 27vh auto; gap: 1.2vh; padding: 1.4vh 1.4vw; box-sizing: border-box; }
+  .mon { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto 33vh auto; gap: 1.2vh; padding: 1.4vh 1.4vw; box-sizing: border-box; }
   .mh { display: flex; align-items: baseline; gap: 1.6vw; white-space: nowrap; overflow: hidden; }
   .mh .rn { font-size: 3.2vh; font-weight: 800; } .mh .bt { font-size: 2.3vh; color: #9fb0c8; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
   .mh .ck { margin-inline-start: auto; font-size: 4.2vh; font-weight: 800; font-variant-numeric: tabular-nums; direction: ltr; }
@@ -47,6 +47,8 @@
   .stw { background: #0d1420; border: 1px solid #1c2636; border-radius: 1.2vh; padding: .6vh .8vw; display: flex; flex-direction: column; min-height: 0; }
   .stw .sh { display: flex; flex-wrap: wrap; row-gap: .2vh; gap: .3vh 1.2vw; align-items: baseline; font-size: 1.9vh; color: #9fb0c8; white-space: nowrap; overflow: hidden; } .stw .sh .md { color: #c9d6e8; } .stw .sh .nx { color: #f5b942; }
   .stw .sh b { color: #e8eef7; } .stw .sh .ph { font-size: 2.3vh; font-weight: 800; color: #3ddc97; }
+  .stm { display: flex; gap: .4vh 2.4vw; font-size: 2vh; color: #c9d6e8; padding: .5vh 0; } .stm:empty { display: none; } .stm > div { flex: 1; min-width: 0; } .stm .l { width: fit-content; max-width: 100%; line-height: 1.3; } .stm .l > b { font-size: 1.15em; margin: 0 .3em; } .stm .l span b { color: #e8eef7; }
+  .stm .b { display: flex; align-items: center; gap: .6em; font-size: .8em; color: #9fb0c8; margin-top: .3vh; } .stm .g { flex: 1; height: .8em; border-radius: 1em; background: #1c2636; position: relative; } .stm .g i { position: absolute; top: 0; bottom: 0; background: #3ddc97; opacity: .45; } .stm .g u { position: absolute; top: -.25em; width: .5em; height: 1.3em; transform: translateX(50%); border-radius: .3em; box-shadow: 0 0 0 2px #e8eef7; }
   .stw #stc { flex: 1; min-height: 0; } .stw #stc svg { height: 100%; }
   .al { display: flex; gap: .8vw; flex-wrap: wrap; min-height: 3.6vh; }
   .al span { font-size: 2vh; font-weight: 700; padding: .5vh 1vw; border-radius: 99px; background: #2a0d12; color: #ff9aa4; border: 1px solid #ff5d6c; }
@@ -64,12 +66,12 @@
     .kt { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2vw; } .kt.sub { --n: var(--c4); --g: 2vw; }
     .k2 { border-radius: 2vw; padding: 1.8vw 1.6vw; border-top-width: 1vw; } .k2 .l { font-size: 2.7vw; } .k2 .v { font-size: 6.4vw; } .k2 .v small { font-size: 2.6vw; } .k2 .s { font-size: 2.3vw; }
     .k2 .tip { min-width: 60vw; font-size: 3vw; }
-    .stw { height: 72vw; border-radius: 2vw; padding: 1.6vw; } .stw .sh { font-size: 3vw; } .stw .sh .ph { font-size: 3.6vw; }
+    .stw { height: 72vw; border-radius: 2vw; padding: 1.6vw; } .stw .sh { font-size: 3vw; } .stw .sh .ph { font-size: 3.6vw; } .stw .stm { font-size: 2.8vw; gap: 1vw 3vw; }
     .al span { font-size: 3.2vw; padding: 1vw 2.4vw; }
   }
   @media (max-aspect-ratio: 1/1) and (max-width: 640px) {
     .kt { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kt.sub { --n: var(--c2); } .k2 .l { font-size: 3.8vw; } .k2 .v { font-size: 10vw; } .k2 .v small { font-size: 3.8vw; } .k2 .s { font-size: 3.3vw; }
-    .ph .p .cap { font-size: 3vw; padding: 5vw 1.6vw 1vw; } .al span { border-radius: 3vw; } .stw { height: 95vw; } .stw .sh { font-size: 3.6vw; } .stw .sh .ph { font-size: 4.4vw; } .mh .bt { font-size: 4vw; } .al span { font-size: 3.8vw; }
+    .ph .p .cap { font-size: 3vw; padding: 5vw 1.6vw 1vw; } .al span { border-radius: 3vw; } .stw { height: 120vw; } .stw .stm { font-size: 3.6vw; flex-direction: column; gap: 2vw; } .stw .stm > div { flex: none; } .stw .sh { font-size: 3.6vw; } .stw .sh .ph { font-size: 4.4vw; } .mh .bt { font-size: 4vw; } .al span { font-size: 3.8vw; }
   }
   /* many tiles were picked: smaller, so the photos keep their place (a screen that does not scroll); past four rows the tiles scroll by themselves */
   @media (min-aspect-ratio: 1/1) { .kt.many .k2 { padding: .6vh .5vw; border-top-width: .4vh; } .kt.many .k2 .l { font-size: 1.5vh; -webkit-line-clamp: 1; } .kt.many .k2 .v { font-size: 2.9vh; } .kt.many .k2 .v small { font-size: 1.5vh; } .kt.many .k2 .s { font-size: 1.3vh; -webkit-line-clamp: 1; } .kt.many { max-height: 33vh; overflow-y: auto; } }
@@ -92,7 +94,7 @@
   <div class="mh"><span class="rn" id="rn">מוניטור</span><span class="bt" id="bt"></span><span class="up" id="up"></span><button id="pick" hidden>🧩 מה להציג</button><button id="fs">⛶ מסך מלא</button><span class="ck" id="ck"></span></div>
   <div class="ph"><div class="p" id="c0"><div class="em">טוען תמונה…</div></div><div class="p" id="c1"><div class="em">טוען תמונה…</div></div></div>
   <div class="kt" id="kt"><div class="k2 off"><div class="l">טוען נתונים…</div><div class="v">—</div></div></div>
-  <div class="stw"><div class="sh" id="sth"><span class="ph">🌱 Crop steering</span><span>טוען…</span></div><div id="stc"></div></div>
+  <div class="stw"><div class="sh" id="sth"><span class="ph">🌱 Crop steering</span><span>טוען…</span></div><div class="stm" id="stm"></div><div id="stc"></div></div>
   <div class="al" id="al"></div>
 </div>
 <script src="app.js"></script>
@@ -395,14 +397,15 @@ function steer() {
 }
 function drawSteer() {
   const el = $('stc'), A = SD.A, d = SD.d; if (!d) { $('sth').innerHTML = '<span class="ph">🌱 Crop steering</span><span>אין נתוני משקל</span>'; return; }
+  // in plain words, over the chart: the last night and between the irrigations (first, so the chart takes the height that is left)
+  const nt = steerPlain(SD.D, 0).night; $('stm').innerHTML = steerMini(SD.D, (nt[0] && nt[1] > nt[2][1]) || (M.sw && (M.sw.issues || []).some((i) => i.k === 'night')));
   steerChart(el, d, A, { h: el.clientHeight || 200, zoom: Math.max(1, Math.min(2.2, innerHeight / 480, innerWidth / 700)), noChips: true, lite: true });
-  const t = d.tgt, last = d.shots.length ? d.shots[d.shots.length - 1] : null, pr = (SD.D || []).find((x) => x.p3 && !x.p3.ongoing);
+  const t = d.tgt, last = d.shots.length ? d.shots[d.shots.length - 1] : null;
   const PI = steerPhaseInfo(M.grow && M.grow.cycle), nx = PI && PI.next && PI.next.inDays <= 10 ? PI.next : null;
-  // the line over the chart: the phase, now against its target, the last night, the next and the last irrigation – nothing more
+  // the line over the chart: the phase, now against its target, the next and the last irrigation – nothing more
   const bandNow = A && A.phase === 'P2' ? t.p2 : t.p3, okNow = !(A && A.dry != null) || (A.dry >= bandNow[0] - 0.5 && A.dry <= bandNow[1] + 0.5);
   $('sth').innerHTML = '<span class="ph">🌱 ' + (A ? A.phase : '') + (PI ? ' · ' + esc(PI.cur.name) : '') + '</span>' +
     (A && A.dry != null ? '<span>עכשיו <b' + (okNow ? '' : ' style="color:#ff9aa4"') + '>' + fmt(A.dry, 1) + '%</b> (יעד ' + bandNow[0] + '–' + bandNow[1] + ')</span>' : '') +
-    (pr ? '<span class="' + (pr.p3.pct > t.p3[1] || (M.sw && (M.sw.issues || []).some((i) => i.k === 'night')) ? 'blinkr' : '') + '">לילה אחרון <b>' + fmt(pr.p3.pct, 1) + '%</b> (' + t.p3[0] + '–' + t.p3[1] + ')</span>' : '') +
     (A && A.phase === 'P0' ? '<span>ראשונה <b>' + hm(A.firstAt) + '</b></span>' : '') + (A && A.nextAt && A.phase === 'P2' ? '<span>הבאה <b>~' + hm(A.nextAt) + '</b></span>' : '') +
     (A && A.phase !== 'P3' ? '<span>אחרונה <b>~' + hm(A.lastAt) + '</b></span>' : '');
 }
