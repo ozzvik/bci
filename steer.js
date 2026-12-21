@@ -495,6 +495,42 @@ function steerChart(el, d, adv, o) {
     '<span class="chip"><span>P3</span>' + (d.p3 ? fmt(d.p3.pct, 1) + '%' + (d.p3.ongoing ? ' עד עכשיו' : '') + ' (יעד ' + tg.p3[0] + '–' + tg.p3[1] + ')' : 'בלילה') + '</span></div>';
   steerHover(el); steerToggleWire(el, d, adv, o);
 }
+/* ---------- in plain words (Oz 21.12: the percentages alone are hard to read) ----------
+   The water the pot lost = its % × the full weight of the scales in the numbers. In points of substrate moisture (how AROYA counts
+   it: 5–10 vegetative, 15–30 generative) = that water ÷ the coco in the pot, 4.5 L (Oz 21.12). Only shown: no target and no
+   suggested time is calculated from these. */
+const STEER_SUB_ML = 4500;
+/** { ml, pt } of a dryback of pct % on the day d; null when there is no full weight */
+function steerWater(d, pct) {
+  const u = ((d && d.scales) || []).filter((x) => x.used && x.full > 0), full = u.length ? u.reduce((a, x) => a + x.full, 0) / u.length : d && d.fc;
+  if (pct == null || !isFinite(pct) || !(full > 0)) return null;
+  const ml = pct / 100 * full; return { ml, pt: ml / STEER_SUB_ML * 100 };
+}
+/** the last night that ended + the time between the day's irrigations, each as a sentence, the water lost and a bar with the target */
+function steerSimple(D, sel) {
+  const d = D && D[sel || 0]; if (!d) return '';
+  // today: the night that ended this morning; a day before: the night after it
+  const n = sel ? d : D[1], night = n && n.p3 && !n.p3.ongoing && !n.noScale ? n : null, day = d.p2 && d.p2.avg != null && !d.noScale ? d : null;
+  const row = (icon, title, x, pct, band, words) => {
+    if (!x) return '<div style="margin-top:10px"><b>' + icon + ' ' + title + '</b> <span class="muted small">עוד אין מספיק נתונים</span></div>';
+    const k = pct < band[0] ? 0 : pct > band[1] ? 2 : 1, col = ['var(--blue)', 'var(--green)', 'var(--amber)'][k], w = steerWater(x, pct), lo = steerWater(x, band[0]), hi = steerWater(x, band[1]);
+    const max = Math.max(band[1] * 1.6, pct * 1.1), at = (v) => (v / max * 100).toFixed(1) + '%', r10 = (v) => fmt(Math.round(v / 10) * 10);
+    return '<div style="margin-top:12px"><div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline"><b>' + icon + ' ' + title + '</b><b style="color:' + col + '">' + words[k] + '</b></div>' +
+      '<div style="position:relative;height:14px;border-radius:99px;background:var(--line);margin:8px 0 4px"><div style="position:absolute;top:0;bottom:0;right:' + at(band[0]) + ';width:' + at(band[1] - band[0]) + ';background:var(--green);opacity:.45"></div>' +
+      '<div style="position:absolute;top:-4px;right:calc(' + at(pct) + ' - 4px);width:8px;height:22px;border-radius:4px;background:' + col + ';border:2px solid var(--ink)"></div></div>' +
+      '<div class="muted small" style="display:flex;justify-content:space-between"><span>רטוב</span><span>יבש</span></div>' +
+      '<div class="small" style="margin-top:2px">' + (w ? 'העציץ איבד בערך <b>' + r10(w.ml) + ' מ״ל מים</b>' + ' · ' + 'היעד: ' + r10(lo.ml) + '–' + r10(hi.ml) + ' מ״ל' + '<br>' : '') +
+      '<span class="muted">' + fmt(pct, 1) + '%' + (w ? ' = ' + fmt(w.pt, 1) + ' נק׳ לחות' : '') + '</span></div></div>';
+  };
+  return '<div class="card" id="steerSimple" style="margin:8px 0;padding:10px 12px"><b>👀 בפשטות: כמה העציץ התייבש</b>' +
+    row('🌙', sel ? 'בלילה שאחרי היום הזה' : 'בלילה האחרון', night, night && night.p3.pct, night && night.tgt.p3, ['נשאר רטוב מהיעד', 'ביעד', 'התייבש יותר מהיעד']) +
+    row('☀️', 'ביום, בין השקיה להשקיה (ממוצע)', day, day && day.p2.avg, day && day.tgt.p2, ['נשאר רטוב מהיעד', 'ביעד', 'התייבש יותר מהיעד']) +
+    '<details style="margin-top:10px"><summary class="small" style="cursor:pointer">מה המספרים אומרים?</summary><div class="small muted" style="margin-top:4px">' +
+    '<div>הפס הירוק = היעד של השלב. הסמן = איפה העציץ היה.</div>' +
+    '<div>אחוז = כמה ירד מהמשקל של העציץ כשהוא מלא במים.</div>' +
+    '<div>נק׳ לחות = אותם מים, מתוך נפח הקוקוס בעציץ (4.5 ליטר). ככה מודדים ב-AROYA.</div>' +
+    '<div>לפי AROYA: 5–10 נק׳ = עידוד צמיחה, 15–30 נק׳ = עידוד פריחה.</div></div></details></div>';
+}
 /* the small legend in the corner of the monitor's chart */
 function steerLegend(d, SUBS) {
   const it = [['var(--ink,#e8eef7)', steerMainName(d), '']].concat(steerEach(d).map((x) => [x.col, x.name, x.used ? '6 4' : '2 3'])).concat(Object.keys(SUBS).map((k) => [SUB_COL[k] || '#888', k === 'ecAvg' ? 'EC מצע שלנו (ממוצע)' : SUB_NAME[k], /^ec/.test(k) ? '2 3' : ''])).filter(Boolean);
@@ -516,6 +552,7 @@ function steerHover(el) {
     const r = svg.getBoundingClientRect(), x = (cx - r.left) / r.width * S.W; if (x < S.L || x > S.W - S.Rr) { tip.hidden = true; xl.setAttribute('opacity', 0); return; }
     const t = S.t0 + (x - S.L) / (S.W - S.L - S.Rr) * (S.t1 - S.t0), out = [];
     const p = near(d.pts, t, (q) => q.t); if (p) out.push(row('#e8eef7', esc(steerMainName(d)), (d.virt ? '' : fmt(p.w) + ' g · ') + fmt(Math.max(0, (S.fc - p.w) / S.fc * 100), 1) + '%'));
+    const wt = p && steerWater(d, Math.max(0, (S.fc - p.w) / S.fc * 100)); if (wt) out.push(row('#3b8cff', 'חסר מים', fmt(Math.round(wt.ml / 10) * 10) + ' מ״ל · ' + fmt(wt.pt, 1) + ' נק׳ לחות'));
     const LYh = S.LY || {};
     if (LYh.each) steerEach(d).forEach((x) => { const q = near(x.pts, t, (z) => z[0]); if (q) out.push(row(x.col, esc(x.name) + (x.used ? '' : ' (לא בחישוב)'), fmt(q[2]) + ' g · ' + fmt(Math.max(0, q[1]), 1) + '%')); });
     Object.keys(d.sub || {}).filter((k) => /^ec/.test(k) ? LYh.ec : LYh.drain).forEach((k) => { const q = near(d.sub[k].raw || [], t, (z) => z[0]); if (q) out.push(row(SUB_COL[k] || '#888', SUB_NAME[k] || k, /^ec/.test(k) ? fmt(q[1], 2) + ' mS' : fmt(q[1], 1) + '%')); });
