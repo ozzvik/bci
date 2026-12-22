@@ -109,8 +109,8 @@ const roomName = (r) => /^\d+$/.test(r) ? 'חדר ' + r : r;
 document.title = roomName(ROOM) + ' · BCI'; $('title').textContent = roomName(ROOM);
 store.set('lastRoom', ROOM);
 const R = Object.assign({ st: null, grow: null, gp: null, vals: {}, at: {}, dli: store.get('roomDli') || {} }, (() => { const v = store.get('roomVals'); return v && Date.now() - v.t < 6 * 3600000 ? { vals: v.vals || {}, at: v.at || {} } : {}; })());
-const GROUPS = ['אוויר', 'צמח ומשקל', 'השקיה', 'מצע ונקז', 'קרינה', 'דישון', 'תקינות', 'אחר'];
-const GCOL = { 'אוויר': '#3b8cff', 'צמח ומשקל': '#3ddc97', 'השקיה': '#22c3e6', 'מצע ונקז': '#c08457', 'קרינה': '#f5b942', 'דישון': '#9d8cff', 'תקינות': '#94a3b8', 'אחר': '#7f93b5' };
+const GROUPS = ['אוויר', 'צמח ומשקל', 'השקיה', 'מיכל השקיה', 'מצע ונקז', 'קרינה', 'דישון', 'תקינות', 'אחר'];
+const GCOL = { 'אוויר': '#3b8cff', 'צמח ומשקל': '#3ddc97', 'השקיה': '#22c3e6', 'מיכל השקיה': '#14b8a6', 'מצע ונקז': '#c08457', 'קרינה': '#f5b942', 'דישון': '#9d8cff', 'תקינות': '#94a3b8', 'אחר': '#7f93b5' };
 /* the rubrics' order of this user: {g: [group…], hide: {group|key: true}, t: {group: [key…]}} – on the server per user, a copy on the phone */
 const UID = (typeof USER !== 'undefined' && USER && USER.id) || 'me';
 let UIP = store.get('uip.' + UID) || {};

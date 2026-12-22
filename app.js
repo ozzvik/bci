@@ -1046,8 +1046,8 @@ async function makeZip(files) {
   e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
   return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/zip' });
 }
-const SENSOR_NAMES = { 1: ['ppfd', 'lux', 'full', 'ir'], 12: ['ec_raw', 'ec_temp', 'v2', 'v3'], 14: ['ec_raw', 'ec_temp', 'v2', 'v3'] };
-const SENSOR_UNITS = { ppfd: 'µmol/m²/s', lux: 'lux', ec_raw: 'raw', ec_temp: '°C', ec_cal: 'mS/cm' };
+const SENSOR_NAMES = { 40: ['tank_ec', 'tank_ph', 'v2', 'v3'], 1: ['ppfd', 'lux', 'full', 'ir'], 12: ['ec_raw', 'ec_temp', 'v2', 'v3'], 14: ['ec_raw', 'ec_temp', 'v2', 'v3'] };
+const SENSOR_UNITS = { ppfd: 'µmol/m²/s', lux: 'lux', ec_raw: 'raw', ec_temp: '°C', ec_cal: 'mS/cm', tank_ec: 'mS/cm', tank_ph: 'pH' };
 async function exportAll(days, say, ai) {
   days = Math.max(1, Math.min(30, days)); say = say || (() => {});
   const t0 = Date.now() - days * DAY, rows = [], warn = [];
@@ -1228,11 +1228,24 @@ METRICS.ph_fill = { name: 'pH מילוי – נמדד באלדר', unit: 'pH', c
    The page defines R = { st: stations, grow, vals / at: the latest Seymour + Eldar values and their times, dli, irr, steer, sey } and IRR.
    The irrigation parts also need steer.js, the feeding parts fert.js (metricsLoad brings them when the page has not). */
 const RM_OFF = 20;                                         // minutes without data = the station is off
+/* the irrigation tank: EC and pH of the PHEC-B2, sent by firmware/tank/tank_upload.py from the office PC as sensor 40 of the station TANK.
+   v2, v3 are only padding (the sheet keeps 4 values). ec / ph = the limits that colour the tiles – the same as in the service's config.json */
+const TANK = { dev: 'TANK', id: 40, g: 'מיכל השקיה', ec: [1.0, 2.7], ph: [5.0, 6.1] };
 const RM_SENSOR = {
   1:  [['PPFD', 0, 'µmol', 0, 'קרינה']],
   12: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
   14: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
+  [TANK.id]: [['EC מיכל', 0, 'mS/cm', 2, TANK.g], ['pH מיכל', 1, '', 2, TANK.g]],
 };
+/** the two tiles of the tank. x = its last reading (none = nothing in the last 3 days). An old one is marked, never coloured as a current one */
+function tankTiles(add, s, x, grow) {
+  const now = Date.now(), t = x ? Date.parse(x.at) : NaN, old = !(now - t <= RM_OFF * 60000), when = (a) => (dayKey(a) === dayKey(now) ? '' : dm(a) + ' ') + hm(a);
+  RM_SENSOR[TANK.id].forEach(([lab, i, unit, d, g]) => {
+    const k = i ? 'ph' : 'ec', v = x ? Number(x.v[i]) : NaN, f = k + '_fill', fill = grow && R.vals[f] != null ? 'מילוי אלדר ' + fmt(R.vals[f], d) + (R.at[f] ? ' (' + when(R.at[f]) + ')' : '') : '';
+    add(g, 'st|' + s.id + '|' + TANK.id + '|' + i + '|0', lab, fmt(v, d), unit, [isFinite(t) ? (old ? '⚠ לא עדכני · ' : '') + 'נמדד ' + when(t) : '⚠ לא מדווח', fill].filter(Boolean).join(' · '),
+      old ? 'off old' : inBand(v, TANK[k], 0), { n: lab, u: unit, d }, { t: isFinite(t) ? t : null, old });
+  });
+}
 /** the stations of a room, and the room of the batch (its scale is the batch's scale) */
 const roomStations = (room) => ((R.st && R.st.stations) || []).filter((s) => !s.hidden && String(s.room || '') === room);
 function growRoomOf() { const c = (R.grow && R.grow.cycle) || store.get('cycle') || {}, s = ((R.st && R.st.stations) || []).find((x) => !x.hidden && x.id === c.scale); return s ? String(s.room || '') : null; }
@@ -1340,6 +1353,7 @@ function roomMetrics(room, all) {
       add('אוויר', 'pw|' + s.id + '|h', 'לחות', fmt(s.h), '%', where, off ? 'off' : '', null, at(s.airAt));
       if (all && s.h != null) add('אוויר', 'pw|' + s.id + '|v', 'VPD', fmt(vpdOf(+s.t, +s.h), 2), 'kPa', where, off ? 'off' : '', null, at(s.airAt));
     }
+    if (s.id === TANK.dev) return tankTiles(add, s, (s.sensors || {})[TANK.id], grow);
     Object.keys(s.sensors || {}).sort((a, b) => a - b).forEach((id) => {
       const x = s.sensors[id], def = RM_SENSOR[id], cal = (s.cal || {})[id];
       (def || [['מכשיר ' + id, 0, '', 2, 'אחר']]).forEach(([lab, idx, unit, d, g, isEc]) => {
@@ -1397,7 +1411,7 @@ const MS_WORDS = {
   ec: ['ec', 'מוליכות', 'conductivity'], ph: ['ph', 'חומציות', 'acidity'], drain: ['נקז', 'drain', 'drainage', 'runoff'], substrate: ['מצע', 'substrate', 'soil', 'media'],
   ppfd: ['ppfd', 'par'], dli: ['dli'], light: ['אור', 'תאורה', 'קרינה', 'light'], spectrum: ['ספקטרום', 'כחול', 'אדום', 'spectrum', 'blue', 'red'],
   weight: ['משקל', 'weight', 'scale'], dry: ['ייבוש', 'דרייבק', 'dryback', 'dry back', 'drying'], irr: ['השקיה', 'השקיות', 'מים', 'irrigation', 'water'], noise: ['רעש', 'noise'],
-  fert: ['דישון', 'דשן', 'מילוי', 'מיכל', 'fertilizer', 'feeding', 'fill', 'tank'],
+  fert: ['דישון', 'דשן', 'מילוי', 'מיכל', 'fertilizer', 'feeding', 'fill', 'tank'], tank: ['מיכל', 'מיכל השקיה', 'tank', 'irrigation tank', 'water tank'],
   N: ['n', 'npk', 'חנקן', 'nitrogen'], P: ['p', 'npk', 'זרחן', 'phosphorus'], K: ['k', 'npk', 'אשלגן', 'potassium'], Ca: ['ca', 'סידן', 'calcium'], Mg: ['mg', 'מגנזיום', 'magnesium'], S: ['s', 'גופרית', 'sulfur', 'sulphur'],
   NH4: ['nh4', 'אמון', 'אמוניום', 'ammonium'], Fe: ['fe', 'ברזל', 'iron'], Mn: ['mn', 'מנגן', 'manganese'], Zn: ['zn', 'אבץ', 'zinc'], B: ['b', 'בור', 'boron'], Cu: ['cu', 'נחושת', 'copper'], Mo: ['mo', 'מוליבדן', 'molybdenum'],
 };
@@ -1412,7 +1426,7 @@ function msTags(x) {
   if (MS_TAGS[k]) return MS_TAGS[k].split(' ');
   if (p[0] === 'ppm_' + k.slice(4)) return [k.slice(4), 'fert'];
   if (p[0] === 'pw') return (MS_FIELD[p[2]] || '').split(' '); if (p[0] === 'sey') return (MS_FIELD[p[1]] || '').split(' ');
-  if (p[0] === 'dli') return ['dli', 'light'];
+  if (p[0] === 'dli') return ['dli', 'light']; if (p[0] === 'st' && p[2] === String(TANK.id)) return [p[3] === '1' ? 'ph' : 'ec', 'tank'];
   const w = ' ' + msNorm(x.label) + ' '; return Object.keys(MS_WORDS).filter((t) => t.length > 1 && t !== 'rh' && MS_WORDS[t].some((s) => s.length > 1 && w.includes(' ' + s + ' ')));
 }
 /** the metrics that fit every word of the query. A whole known word ("pH", "K") means only its tag; a part of a word ("hum") fits what starts with it */
@@ -1434,7 +1448,7 @@ function msState(x, loading, now) {
   const when = (t) => (dayKey(t) === dayKey(now) ? '' : dm(t) + ' ') + hm(t), tg = x.tgt && !/יעד/.test(x.sub || '') ? 'יעד ' + x.tgt[0] + '–' + x.tgt[1] : '', J = (...a) => a.filter(Boolean).join(' · ');
   if (x.value === '…' && loading) return { v: '…', note: J('טוען…', tg), old: true };
   if (x.value === '…' || x.value === '—') return { v: '—', note: J(x.t ? 'לא מדווח מאז ' + when(x.t) : 'אין נתון', tg || x.sub), old: true };
-  if (x.old) return { v: x.value, note: J('⚠ לא עדכני', x.t ? 'נמדד ' + when(x.t) : 'זמן המדידה לא ידוע', tg || x.sub), old: true };
+  if (x.old) return { v: x.value, note: /^⚠/.test(x.sub || '') ? x.sub : J('⚠ לא עדכני', x.t ? 'נמדד ' + when(x.t) : 'זמן המדידה לא ידוע', tg || x.sub), old: true };
   return { v: x.value, note: J(tg, x.sub, x.t && !String(x.sub || '').includes(hm(x.t)) ? when(x.t) : ''), old: false };
 }
 /** every metric of every room: the stations, the grow room with Seymour + Eldar, and the other rooms Seymour measures */
@@ -1564,7 +1578,7 @@ function monGroups(S, keep) {
   (S || []).forEach((s) => { const src = scale(s.id) || s.name || s.id, light = /^PAR/i.test(s.id);
     if (s.w != null || scale(s.id)) put('pw|' + s.id + '|w', 'משקל', src, metricOf('pw|' + s.id + '|w'));
     if (s.t != null) [['t', 'טמפרטורה'], ['h', 'לחות'], ['v', 'VPD']].forEach(([k, n]) => put('pw|' + s.id + '|' + k, n, 'תחנת ' + src, metricOf('pw|' + s.id + '|' + k)));
-    const ids = Object.keys(s.sensors || {}); (ids.length || !light ? ids : ['1']).sort((a, b) => a - b).forEach((id) => sens(s, id, src)); });
+    const ids = Object.keys(s.sensors || {}); (ids.length ? ids : light ? ['1'] : s.id === TANK.dev ? [String(TANK.id)] : []).sort((a, b) => a - b).forEach((id) => sens(s, id, src)); });
   (keep || []).forEach((k) => { const p = k.split('|'), s = (S || []).find((x) => x.id === p[1]) || { id: p[1] }; if (own.some((i) => i.key === k)) return; const src = scale(p[1]) || s.name || p[1];
     if (p[0] === 'st') sens(s, p[2], src); else if (p[0] === 'pw') put(k, { w: 'משקל', t: 'טמפרטורה', h: 'לחות', v: 'VPD' }[p[2]] || k, src, metricOf(k)); });
   grp('own', 'התחנות שלנו', COL.w, own);
@@ -1610,7 +1624,7 @@ function i18nRun(D) {
     'מה להציג על התמונה': 'What to show on the photo', 'הבחירה משותפת לכל המסכים, ונפרדת מהאריחים. הערכים הם משעת הצילום.': 'One choice for all the screens, apart from the tiles. The values are from the time of the photo.', 'לא נבחרו נתונים': 'No values chosen', 'מה להציג': 'What to show', 'נתונים': 'Values', 'טוען HD': 'Loading HD', 'HD לא נטען': 'HD did not load', 'לא נטען': 'not loaded', 'אין נתון': 'no reading', 'לא מדווח': 'not reporting', 'מאז': 'since', 'הגדלת התמונה': 'Enlarge the photo', 'תמונה מוגדלת': 'Enlarged photo', 'שעת הצילום': 'Time of the photo',
     'ממוצע התחנה ו-Seymour': 'average of the station and Seymour', 'החיישן שלנו, ובלעדיו Seymour': 'our sensor, without it Seymour', 'אקלים וקרינה': 'Climate and light', 'נקז דרום': 'South drain', 'נקז צפון': 'North drain', 'התחנות שלנו': 'Our stations', 'מילוי המיכל': 'Tank fill', 'אלדר': 'Eldar', 'אלדר, מהמינונים': 'Eldar, from the doses', 'דרום': 'south', 'צפון': 'north', 'תחנת': 'station', 'משקל 1': 'Scale 1', 'משקל 2': 'Scale 2', 'קרינה שלי': 'my light sensor',
     'טמפ׳ עלה': 'Leaf temp', 'VPD עלה': 'Leaf VPD', 'כחול : אדום': 'Blue : red', 'EC נקז': 'Drain EC', 'pH נקז': 'Drain pH', 'נפח נקז': 'Drain volume', 'EC השקיה': 'Irrigation EC', 'pH השקיה': 'Irrigation pH', 'נפח השקיה': 'Irrigation volume', 'דקות השקיה': 'Irrigation minutes', 'לחות מצע': 'Substrate moisture', 'EC מי נקבוביות': 'Pore-water EC', 'EC מצע כולל': 'Substrate bulk EC', 'EC מצע': 'Substrate EC', 'טמפ׳ מצע': 'Substrate temp', 'מכשיר': 'device', 'גולמי': 'raw', 'דק׳': 'min',
-    'EC מילוי מחושב': 'Fill EC calculated', 'מילוי': 'fill', 'מים בהשקיה': 'Water per irrigation', 'מים לעציץ בהשקיה': 'Water per pot, last irrigation', 'השקיות היום': 'Irrigations today', 'מים לעציץ היום': 'Water per pot today', 'נשאר במצע': 'Stayed in the substrate', 'נקז משוער': 'Estimated drain', 'מ״ל': 'ml', 'ל׳': 'L',
+    'EC מילוי מחושב': 'Fill EC calculated', 'מילוי': 'fill', 'מיכל השקיה': 'Irrigation tank', 'EC מיכל': 'Tank EC', 'pH מיכל': 'Tank pH', 'מילוי אלדר': 'Eldar fill', 'מים בהשקיה': 'Water per irrigation', 'מים לעציץ בהשקיה': 'Water per pot, last irrigation', 'השקיות היום': 'Irrigations today', 'מים לעציץ היום': 'Water per pot today', 'נשאר במצע': 'Stayed in the substrate', 'נקז משוער': 'Estimated drain', 'מ״ל': 'ml', 'ל׳': 'L',
     /* the photo compare (photos.html) */
     'השוואה': 'Compare', 'השווה': 'Compare', 'B = אותה שעה אתמול': 'B = same hour yesterday', 'B = אותה שעה לפני שבוע': 'B = same hour a week ago', 'זה לצד זה': 'Side by side', 'מחוון': 'Slider', 'בלי זום': 'No zoom',
     'הקרובה ביותר שיש (ביקשת': 'the nearest there is (you asked for', 'אין תמונה סמוך לזמן הזה': 'No photo near this time',

@@ -52,6 +52,7 @@ const SENSOR = {
   1:  { name: 'קרינה', tiles: (v) => [['PPFD', fmt(v[0], 0), 'µmol', 'חיישן קרינה'], ['LUX', fmt(v[1], 0), '', 'full ' + fmt(v[2], 0) + ' · IR ' + fmt(v[3], 0)]] },
   12: { name: 'EC', ec: true, tiles: ecTiles(12) },
   14: { name: 'EC', ec: true, tiles: ecTiles(14) },
+  [TANK.id]: { name: 'מיכל השקיה', tiles: (v) => [['EC מיכל', fmt(v[0], 2), 'mS/cm', ''], ['pH מיכל', fmt(v[1], 2), '', '']] },
 };
 let DATA = null, editing = null;
 const OFF_MIN = 20;                                         // no data for 20 minutes = the station is shown as off

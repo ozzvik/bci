@@ -59,7 +59,7 @@ html, body { overflow-x: hidden; }
 .tile .v small { font-size: calc(14px * var(--fs, 1)); font-weight: 600; color: var(--muted); margin-inline-start: 3px; }
 .tile .s { font-size: calc(12px * var(--fs, 1)); color: var(--muted); margin-top: auto; padding-top: 4px; unicode-bidi: plaintext; }
 .tile.big { grid-column: span 2; }
-.tile.good .v { color: var(--green); } .tile.warn .v { color: var(--amber); } .tile.bad .v { color: var(--red); }
+.tile.good .v { color: var(--green); } .tile.warn .v { color: var(--amber); } .tile.bad .v { color: var(--red); } .tile.old .v { color: var(--faint); } .tile.old .s { color: var(--amber); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); display: inline-block; }
 .dot.good { background: var(--green); } .dot.warn { background: var(--amber); } .dot.bad { background: var(--red); }
 .bar { height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; margin-top: 8px; }
