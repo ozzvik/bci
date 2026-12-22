@@ -459,6 +459,7 @@ async function loadAll() {
     cached('stations', 'action=stations', (j) => { R.st = j; render(); }, err),
     cached('grow1', 'action=grow&days=1', (j, old) => { R.grow = j; store.set('cycle', j.cycle); render(); if (!old && !R.fp) { R.fp = 1; feedPlanPush(j.cycle); } }, err),   // the dosing plan the server checks the fills against: sent when it changed
   ]);
+  if (myStations().some((s) => s.id === PROP_ST)) cached('hub', 'action=hub', () => render(), () => {});   // the targets of the day in the propagation room
   loadDli();
   if (isGrowRoom()) {
     const steer = location.hash === '#steer'; cams(); more(); if (steer) { history.replaceState(null, '', location.pathname + location.search); steerOpen(); }

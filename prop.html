@@ -11,6 +11,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<style>
+  .tgt { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: calc(14px * var(--fs, 1)); } .tgt th, .tgt td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap; } .tgt th { color: var(--muted); font-weight: 600; font-size: calc(12.5px * var(--fs, 1)); }
+  .tgt tr.on td { background: color-mix(in srgb, var(--green) 16%, transparent); font-weight: 800; } .tgt td:nth-child(2) { white-space: normal; } .tgt small { display: block; font-weight: 500; color: var(--muted); }
+  a.it { color: inherit; text-decoration: none; }
+</style>
 </head>
 <body>
 <header class="top">
@@ -21,6 +26,8 @@
 
 <main class="wrap">
   <section class="grp" style="margin-top:0"><h2>📡 עכשיו בחדר <span class="r" id="when"></span></h2><div class="tiles" id="tiles"></div></section>
+  <section class="card" style="margin-top:14px"><h2>🎯 יעדים לפי ימים מהנעיצה <span class="r" id="tgDay"></span></h2><div id="tgNote" class="small muted"></div><div id="tg" style="overflow-x:auto"></div></section>
+  <section class="card" style="margin-top:14px"><h2>📈 VPD · 48 שעות</h2><div class="chart" id="ch"></div><div class="small muted" id="chN"></div></section>
   <div class="links" id="links"></div>
   <a class="btn primary" href="mothers.html" style="margin-top:10px">🌿 צמחי אם – דיווח, תמונות ודירוג</a>
 
@@ -28,6 +35,7 @@
     <div class="card"><h2>🌱 אצוות השרשה <span class="r" id="bCount"></span></h2><div class="list" id="batches" style="margin-top:0"></div></div>
     <div style="display:flex;flex-direction:column;gap:14px">
       <div class="card"><h2>💧 מגשים שצריכים השקיה <span class="r" id="wCount"></span></h2><div class="list" id="water" style="margin-top:0"></div></div>
+      <div class="card" id="momCard" hidden><h2>🌿 חדרי האמהות</h2><div class="list" id="momR" style="margin-top:0"></div></div>
       <div class="card" id="tasksCard"><h2>📋 משימות</h2><div class="list" id="tasks" style="margin-top:0"></div></div>
     </div>
   </div>
@@ -41,10 +49,12 @@ function render(j) {
   const p = j.prop || {}, cl = j.climate, r = p.round, today = dayKey(Date.now());
   const B = p.batches || [], W = p.water || [], trays = B.reduce((s, b) => s + (b.trays || 0), 0);
   $('sub').textContent = B.length + ' אצוות פעילות · ' + trays + ' מגשים';
-  $('when').textContent = cl ? ago(Date.parse(cl.at)) + (cl.source ? ' · ' + cl.source : '') : '';
+  const q = propNow(j), on = cl && Date.now() - Date.parse(cl.at) < 45 * 60000;   /* an old reading is never shown as the air of now */
+  $('when').textContent = cl ? (on ? '' : '⚠ החיישן לא מדווח · ') + ago(Date.parse(cl.at)) + (cl.source ? ' · ' + cl.source : '') : '⚠ החיישן לא מדווח';
+  const air = (lab, k, m, unit, d) => { const c = propCheck(q, m === 'temp' ? 'temp' : m, on ? cl[m] : null); return tile(lab, on ? fmt(cl[m], d) : '—', unit, c[0], on ? c[1] : 'off').replace('<div class="tile', '<div data-chart="pw|' + PROP_ST + '|' + k + '" class="tile'); };
+  targets(q, p.stages || []);
   $('tiles').innerHTML = [
-    tile('VPD', cl ? fmt(cl.vpd, 2) : '—', 'kPa', '', cl ? vpdState(cl.vpd) : ''),
-    tile('טמפ׳ · לחות', cl ? fmt(cl.temp, 1) + '°' : '—', cl ? fmt(cl.rh) + '%' : '', p.day ? 'היום <span class="num">' + fmt(p.day.tMin, 1) + '–' + fmt(p.day.tMax, 1) + '°</span>' : ''),
+    air('VPD', 'v', 'vpd', 'kPa', 2), air('טמפרטורה', 't', 'temp', '°C', 1), air('לחות', 'h', 'rh', '%', 0),
     tile('נשקלו היום', r ? r.weighed : '—', r ? '/ ' + r.active : '', r && r.active ? (r.weighed >= r.active ? 'הסבב הושלם' : 'נשארו ' + (r.active - r.weighed)) : '', r && r.active && r.weighed >= r.active ? 'good' : ''),
     tile('צריכים השקיה', W.length, '', 'מגשים מעל הסף', W.length ? 'warn' : 'good'),
   ].join('');
@@ -62,12 +72,36 @@ function render(j) {
   const ua = store.get('adminUrl'), uw = store.get('workerUrl');
   $('links').innerHTML = (uw ? '<a class="btn primary" href="' + esc(uw) + '">🧺 פתח סבב שקילה</a>' : '') + (ua ? '<a class="btn" href="' + esc(ua) + '">🌱 ניהול ריבוי (אדמין)</a>' : '') + (!ua || !uw ? '<a class="btn" href="index.html">⚙️ להוספת קישורי האפליקציות – גלגל השיניים בדף הבית</a>' : '');
 }
+/* the targets of every stage; the one in force is marked */
+function targets(q, S) {
+  $('tgDay').textContent = q ? 'יום ' + q.day : '';
+  $('tgNote').textContent = !S.length ? 'אין יעדים מהשרת' : !q ? 'אין אצווה פעילה' : q.open ? '' : 'הייחורים בתוך הפרופוגטור. חיישן החדר לא מודד אותם, ולכן הערכים למעלה בלי צבע.';
+  $('tg').innerHTML = S.length ? '<table class="tgt"><thead><tr><th>יום</th><th>מצב</th><th>טמפ׳</th><th>לחות</th><th>VPD</th></tr></thead><tbody>' + S.map((s, i) => '<tr' + (q && q.s === s ? ' class="on"' : '') + '><td class="num">' + s.from + (S[i + 1] ? (S[i + 1].from - 1 > s.from ? '–' + (S[i + 1].from - 1) : '') : '+') + '</td><td>' + (DOME[s.dome] || esc(s.dome)) + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</td><td class="num">' + fmt(s.temp, 1) + '°</td><td class="num">' + fmt(s.rh) + '%</td><td class="num">' + fmt(vpdOf(s.temp, s.rh), 2) + '</td></tr>').join('') + '</tbody></table>' : '';
+}
+function drawChart(j) {
+  const t1 = Date.now(), t0 = t1 - 2 * DAY, P = (j.points || []).map((p) => [Date.parse(p.at), p.vpd]).filter((p) => p[0] >= t0 && p[1] != null), q = propNow(store.get('hub')), b = q && q.open ? q.vpd : null, v = P.map((p) => p[1]).concat(b || []);
+  if (!P.length) { $('ch').innerHTML = ''; $('chN').textContent = 'אין נתונים בטווח הזה'; return; }
+  const lo = Math.max(0, arrMin(v) - .1), hi = arrMax(v) + .1;
+  chart($('ch'), { t0, t1, height: 190, tip: false, yl: { min: lo, max: hi, fmt: (x) => fmt(x, 2) }, bands: b ? [[b[0], b[1], 'color-mix(in srgb, var(--green) 14%, transparent)']] : [], series: [{ pts: P, color: COL.vpd, gap: 90 * 60000, width: 2 }],
+    onHover: (t) => { const p = P.reduce((a, x) => Math.abs(x[0] - t) < Math.abs(a[0] - t) ? x : a); $('chN').textContent = hm(p[0]) + ' · ' + fmt(p[1], 2) + ' kPa'; return { t: p[0], v: p[1] }; } });
+  $('chN').textContent = b ? 'הרצועה הירוקה = היעד של היום: ' + fmt(b[0], 2) + '–' + fmt(b[1], 2) + ' kPa' : '';
+}
+/* the mothers' rooms: the air now, a tap opens the room */
+function moms() {
+  const S = ((store.get('stations') || {}).stations || []).filter((s) => !s.hidden && s.room), L = [...new Set((store.get('roomsReg') || []).map((r) => r.id).concat(S.map((s) => String(s.room))))].filter((r) => roomKind(r) === 'mom').sort((a, b) => a.localeCompare(b, 'he'));
+  $('momCard').hidden = !L.length;
+  $('momR').innerHTML = L.map((r) => { const s = S.find((x) => String(x.room) === r && x.t != null && x.last && Date.now() - Date.parse(x.last) < 30 * 60000), has = S.some((x) => String(x.room) === r);
+    return '<a class="it" href="room.html?r=' + encodeURIComponent(r) + '"><b>' + esc(r) + '</b><span class="r">' + (s ? '<span class="num">' + fmt(s.t, 1) + '° · ' + fmt(s.h) + '% · VPD ' + fmt(vpdOf(s.t, s.h), 2) + '</span>' : has ? 'החיישן לא מדווח' : 'אין חיישן') + ' ‹</span></a>'; }).join('');
+}
 async function loadAll() {
-  $('refresh').classList.add('spin'); $('msg').textContent = ''; $('msg').className = 'msg';
-  await cached('hub', 'action=hub', render, (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; });
+  $('refresh').classList.add('spin'); $('msg').textContent = ''; $('msg').className = 'msg'; moms();
+  cached('stations', 'action=stations', moms, () => {}); api('action=rooms').then((j) => { store.set('roomsReg', j.rooms || []); moms(); }).catch(() => {});
+  cached('propclim', 'action=climate&days=2', (j) => { CL = j; drawChart(j); }, () => {});
+  await cached('hub', 'action=hub', (j) => { render(j); if (CL) drawChart(CL); }, (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; });
   $('refresh').classList.remove('spin');
 }
 $('refresh').onclick = loadAll;
+let CL = null;
 loadAll();
 liveRefresh(() => !document.hidden, loadAll);   // every minute, and at once when the app comes back to the screen
 </script>

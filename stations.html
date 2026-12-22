@@ -66,7 +66,7 @@ function card(s) {
   if (s.w != null) T.push(ch(tile('משקל', fmt(s.w, 0), 'g', s.wAt ? hm(Date.parse(s.wAt)) : ''), 'pw|' + s.id + '|w'));
   if (s.t != null) {
     const v = vpdOf(s.t, s.h);
-    T.push(ch(tile('טמפ׳', fmt(s.t, 1), '°C', ''), 'pw|' + s.id + '|t'), ch(tile('לחות', fmt(s.h, 0), '%', ''), 'pw|' + s.id + '|h'), ch(tile('VPD', fmt(v, 2), 'kPa', '', vpdState(v)), 'vpd'));
+    T.push(ch(tile('טמפ׳', fmt(s.t, 1), '°C', ''), 'pw|' + s.id + '|t'), ch(tile('לחות', fmt(s.h, 0), '%', ''), 'pw|' + s.id + '|h'), ch(tile('VPD', fmt(v, 2), 'kPa', '', s.dev ? '' : vpdState(v)), 'vpd'));
   }
   Object.keys(s.sensors || {}).sort((a, b) => a - b).forEach((id) => {
     const x = s.sensors[id], def = SENSOR[id], c = (s.cal || {})[id];

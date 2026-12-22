@@ -76,9 +76,9 @@ let ST = null, GR = null;
 const R = { st: null, grow: null, vals: {}, at: {}, dli: {} }; let IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, store.get('irrcfg') || {});
 function toSearch() { R.st = ST; R.grow = GR; MS.draw(); }
 /* the rooms and their kind: a room = a name (the same one the stations carry); its kind is kept on the server (action=rooms) */
-const ROOM_T = { grow: ['🌸', 'חדר גידול'], mom: ['🌿', 'חדר אמהות'], prop: ['🌱', 'חדר ייחורים'], dry: ['🍂', 'חדר ייבוש'], other: ['🏠', 'חדר'] };
+const ROOM_T = ROOM_KIND;   /* app.js */
 let RM = store.get('roomsReg') || [];
-const roomType = (r) => (RM.find((x) => x.id === r) || {}).type || '';
+const roomType = roomKind;
 const ROOM_GO = { grow: [['📋 סקר שולחנות', 'mothers.html?v=survey'], ['📺 מוניטור', 'monitor.html?r=']], mom: [['🌿 צמחי אם', 'mothers.html?v=mom']], prop: [['🌱 ריבוי', 'prop.html']], dry: [], other: [] };
 function render() {
   if (!ST) return;
@@ -86,7 +86,8 @@ function render() {
   const c = (GR && GR.cycle) || store.get('cycle') || {}, all = (ST.stations || []).filter((s) => !s.hidden), R = {};
   all.forEach((s) => { const r = String(s.room || ''); if (r) (R[r] = R[r] || []).push(s); });
   RM.forEach((x) => { if (!R[x.id]) R[x.id] = []; });
-  const names = Object.keys(R).sort((a, b) => a.localeCompare(b, 'he', { numeric: true })), last = store.get('lastRoom');
+  const ord = (r) => { const i = Object.keys(ROOM_T).indexOf(roomType(r)); return i < 0 ? 9 : i; };
+  const names = Object.keys(R).filter(canRoom).sort((a, b) => ord(a) - ord(b) || a.localeCompare(b, 'he', { numeric: true })), last = store.get('lastRoom');
   const none = all.filter((s) => !s.room).length;
   if (!ROOMS_OK) { $('rooms').innerHTML = '<p class="muted">אין לך גישה לחדרים</p>'; return; }
   $('rooms').innerHTML = names.map((r) => {
@@ -97,7 +98,7 @@ function render() {
     return '<a class="room" href="room.html?r=' + encodeURIComponent(r) + '"><span class="st' + (!L.length ? ' none' : on < L.length ? ' off' : '') + '"></span><h2>' + TI[0] + ' ' + esc(roomName(r)) + (r === last ? ' <small class="muted" style="font-size:12px;font-weight:500">אחרון</small>' : '') + '</h2>' +
       '<div class="b">' + (ty ? TI[1] + ' · ' : '<span style="color:var(--amber)">סוג החדר לא נבחר</span> · ') + (grow && c.name ? '🌿 ' + esc(c.name) + (po ? ' · ' + esc(po.stage.name) + ' יום ' + po.day : '') + ' · ' : '') + (L.length ? L.length + ' תחנות' + (on < L.length ? ' · ' + (L.length - on) + ' לא מדווחות' : '') : 'בלי תחנות עדיין') + '</div>' + (go ? '<div class="rgos">' + go + '</div>' : '') +
       (kv.length ? '<div class="kv">' + kv.map((x) => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div>' : '') + '</a>';
-  }).join('') + (none ? '<a class="room" href="settings.html#stations" style="border-style:dashed"><h2>➕ ' + none + ' תחנות בלי חדר</h2><div class="b">לשיוך בהגדרות ← תחנות וחדרים</div></a>' : '')
+  }).join('') + (none && isManager() ? '<a class="room" href="settings.html#stations" style="border-style:dashed"><h2>➕ ' + none + ' תחנות בלי חדר</h2><div class="b">לשיוך בהגדרות ← תחנות וחדרים</div></a>' : '')
     || '<p class="muted">אין עדיין תחנות משויכות לחדרים. לחיצה ארוכה על תחנה למטה = שיוך לחדר.</p>';
   $('rooms').querySelectorAll('[data-go]').forEach((g) => { g.onclick = (e) => { e.preventDefault(); e.stopPropagation(); location.href = g.dataset.go; }; });
   $('roomsEdit').style.display = isManager() ? '' : 'none';
@@ -109,7 +110,7 @@ function alerts() {
   const A = [], all = ((ST && ST.stations) || []).filter((s) => !s.hidden && s.room);
   FEED.filter((a) => Date.now() - a.t < 24 * 3600000 && a.prog >= (ELDAR.progs || [0])[0] && a.prog <= (ELDAR.progs || [0, 999])[1]).slice(-1)
     .forEach((a) => A.push([a.items.some((x) => x.lvl === 'bad') ? 'bad' : '', '🧪 חריגה בדישון ' + hm(a.t) + ': ' + a.items[0].msg + (a.items.length > 1 ? ' (+' + (a.items.length - 1) + ')' : ''), 'room.html?r=' + encodeURIComponent((all.find((s) => s.id === ((GR && GR.cycle) || {}).scale) || {}).room || '') + '#more']));
-  all.filter((s) => !s.last || Date.now() - Date.parse(s.last) > 30 * 60000).forEach((s) => A.push(['', '📡 ' + (s.spot || s.id) + ' (' + roomName(s.room) + ') לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : ''), 'room.html?r=' + encodeURIComponent(s.room)]));
+  all.filter((s) => !s.last || Date.now() - Date.parse(s.last) > 30 * 60000).forEach((s) => A.push(['', '📡 ' + (s.spot || (s.dev ? 'Seymour' : s.id)) + ' (' + roomName(s.room) + ') לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : ''), 'room.html?r=' + encodeURIComponent(s.room)]));
   if (GR) { const P = plantNow(GR.points || [], GR.cycle || {}), r = (all.find((s) => s.id === (GR.cycle || {}).scale) || {}).room;
     if (P.db != null && P.db >= P.lim) A.unshift(['bad', '💧 ' + roomName(r || '') + ': ייבוש ' + fmt(P.db, 1) + '% – להשקות', 'room.html?r=' + encodeURIComponent(r || '')]); }
   const w = HUB && HUB.prop ? (HUB.prop.water || []).length : 0; if (w) A.push(['', '🌱 ' + w + ' מגשים בריבוי צריכים השקיה', '#trays']);
@@ -169,8 +170,8 @@ $('alarmLink').onclick = async (e) => {
 /* workers see only the areas the manager allowed (settings → access) */
 { const area = { 'prop.html': 'prop', '#': 'prop', 'batch.html': 'batch', 'fert.html': 'fert', 'photos.html': 'batch', 'mgmt.html': 'mgmt', 'settings.html': 'set' };
   document.querySelectorAll('.more a').forEach((a) => { const k = area[a.getAttribute('href')]; if (k && !canOpen(k)) a.hidden = true; }); }
-const ROOMS_OK = canOpen('batch');
-if (ROOMS_OK) metricSearch($('search'), { steer: (r) => { location.href = 'room.html?r=' + encodeURIComponent(r) + '#steer'; } });
+const ROOMS_OK = canOpen('batch') || canOpen('prop');
+if (canOpen('batch')) metricSearch($('search'), { steer: (r) => { location.href = 'room.html?r=' + encodeURIComponent(r) + '#steer'; } });
 /* what is saved: the rooms as they are on the server now, with only the changes made in this editor (was = the list it opened with).
    A list kept in the phone may be old, so a room it does not know is never dropped. */
 function roomsMerge(now, was, L) {

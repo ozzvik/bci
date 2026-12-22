@@ -28,6 +28,7 @@
   .rng label span { flex: 1; }
   .rng input, .wk input { width: 48px; font: inherit; font-weight: 700; text-align: center; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 5px 2px; direction: ltr; }
   .rng select, .ff select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 5px; max-width: 150px; }
+  #propT select { max-width: 116px; }
   .wk { display: flex; gap: 4px; align-items: center; font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
   .x { border: 0; background: none; color: var(--faint); font-size: calc(18px * var(--fs, 1)); padding: 0 4px; }
   .ord { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-top: 1px solid var(--line); }
@@ -73,6 +74,8 @@
     <div class="sc"><h3>📤 ייצוא כל הנתונים לניתוח</h3><p>קובץ ZIP אחד עם כל מה שנאסף בטווח: משקל ואוויר מהתחנות, השקיות, EC וקרינה, אקלים, נקז, מצע וספקטרום מ-Seymour, ויעדי השלבים והכיולים. מעלים את הקובץ ל-Claude בצ'אט ושואלים.</p>
       <div class="seg2" id="xDays"><button data-v="1">יום</button><button data-v="3">3 ימים</button><button data-v="7" class="on">שבוע</button><button data-v="14">14 יום</button><button data-v="30">30 יום</button></div>
       <div class="links" style="margin-top:10px"><button class="btn primary" id="xGo">⬇ ייצוא לניתוח (ZIP מלא)</button><button class="btn" id="xAi">✨ ייצוא לג'מיני / ChatGPT</button></div><p class="muted small" style="margin-top:6px">לג'מיני / ChatGPT: שני קבצים קטנים – טבלה עם שורה כל 15 דקות ועמודה לכל מדד, וקובץ טקסט עם ההקשר. מעלים את שניהם יחד.</p><div class="muted small" id="xMsg" style="margin-top:6px"></div><button class="btn primary" id="xRe" hidden style="margin-top:8px">📤 הקובץ מוכן – לחץ לשיתוף / שמירה</button></div>
+    <div class="sc" id="propT"><h3>🌱 יעדי ההשרשה במשרשה</h3><p>לכל שלב: מאיזה יום אחרי הנעיצה (יום 0 = יום הנעיצה), מצב הפרופוגטור, טמפרטורה ולחות. ה-VPD מחושב לבד. אלה אותם יעדים שבדף ניהול הריבוי ובמסך החדר.</p>
+      <div id="ptL" class="muted small">טוען…</div><div class="links" style="margin-top:8px"><button class="btn" id="ptAdd" hidden>➕ שלב</button><button class="btn primary" id="ptSave" hidden>💾 שמור יעדי השרשה</button></div><div class="msg" id="ptMsg" role="status"></div></div>
     <div class="sc"><h3>שלבי האצווה</h3><p>היעדים של כל שלב (טווח מינימום–מקסימום) ותוכנית הדישון שלו. יעדי הייבוש (P2 בין השקיות, P3 בלילה) נקבעים בכרטיס ה-Crop steering בדף החדר. בכל שלב ספירת הימים מתחילה מ-1 לפי תאריך ההתחלה שלו בדף האצווה.</p><div id="stages"></div></div>
     <div class="sc"><h3>תתי-השלבים של ההפרחה</h3><p>לפי שבוע הפריחה. השבוע האחרון ממשיך עד הייבוש.</p><div id="subs"></div><div class="links" style="margin-top:8px"><button class="btn" id="addSub">➕ תת-שלב</button></div></div>
     <div class="sc"><h3>חישוב EC במחשבון הדישון</h3><p>EC = סך כל היסודות (ppm) ÷ מחלק + EC של המים.</p>
@@ -162,6 +165,33 @@ $('subs').addEventListener('click', (e) => { const b = e.target.closest('[data-d
 $('addSub').onclick = () => { const last = D.subs[D.subs.length - 1] || { to: 0 }; const from = Math.min(last.to >= 99 ? (last.from || 1) + 1 : last.to + 1, 30); D.subs.push(Object.assign(clone(last), { id: 's' + Date.now().toString(36), name: 'תת-שלב חדש', en: 'New', from, to: 99, fert: '' })); if (last.to >= 99 && D.subs.length > 1) D.subs[D.subs.length - 2].to = from - 1; mark(); renderData(); };
 $('resetRecipe').onclick = () => { D.stages = clone(RECIPE_DEFAULT.stages); D.subs = clone(RECIPE_DEFAULT.subs); D.fert = { ecDiv: 500, ecWater: 0.4 }; mark(); renderData(); say('הוחזרו ערכי ברירת המחדל – לחץ שמור כדי שיישארו'); };
 
+/* ---------- the targets of the propagation room: saved with their own button (the server keeps them with the propagation settings) ---------- */
+let PT = null;
+const ptVpd = (s) => s.temp !== '' && s.rh !== '' && isFinite(s.temp) && isFinite(s.rh) ? vpdOf(+s.temp, +s.rh).toFixed(2) + ' kPa' : '—';
+function ptRender() {
+  const inp = (i, k, st, lab, v) => '<label><span>' + lab + '</span><input type="number" step="' + st + '" data-pt="' + i + '" data-k="' + k + '" value="' + esc(v) + '" aria-label="' + lab + '"></label>';
+  $('ptL').className = ''; $('ptL').innerHTML = PT.map((s, i) => '<div class="st"><div class="rng">' + inp(i, 'from', 1, 'מיום', s.from) +
+    '<label><span>מצב</span><select data-pt="' + i + '" data-k="dome" aria-label="מצב">' + Object.keys(DOME).map((d) => '<option value="' + d + '"' + (d === s.dome ? ' selected' : '') + '>' + DOME[d] + '</option>').join('') + '</select></label>' +
+    inp(i, 'temp', 0.5, 'טמפ׳', s.temp) + inp(i, 'rh', 1, 'לחות %', s.rh) + '<label><span>VPD <small>(מחושב)</small></span><b data-ptv="' + i + '" style="direction:ltr;color:var(--ink)">' + ptVpd(s) + '</b></label></div>' +
+    '<div class="hd" style="margin-top:6px"><input class="nm" data-pt="' + i + '" data-k="note" maxlength="120" value="' + esc(s.note || '') + '" placeholder="הערה" aria-label="הערה">' + (PT.length > 1 ? '<button class="x" data-ptdel="' + i + '" aria-label="מחק">✕</button>' : '') + '</div></div>').join('');
+  $('ptAdd').hidden = PT.length >= 12; $('ptSave').hidden = false;
+}
+$('ptL').addEventListener('input', (e) => { const i = e.target.dataset.pt; if (i == null) return; PT[i][e.target.dataset.k] = e.target.value; $('ptL').querySelector('[data-ptv="' + i + '"]').textContent = ptVpd(PT[i]); $('ptMsg').className = 'msg'; $('ptMsg').textContent = 'יש שינויים שלא נשמרו'; });
+$('ptL').addEventListener('click', (e) => { const b = e.target.closest('[data-ptdel]'); if (!b) return; PT.splice(+b.dataset.ptdel, 1); ptRender(); $('ptMsg').className = 'msg'; $('ptMsg').textContent = 'יש שינויים שלא נשמרו'; });
+$('ptAdd').onclick = () => { const l = PT[PT.length - 1]; PT.push(Object.assign({}, l, { from: +l.from + 1, note: '' })); ptRender(); };
+$('ptSave').onclick = async () => {
+  const bad = (t) => { $('ptMsg').className = 'msg err'; $('ptMsg').textContent = t; }, days = new Set();
+  for (const s of PT) { if (![s.from, s.temp, s.rh].every((v) => v !== '' && isFinite(v))) return bad('חסר מספר באחד השלבים');
+    if (+s.from < 0 || +s.from > 90 || +s.from % 1 || +s.temp < 5 || +s.temp > 45 || +s.rh < 20 || +s.rh > 100) return bad('מיום ' + s.from + ': יום 0–90, טמפ׳ 5–45, לחות 20–100');
+    if (days.has(+s.from)) return bad('שני שלבים מתחילים ביום ' + s.from); days.add(+s.from); }
+  if (!days.has(0)) return bad('השלב הראשון צריך להתחיל ביום 0');
+  $('ptSave').disabled = true; $('ptMsg').className = 'msg'; $('ptMsg').textContent = 'שומר…';
+  try { const j = await apiPost({ action: 'setsettings', settings: { Stages: PT.map((s) => ({ from: +s.from, dome: s.dome, temp: +s.temp, rh: +s.rh, note: s.note || '' })) } }); PT = clone(j.settings.Stages); ptRender(); $('ptMsg').textContent = 'נשמר ✓'; }
+  catch (e) { bad('לא נשמר – ' + e.message); }
+  $('ptSave').disabled = false;
+};
+api('action=hub').then((j) => { const S = (j.prop || {}).stages; if (S && S.length) { PT = clone(S); ptRender(); } else $('ptL').textContent = 'אין יעדים מהשרת'; }).catch((e) => { $('ptL').textContent = 'לא נטען – ' + e.message; });
+
 /* ---------- look + order ---------- */
 const ACCENTS = ['#3b8cff', '#2bb673', '#22c3e6', '#9d8cff', '#f5b942', '#ff7a59', '#e5537a'];
 function renderLook() {
@@ -229,7 +259,7 @@ $('xGo').onclick = async () => {
 
 /* ---------- access ---------- */
 function renderAccess() {
-  $('users').innerHTML = D.users.length ? D.users.map((u, i) => '<div class="us" data-i="' + i + '"><input class="un" data-k="name" value="' + esc(u.name) + '" placeholder="שם"><select data-k="role"><option value="manager"' + (u.role === 'manager' ? ' selected' : '') + '>מנהל</option><option value="worker"' + (u.role !== 'manager' ? ' selected' : '') + '>עובד</option></select><input class="up" data-k="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="' + (u.id && !u.isNew ? 'קוד (ללא שינוי)' : 'קוד חדש') + '" value="' + esc(u.pin || '') + '"><button class="x" data-del="' + i + '" aria-label="מחק">✕</button></div>').join('') : '<p class="muted small">אין משתמשים – כולם מנהלים.</p>';
+  $('users').innerHTML = D.users.length ? D.users.map((u, i) => '<div class="us" data-i="' + i + '"><input class="un" data-k="name" value="' + esc(u.name) + '" placeholder="שם"><select data-k="role"><option value="manager"' + (u.role === 'manager' ? ' selected' : '') + '>מנהל</option><option value="worker"' + (u.role !== 'manager' ? ' selected' : '') + '>עובד</option></select><select data-k="home" aria-label="נפתח ב" title="הדף שנפתח ראשון">' + AREAS.filter((a) => a.id !== 'set' && a.id !== 'inv').map((a) => '<option value="' + (a.id === 'home' ? '' : a.id) + '"' + ((u.home || 'home') === a.id ? ' selected' : '') + '>נפתח ב: ' + a.name + '</option>').join('') + '</select><input class="up" data-k="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="' + (u.id && !u.isNew ? 'קוד (ללא שינוי)' : 'קוד חדש') + '" value="' + esc(u.pin || '') + '"><button class="x" data-del="' + i + '" aria-label="מחק">✕</button></div>').join('') : '<p class="muted small">אין משתמשים – כולם מנהלים.</p>';
   $('wpages').innerHTML = AREAS.filter((a) => a.id !== 'home' && a.id !== 'set').map((a) => '<label><input type="checkbox" value="' + a.id + '"' + (D.workerPages.indexOf(a.id) >= 0 ? ' checked' : '') + '>' + a.icon + ' ' + a.name + '</label>').join('');
   $('me').textContent = !hasUsers() ? 'אין משתמשים מוגדרים – המכשיר פתוח לכולם.' : USER ? 'מחובר: ' + USER.name + ' (' + (USER.role === 'manager' ? 'מנהל' : 'עובד') + ')' : 'לא מחובר';
   $('out').hidden = !USER;
@@ -258,7 +288,7 @@ $('save').onclick = async () => {
   $('save').disabled = true; say('שומר…');
   try {
     const firstMgr = !hasUsers() && D.users.find((u) => u.role === 'manager');
-    const r = await apiPost({ action: 'saveappsettings', pin, recipe: { stages: D.stages, subs }, look: D.look, layout: D.layout, fert: D.fert, users: D.users.map((u) => ({ id: u.id, name: u.name.trim(), role: u.role, pin: u.pin || '' })), workerPages: D.workerPages });
+    const r = await apiPost({ action: 'saveappsettings', pin, recipe: { stages: D.stages, subs }, look: D.look, layout: D.layout, fert: D.fert, users: D.users.map((u) => ({ id: u.id, name: u.name.trim(), role: u.role, home: u.home || '', pin: u.pin || '' })), workerPages: D.workerPages });
     SET = r; store.set('appset', r); PIN = pin; $('pin').value = ''; store.set('feedplan', null);   // the dosing plan is sent again from the next room page
     if (firstMgr) { USER = { id: firstMgr.id, name: firstMgr.name.trim(), role: 'manager' }; store.set('user', USER); }   // the one who created the first manager stays signed in here
     D.users = clone(r.users || []); dirty = false; $('dirty').textContent = ''; $('pin').hidden = !hasUsers();

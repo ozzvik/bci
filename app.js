@@ -551,7 +551,12 @@ async function stSensor(dev, id, idx, days, useCal) {
   const c = useCal && st ? (((st.stations || []).find((x) => x.id === dev) || {}).cal || {})[id] : null;
   return (j.points || []).filter((r) => String(r.id) === String(id)).map((r) => { const v = Number(r.v[idx]); return [Date.parse(r.at), c ? c.a * v + c.b : v]; });
 }
+/* a Seymour air sensor in the list of the stations (id SEY-…, dev = its full id in Seymour): its readings, averaged so that temperature and humidity share their times */
+const seySt = (id) => (((typeof R !== 'undefined' && R.st) || store.get('stations') || {}).stations || []).find((s) => s.id === id && s.dev);
 async function plantW(dev, days, k) {
+  if (/^SEY-/.test(dev)) { const s = seySt(dev); if (!s) return []; const iv = days <= 3 ? 5 : 30, d = Math.min(30, days);
+    const j = await mxGet('ss' + s.dev + d, () => api('action=seyraw&id=' + s.dev + '&keys=airTemperature,airHumidity&days=' + d + '&iv=' + iv));
+    return ((j.data || {})[k === 't' ? 'airTemperature' : 'airHumidity'] || []).filter((p) => p[1] != null && isFinite(p[1])); }
   const j = await mxGet('pw' + days, () => api('action=plantweight&days=' + Math.min(120, days)));
   return (j.points || []).filter((p) => p.device === dev && p[k] != null).map((p) => [Date.parse(p.at), Number(p[k])]);
 }
@@ -599,7 +604,7 @@ function metricOf(key, meta) {
   if (p[0] === 'sr') return seyRawMetric(p[1], p[2]);
   if (p[0] === 'st') return { name: m.n || ('חיישן ' + p[2]) + ' · ' + p[1], unit: m.u || '', color: m.c || COL.vpd, d: m.d != null ? +m.d : 2, load: (d) => stSensor(p[1], p[2], +p[3] || 0, d, p[4] === '1') };
   if (p[0] === 'dli') return { name: 'DLI · ' + (m.n || p[1]), unit: 'mol/m²', color: '#f5c400', d: 1, dots: true, load: (d) => dliDays(p[1], p[2], d) };
-  if (p[0] === 'pw') { const n = { w: ['משקל', 'g', 0, COL.w], t: ['טמפרטורה', '°C', 1, COL.temp], h: ['לחות', '%', 0, COL.rh], v: ['VPD', 'kPa', 2, COL.vpd] }[p[2]] || ['?', '', 1, COL.w]; return { name: n[0] + ' · ' + p[1], unit: n[1], color: n[3], d: n[2], load: p[2] !== 'v' ? (d) => plantW(p[1], d, p[2])
+  if (p[0] === 'pw') { const n = { w: ['משקל', 'g', 0, COL.w], t: ['טמפרטורה', '°C', 1, COL.temp], h: ['לחות', '%', 0, COL.rh], v: ['VPD', 'kPa', 2, COL.vpd] }[p[2]] || ['?', '', 1, COL.w], sy = seySt(p[1]); return { name: n[0] + ' · ' + (sy ? [sy.room, sy.spot].filter(Boolean).join(' · ') || sy.id : p[1]), gap: sy ? 150 * 60000 : 0, tgt: p[1] === PROP_ST ? () => { const q = propNow(store.get('hub')); return q && q.open ? q[{ t: 'temp', h: 'rh', v: 'vpd' }[p[2]]] : null; } : null, unit: n[1], color: n[3], d: n[2], load: p[2] !== 'v' ? (d) => plantW(p[1], d, p[2])
     : async (d) => { const [T, H] = await Promise.all([plantW(p[1], d, 't'), plantW(p[1], d, 'h')]), h = new Map(H); return T.filter((x) => h.has(x[0])).map((x) => [x[0], vpdOf(x[1], h.get(x[0]))]); } }; }
   if (p[0] === 'sey' && SEY_F[p[1]]) { const n = SEY_F[p[1]], lab = p.slice(2).join('|'); return { name: n[0] + ' · ' + lab + ' (Seymour)', unit: n[1], color: n[3], d: n[2], load: async (d) => { const j = await mxGet('sey' + d, () => api('action=seymour&days=' + d)), s = (j.sensors || []).find((x) => x.label === lab); return s ? s.points.map((x) => [Date.parse(x.at), x[p[1]]]) : []; } }; }
   return null;
@@ -693,11 +698,11 @@ function openMetric(key, ph, meta, room) {
     const [t0, t1] = range(), P2 = pts.filter((p) => p[0] >= t0 && p[0] <= t1 && p[1] != null && isFinite(p[1])), v = P2.map((p) => p[1]);
     if (nt) notesBox($('mxN'), key, t0, t1, draw);
     if (!v.length) { $('mxC').innerHTML = ''; $('mxV').textContent = 'אין נתונים בטווח הזה'; $('mxS').innerHTML = ''; return; }
-    const mn = arrMin(v), mx = arrMax(v), avg = v.reduce((a, b) => a + b, 0) / v.length, pad = (mx - mn) * 0.1 || Math.abs(mx) * 0.05 || 1, b = ph && M.band && ph[M.band];
+    const mn = arrMin(v), mx = arrMax(v), avg = v.reduce((a, b) => a + b, 0) / v.length, pad = (mx - mn) * 0.1 || Math.abs(mx) * 0.05 || 1, b = M.tgt ? M.tgt() : ph && M.band && ph[M.band];
     const lo = Math.min(mn, b ? b[0] : mn) - pad, hi = Math.max(mx, b ? b[1] : mx) + pad, last = P2[P2.length - 1];
     $('mxV').innerHTML = '<b>' + fmt(last[1], M.d) + '</b> ' + esc(M.unit) + ' <span class="muted small">' + dm(last[0]) + ' ' + hm(last[0]) + (from == null && Date.now() - last[0] > 30 * 60000 && !M.dots ? ' · ⚠ ' + ago(last[0]) : '') + '</span>';
     chart($('mxC'), { t0, t1, notes: nt ? notesIn(t0, t1, key) : [], height: Math.min(360, Math.max(220, window.innerHeight * 0.4)), tip: false, yl: { min: lo, max: hi, fmt: (x) => fmt(x, M.d) }, bands: b ? [[b[0], b[1], 'color-mix(in srgb, var(--green) 14%, transparent)']] : [],
-      series: [{ pts: P2, color: M.color, gap: M.dots ? 4 * DAY : 40 * 60000, width: 2 }],
+      series: [{ pts: P2, color: M.color, gap: M.dots ? 4 * DAY : M.gap || 40 * 60000, width: 2 }],
       markers: M.dots ? P2.map((p) => ({ t: p[0], color: M.color })) : undefined,
       onHover: (t) => { let best = null, bd = Infinity; P2.forEach((p) => { const d = Math.abs(p[0] - t); if (d < bd) { bd = d; best = p; } }); if (!best) return null; $('mxV').innerHTML = '<b>' + fmt(best[1], M.d) + '</b> ' + esc(M.unit) + ' <span class="muted small">' + dm(best[0]) + ' ' + hm(best[0]) + '</span>'; return { t: best[0], v: best[1] }; } });
     const inB = b ? v.filter((x) => x >= b[0] && x <= b[1]).length / v.length * 100 : null;
@@ -750,7 +755,7 @@ function openMulti(items, ph) {
     const [t0, t1] = range(), series = [], inR = L.map((x) => x.pts.filter((p) => p[0] >= t0 && p[0] <= t1 && p[1] != null && isFinite(p[1])));
     inR.forEach((P, i) => {
       if (!P.length) return; const v = P.map((p) => p[1]), mn = arrMin(v), mx = arrMax(v), sp = mx - mn || Math.abs(mx) || 1;
-      series.push({ pts: P.map((p) => [p[0], (p[1] - mn) / sp * 0.9 + 0.05]), color: L[i].color, width: 2, gap: L[i].M.dots ? 4 * DAY : 40 * 60000 });
+      series.push({ pts: P.map((p) => [p[0], (p[1] - mn) / sp * 0.9 + 0.05]), color: L[i].color, width: 2, gap: L[i].M.dots ? 4 * DAY : L[i].M.gap || 40 * 60000 });
     });
     cards(inR.map((P) => P[P.length - 1]), null);
     if (!series.length) { $('muC').innerHTML = '<div class="msg">אין נתונים בטווח הזה</div>'; return; }
@@ -803,7 +808,7 @@ async function openTrayList(sortBy) {
 function stationChips(box, list, all, onSaved) {
   if (!isManager()) { box.innerHTML = ''; return; }
   box.innerHTML = list.map((s) => { const off = !s.last || Date.now() - Date.parse(s.last) > 20 * 60000;
-    return '<span class="stc' + (off ? ' off' : '') + '" data-st="' + esc(s.id) + '" title="לחיצה ארוכה = שיוך לחדר">📡 ' + esc(s.spot ? s.spot + ' · ' : '') + esc(s.id) + '</span>'; }).join('');
+    return '<span class="stc' + (off ? ' off' : '') + '" data-st="' + esc(s.id) + '" title="לחיצה ארוכה = שיוך לחדר">📡 ' + esc(s.dev ? [s.room, s.spot, 'Seymour'].filter(Boolean).join(' · ') : (s.spot ? s.spot + ' · ' : '') + s.id) + '</span>'; }).join('');
   box.querySelectorAll('[data-st]').forEach((el) => {
     let tm = null; const st = list.find((x) => x.id === el.dataset.st);
     const open = () => { if (navigator.vibrate) navigator.vibrate(25); roomPicker(st, all, onSaved); };
@@ -936,6 +941,11 @@ function signInBox() {
   if (USER && !SET.users.some((u) => u.id === USER.id)) { USER = null; store.set('user', null); }
   if (!USER) { signInBox(); return; }
   const here = AREAS.find((a) => a.pages.indexOf(PAGE) >= 0);
+  const rm = PAGE === 'room.html' && canOpen('prop') && !canOpen('batch') ? new URLSearchParams(location.search).get('r') || '' : null;   // canRoom is not defined yet here: asked when the page is ready
+  if (rm != null) { document.addEventListener('DOMContentLoaded', () => { if (!canRoom(rm)) location.replace('start.html'); }); return; }
+  /* the page this user begins with (settings → access): once per opening of the app, the home page stays one tap away */
+  const me = SET.users.find((u) => u.id === USER.id) || {}, area = me.home && AREAS.find((a) => a.id === me.home);
+  try { if (area && canOpen(area.id) && PAGE === 'start.html' && !sessionStorage.getItem('bci.opened')) { sessionStorage.setItem('bci.opened', '1'); location.replace(area.href); return; } } catch (e) {}
   if (here && !canOpen(here.id)) { const first = areasList(true)[0]; location.replace(first ? first.href : 'start.html'); }
 })();
 function signOut() { USER = null; store.set('user', null); location.reload(); }
@@ -1230,6 +1240,23 @@ METRICS.ph_fill = { name: 'pH מילוי – נמדד באלדר', unit: 'pH', c
 const RM_OFF = 20;                                         // minutes without data = the station is off
 /* the irrigation tank: EC and pH of the PHEC-B2, sent by firmware/tank/tank_upload.py from the office PC as sensor 40 of the station TANK.
    v2, v3 are only padding (the sheet keeps 4 values). ec / ph = the limits that colour the tiles – the same as in the service's config.json */
+/* ---------- the propagation room: the targets by day after cutting (temperature + humidity are written in the settings, the VPD follows) ---------- */
+const PROP_ST = 'SEY-1d997ea0', DOME = { 'Closed': 'פרופוגטור סגור', '1 vent': 'פתח אחד פתוח', '2 vents': 'שני פתחים פתוחים', 'Lid open': 'מכסה פתוח' };
+/** a stage {from, dome, temp, rh} with what is still fine around it: ±1°, ±3% humidity, and the VPD between those corners. open = the cuttings feel the air of the room */
+const propBands = (s) => { const temp = [s.temp - 1, s.temp + 1], rh = [s.rh - 3, Math.min(100, s.rh + 3)]; return { s, temp, rh, vpd: vpdBand({ temp, rh }), mid: vpdOf(s.temp, s.rh), open: s.dome === 'Lid open' }; };
+/** the stage in force: of the youngest batch in the room (day 0 = the day of the cutting). null = no active batch, or no targets */
+function propNow(hub) {
+  const p = (hub && hub.prop) || {}, S = (p.stages || []).slice().sort((a, b) => a.from - b.from), B = (p.batches || []).filter((b) => b.first); if (!S.length || !B.length) return null;
+  const b = B.reduce((a, x) => x.first > a.first ? x : a), day = Math.max(0, Math.round((Date.parse(dayKey(Date.now())) - Date.parse(b.first)) / DAY));
+  return Object.assign({ day, batch: b.name }, propBands(S.filter((x) => x.from <= day).pop() || S[0]));
+}
+/** a value of the room against the target: [the line under it, its colour]. In a closed propagator the sensor of the room does not measure the cuttings: no colour */
+const propCheck = (q, k, v) => { if (!q) return ['', '']; const d = k === 'vpd' ? 2 : 0, u = k === 'temp' ? '°' : k === 'rh' ? '%' : ''; return ['יעד ' + fmt(k === 'vpd' ? q.mid : q.s[k], k === 'temp' ? 1 : d) + u + (q.open ? '' : ' בפרופוגטור'), q.open && v != null ? inBand(+(+v).toFixed(k === 'temp' ? 1 : d), q[k], k === 'vpd' ? .1 : k === 'temp' ? 1 : 3) : '']; };
+/* what a room is: chosen in ⚙ rooms, else by its name. [icon, name], in the order of the home page */
+const ROOM_KIND = { prop: ['🌱', 'חדר ייחורים'], mom: ['🌿', 'חדר אמהות'], grow: ['🌸', 'חדר גידול'], dry: ['🍂', 'חדר ייבוש'], other: ['🏠', 'חדר'] };
+const roomKind = (r) => ((store.get('roomsReg') || []).find((x) => x.id === r) || {}).type || (/^משרשה/.test(r) ? 'prop' : /^אמהות/.test(r) ? 'mom' : /^ייבוש/.test(r) ? 'dry' : '');
+/** may this person open this room? The propagation area has the cuttings and the mothers' rooms, the growing area has them all */
+const canRoom = (r) => canOpen('batch') || (canOpen('prop') && ['prop', 'mom'].includes(roomKind(r)));
 const TANK = { dev: 'TANK', id: 40, g: 'מיכל השקיה', ec: [1.0, 2.7], ph: [5.0, 6.1] };
 const RM_SENSOR = {
   1:  [['PPFD', 0, 'µmol', 0, 'קרינה']],
@@ -1348,6 +1375,12 @@ function roomMetrics(room, all) {
     const nm = s.name && s.name !== s.id ? s.name : s.id, where = s.spot || nm, off = !s.last || Date.now() - Date.parse(s.last) > RM_OFF * 60000, at = (x) => { const t = Date.parse(x || s.last); return { t: isFinite(t) ? t : null, old: !(now - t <= RM_OFF * 60000) }; };
     const scale = grow && s.id === c.scale;
     if (!scale && s.w != null) add('צמח ומשקל', 'pw|' + s.id + '|w', 'משקל', fmt(s.w), 'g', where, off ? 'off' : '', null, at(s.wAt));
+    if (s.dev) {                                             // an air sensor of Seymour; in the propagation room against the targets of the day
+      const q = s.id === PROP_ST ? propNow(store.get('hub')) : null, v = s.t != null ? vpdOf(+s.t, +s.h) : null, has = v != null;
+      [['v', 'VPD', 'kPa', 2, v, 'vpd'], ['t', 'טמפרטורה', '°C', 1, s.t, 'temp'], ['h', 'לחות', '%', 0, s.h, 'rh']].forEach(([k, lab, unit, d, x, g]) => { const c = propCheck(q, g, x);
+        add('אוויר', 'pw|' + s.id + '|' + k, lab, has ? fmt(x, d) : '—', unit, [off ? '⚠ לא מדווח' + (s.last ? ' · ' + ago(Date.parse(s.last)) : '') : c[0], s.spot, 'Seymour'].filter(Boolean).join(' · '), off ? 'off' : c[1], null, at(s.airAt)); });
+      return;
+    }
     if (!scale && s.t != null) {
       add('אוויר', 'pw|' + s.id + '|t', 'טמפרטורה', fmt(s.t, 1), '°C', where, off ? 'off' : '', null, at(s.airAt));
       add('אוויר', 'pw|' + s.id + '|h', 'לחות', fmt(s.h), '%', where, off ? 'off' : '', null, at(s.airAt));
@@ -1456,7 +1489,7 @@ function allMetrics() {
   const L = [], rooms = [...new Set(((R.st && R.st.stations) || []).filter((s) => !s.hidden && s.room).map((s) => String(s.room)))];
   rooms.forEach((room) => roomMetrics(room, true).forEach((x) => { const p = x.key.split('|'), ec = p[0] === 'st' && typeof STEER_EC !== 'undefined' && p[1] === STEER_EC.dev && STEER_EC.ids.includes(+p[2]) && p[3] === '0';
     L.push(Object.assign(x, { room }, ec ? { label: 'EC מצע ' + p[2], meta: Object.assign({}, x.meta, { n: 'EC מצע ' + p[2] }) } : {})); }));   // our substrate EC sensors, as on the crop-steering chart
-  (R.sey || []).filter((s) => String(s.label).indexOf(SEY_IN1) < 0).forEach((s) => Object.keys(SEY_F).forEach((f) => {
+  if (!((R.st && R.st.stations) || []).some((s) => s.dev)) (R.sey || []).filter((s) => String(s.label).indexOf(SEY_IN1) < 0).forEach((s) => Object.keys(SEY_F).forEach((f) => {
     const P = (s.points || []).filter((p) => p[f] != null && isFinite(p[f])), l = P[P.length - 1], F = SEY_F[f]; if (!l) return;
     const t = Date.parse(l.at); L.push({ g: F[4], key: 'sey|' + f + '|' + s.label, label: F[0], value: fmt(+l[f], F[2]), unit: F[1], sub: 'Seymour', cls: '', room: String(s.label).split(' - ')[0], t, old: Date.now() - t > 60 * 60000 }); }));
   return L;
