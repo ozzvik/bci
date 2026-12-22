@@ -75,11 +75,11 @@ function render(j) {
 /* the targets of every stage; the one in force is marked */
 function targets(q, S) {
   $('tgDay').textContent = q ? 'יום ' + q.day : '';
-  $('tgNote').textContent = !S.length ? 'אין יעדים מהשרת' : !q ? 'אין אצווה פעילה' : q.open ? '' : 'הייחורים בתוך הפרופוגטור. חיישן החדר לא מודד אותם, ולכן הערכים למעלה בלי צבע.';
+  $('tgNote').textContent = !S.length ? 'אין יעדים מהשרת' : !q ? 'אין אצווה פעילה' : q.open ? '' : 'עד שהמכסה מוסר, החיישן צריך להיות בתוך אחד הפרופוגטורים. הערכים למעלה הם משם.';
   $('tg').innerHTML = S.length ? '<table class="tgt"><thead><tr><th>יום</th><th>מצב</th><th>טמפ׳</th><th>לחות</th><th>VPD</th></tr></thead><tbody>' + S.map((s, i) => '<tr' + (q && q.s === s ? ' class="on"' : '') + '><td class="num">' + s.from + (S[i + 1] ? (S[i + 1].from - 1 > s.from ? '–' + (S[i + 1].from - 1) : '') : '+') + '</td><td>' + (DOME[s.dome] || esc(s.dome)) + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</td><td class="num">' + fmt(s.temp, 1) + '°</td><td class="num">' + fmt(s.rh) + '%</td><td class="num">' + fmt(vpdOf(s.temp, s.rh), 2) + '</td></tr>').join('') + '</tbody></table>' : '';
 }
 function drawChart(j) {
-  const t1 = Date.now(), t0 = t1 - 2 * DAY, P = (j.points || []).map((p) => [Date.parse(p.at), p.vpd]).filter((p) => p[0] >= t0 && p[1] != null), q = propNow(store.get('hub')), b = q && q.open ? q.vpd : null, v = P.map((p) => p[1]).concat(b || []);
+  const t1 = Date.now(), t0 = t1 - 2 * DAY, P = (j.points || []).map((p) => [Date.parse(p.at), p.vpd]).filter((p) => p[0] >= t0 && p[1] != null), q = propNow(store.get('hub')), b = q ? q.vpd : null, v = P.map((p) => p[1]).concat(b || []);
   if (!P.length) { $('ch').innerHTML = ''; $('chN').textContent = 'אין נתונים בטווח הזה'; return; }
   const lo = Math.max(0, arrMin(v) - .1), hi = arrMax(v) + .1;
   chart($('ch'), { t0, t1, height: 190, tip: false, yl: { min: lo, max: hi, fmt: (x) => fmt(x, 2) }, bands: b ? [[b[0], b[1], 'color-mix(in srgb, var(--green) 14%, transparent)']] : [], series: [{ pts: P, color: COL.vpd, gap: 90 * 60000, width: 2 }],

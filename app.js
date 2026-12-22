@@ -1251,7 +1251,7 @@ function propNow(hub) {
   return Object.assign({ day, batch: b.name }, propBands(S.filter((x) => x.from <= day).pop() || S[0]));
 }
 /** a value of the room against the target: [the line under it, its colour]. In a closed propagator the sensor of the room does not measure the cuttings: no colour */
-const propCheck = (q, k, v) => { if (!q) return ['', '']; const d = k === 'vpd' ? 2 : 0, u = k === 'temp' ? '°' : k === 'rh' ? '%' : ''; return ['יעד ' + fmt(k === 'vpd' ? q.mid : q.s[k], k === 'temp' ? 1 : d) + u + (q.open ? '' : ' בפרופוגטור'), q.open && v != null ? inBand(+(+v).toFixed(k === 'temp' ? 1 : d), q[k], k === 'vpd' ? .1 : k === 'temp' ? 1 : 3) : '']; };
+const propCheck = (q, k, v) => { if (!q) return ['', '']; const d = k === 'vpd' ? 2 : 0, u = k === 'temp' ? '°' : k === 'rh' ? '%' : ''; return ['יעד ' + fmt(k === 'vpd' ? q.mid : q.s[k], k === 'temp' ? 1 : d) + u + (q.open ? '' : ' בפרופוגטור'), v != null ? inBand(+(+v).toFixed(k === 'temp' ? 1 : d), q[k], k === 'vpd' ? .1 : k === 'temp' ? 1 : 3) : '']; };
 /* what a room is: chosen in ⚙ rooms, else by its name. [icon, name], in the order of the home page */
 const ROOM_KIND = { prop: ['🌱', 'חדר ייחורים'], mom: ['🌿', 'חדר אמהות'], grow: ['🌸', 'חדר גידול'], dry: ['🍂', 'חדר ייבוש'], other: ['🏠', 'חדר'] };
 const roomKind = (r) => ((store.get('roomsReg') || []).find((x) => x.id === r) || {}).type || (/^משרשה/.test(r) ? 'prop' : /^אמהות/.test(r) ? 'mom' : /^ייבוש/.test(r) ? 'dry' : '');
