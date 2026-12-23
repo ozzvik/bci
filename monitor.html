@@ -370,7 +370,7 @@ async function load() {
       if (lp && Date.now() - lp[0] < 30 * 60000) M.lour = { dli: dliSum(pts, Date.now() - DAY, Date.now()), ppfd: lp[1] }; } }));
   P(api('action=grow&days=1').then((j) => { M.grow = j; if (!M.fp) { M.fp = 1; setTimeout(() => feedPlanPush(j.cycle), 90000); } }));   // the feeding plan later – not in the way of the screen
   P(api('action=eldar&days=9').then((j) => { M.ev = j.events || []; if (j.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, j.irr); store.set('irrcfg', IRR); } }));
-  if (Date.now() - SD.at > 5 * 60000) P(Promise.all([api('action=plantweight&days=9'), ...['S', 'N'].map((k) => seyKeys(SEY_DRAIN[k], 'soilMoisture,runoffVolume', 9).catch(() => ({}))), steerEcSubs(9)]).then(([p, sS, sN, ec]) => { SD.pw = p.points || []; SD.subs = Object.assign({ S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [] }, ec); SD.at = Date.now(); }));
+  if (Date.now() - SD.at > 5 * 60000) P(Promise.all([api('action=plantweight&days=9'), ...['S', 'N'].map((k) => seyKeys(SEY_DRAIN[k], 'soilMoisture,runoffVolume,runoffCycleEC', 9).catch(() => ({}))), steerEcSubs(9)]).then(([p, sS, sN, ec]) => { SD.pw = p.points || []; SD.subs = Object.assign({ S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [], dcS: sS.runoffCycleEC || [], dcN: sN.runoffCycleEC || [] }, ec); SD.at = Date.now(); }));
   // Seymour's air sensor in the room (Climate2 / AirSEN1009 – the one the climate controller works by), 5-min averages
   P(api('action=seyraw&id=' + SEY_CLIM + '&keys=airTemperature,airHumidity&days=1&iv=5').then((j) => { const d = j.data || {}, a = (d.airTemperature || []).filter((p) => p[1] != null).pop(), b = (d.airHumidity || []).filter((p) => p[1] != null).pop(); M.sey = a && b ? { t: Math.max(a[0], b[0]), temp: +a[1], rh: +b[1], vpd: vpdOf(+a[1], +b[1]) } : null; }));
   P(eldarLoad(4).then((B) => { M.fills = B; }));
@@ -405,6 +405,7 @@ function drawSteer() {
   // the line over the chart: the phase, now against its target, the next and the last irrigation – nothing more
   const bandNow = A && A.phase === 'P2' ? t.p2 : t.p3, okNow = !(A && A.dry != null) || (A.dry >= bandNow[0] - 0.5 && A.dry <= bandNow[1] + 0.5);
   $('sth').innerHTML = '<span class="ph">🌱 ' + (A ? A.phase : '') + (PI ? ' · ' + esc(PI.cur.name) : '') + '</span>' +
+    (A && A.ecUp && A.ecUp.length ? '<span style="color:var(--amber)"><b>⚠ EC עולה בנקז ' + A.ecUp.map((x) => x.k === 'S' ? 'דרום' : 'שולחן 1').join(' + ') + '</b> – לשמור על ההשקיות והנקז</span>' : '') +
     (A && A.dry != null ? '<span>עכשיו <b' + (okNow ? '' : ' style="color:#ff9aa4"') + '>' + fmt(A.dry, 1) + '%</b> (יעד ' + bandNow[0] + '–' + bandNow[1] + ')</span>' : '') +
     (A && A.phase === 'P0' ? '<span>ראשונה <b>' + hm(A.firstAt) + '</b></span>' : '') + (A && A.nextAt && A.phase === 'P2' ? '<span>הבאה <b>~' + hm(A.nextAt) + '</b></span>' : '') +
     (A && A.phase !== 'P3' ? '<span>אחרונה <b>~' + hm(A.lastAt) + '</b></span>' : '');

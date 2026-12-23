@@ -1338,10 +1338,10 @@ METRICS.noise = { name: 'רעש חשמלי במשקל (קפיצה בין קרי�
 const inBand = (v, b, soft) => v == null ? '' : v >= b[0] && v <= b[1] ? 'good' : v >= b[0] - soft && v <= b[1] + soft ? 'warn' : 'bad';
 /** the irrigation days of the grow room (steer.js) */
 async function steerFetch() {
-  const sub = (k) => mxGet('smr' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture,runoffVolume', 9)).catch(() => ({}));   // the moisture + the drain (for the first-drain mark)
+  const sub = (k) => mxGet('smr' + k + '9', () => seyKeys(SEY_DRAIN[k], 'soilMoisture,runoffVolume,runoffCycleEC', 9)).catch(() => ({}));   // the moisture + the drain (for the first-drain mark)
   const [e, p, sS, sN, ec] = await Promise.all([mxGet('eldar9', () => api('action=eldar&days=9')), mxGet('pw9', () => api('action=plantweight&days=9')), sub('S'), sub('N'), steerEcSubs(9)]);
   if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
-  return withNotes(await growNotes(), () => steerDays(e.events, p.points, 8, Object.assign({ S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [] }, ec)));
+  return withNotes(await growNotes(), () => steerDays(e.events, p.points, 8, Object.assign({ S: sS.soilMoisture || [], N: sN.soilMoisture || [], rvS: sS.runoffVolume || [], rvN: sN.runoffVolume || [], dcS: sS.runoffCycleEC || [], dcN: sN.runoffCycleEC || [] }, ec)));
 }
 /** the rubrics of the group "השקיה" */
 function steerRubrics(add) {

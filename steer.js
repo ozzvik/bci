@@ -12,8 +12,8 @@ const STEER_DEF = {
   veg: { p2: [1, 3], p3: [5, 8], first: 45, last: 2 },
   stretch: { p2: [1, 3], p3: [5, 8], first: 45, last: 2 },
   bulking: { p2: [2, 4], p3: [8, 12], first: 45, last: 1.75 },     // building the flowers: vegetative
-  ripening: { p2: [4, 8], p3: [15, 20], first: 75, last: 3.5 },
-  flush: { p2: [4, 8], p3: [15, 20], first: 75, last: 3.5 },
+  ripening: { p2: [4, 8], p3: [15, 20], first: 75, last: 3.5, ecFree: true },     // ecFree: the EC may rise here, no warning (steerEcUp)
+  flush: { p2: [4, 8], p3: [15, 20], first: 75, last: 3.5, ecFree: true },
 };
 const STEER_NAME = { root: 'השרשה', grow: 'צימוח' };
 /* how each stage is steered (shown next to the targets, so the screen says what the numbers are for) */
@@ -177,7 +177,32 @@ function steerJoin(runs, sets, days, S) {
   });
   return out;
 }
-function steerDays(events, points, nDays, subs) {
+/* ---------- the drain EC is rising (Oz 23.12: a warning only, the targets do not move) ----------
+   The dryback alone says "dries slowly, space the irrigations out" also while salts build up in the pot, and then fewer irrigations and
+   less drain push the EC further up (22.12.2026). So the drain EC of Seymour (runoffCycleEC, one value per irrigation) is followed on
+   each side on its own: S = 3 coco pots, N = 3 rockwool pots of table 1 only.
+   Rising = the median of the newest day (3 drains at least; early in the day that is yesterday) is 15% or more above the lowest of the
+   3 measured days before it, and has not come down from the day before (3% slack). Live 29.11–22.12: a day outside the marked ones moves up to 14%;
+   it marks 3–4.12, 16–18.12 and 21–22.12. Not a ratio to the irrigation water: Seymour's own reading of it is drain water in the north. */
+const STEER_EC_UP = { n: 3, days: 3, up: 0.15, slack: 0.03 };
+const STEER_DRAIN = { S: 'דרום (קוקוס)', N: 'צפון (צמר סלעים, שולחן 1 בלבד)' };
+/** subs.dcS / subs.dcN = [[t, EC]] of the drain → [{ k, from, to, since, at }] for the sides that rise (since / at = the days compared) */
+function steerEcUp(subs) {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const out = [];
+  ['S', 'N'].forEach((k) => {
+    const by = new Map(); ((subs || {})['dc' + k] || []).forEach((p) => { if (!(+p[1] > 0)) return; const q = new Date(p[0]).setHours(0, 0, 0, 0); by.set(q, (by.get(q) || []).concat(+p[1])); });
+    const L = [...by].filter((x) => x[1].length >= STEER_EC_UP.n).sort((a, b) => a[0] - b[0]).map((x) => ({ t: x[0], v: midOf(x[1]) })), c = L.pop();
+    if (!c || !L.length || d0 - c.t > 1.5 * DAY) return;                                  // nothing new since yesterday: no saying
+    const pr = L.filter((x) => c.t - x.t < (STEER_EC_UP.days + 1.5) * DAY).slice(-STEER_EC_UP.days); if (!pr.length) return;
+    const lo = pr.reduce((a, x) => x.v < a.v ? x : a);
+    if (c.v >= lo.v * (1 + STEER_EC_UP.up) && c.v >= pr[pr.length - 1].v * (1 - STEER_EC_UP.slack)) out.push({ k, from: lo.v, to: c.v, since: lo.t, at: c.t });
+  });
+  return out;
+}
+/** the usual minutes between the P2 irrigations of the last 3 days before today; null = not known */
+function steerUsualGap(D) { const g = []; D.slice(1).filter((x) => x.p1 && x.shots.length).slice(0, 3).forEach((x) => { const L = x.shots.filter((t) => t >= x.p1.to); for (let i = 1; i < L.length; i++) g.push((L[i] - L[i - 1]) / 60000); }); return midOf(g); }
+function steerDays(events, points, nDays, subs) { const D = steerDaysOf(events, points, nDays, subs); if (D[0]) D[0].ecUp = steerEcUp(subs); return D; }
+function steerDaysOf(events, points, nDays, subs) {
   const c = (R.grow && R.grow.cycle) || store.get('cycle') || {}, dev = c.scale || 'M5-grow', dev2 = c.scale2 || (dev === STEER_EC.dev ? '' : STEER_EC.dev);
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
   const runs = [dev, dev2].filter(Boolean).map((d) => { const pr = steerPrep(d, points, c, subs); return pr.P.length ? Object.assign(steerOne(pr.P, S, subs, nDays, c), { dev: d, name: steerScaleName(d), tc: pr.tc, air: pr.air }) : null; }).filter(Boolean);
@@ -343,15 +368,18 @@ function steerAdvice(D) {
   // the next irrigation: when the pot will have dried the P2 target since the last one (at the measured drying speed). Until a dryback
   // is really seen (0.5%, under that it is the noise of the scale) the time is counted from the last shot, so it stays put instead of
   // sliding with the clock. null = no time to suggest: no measured speed, no new weight for 20 min, the time went by, or nothing left before the last irrigation
-  A.nextAt = null;
+  A.nextAt = null; A.ecUp = t.ecFree ? [] : d.ecUp || []; A.hold = false;
   if (A.phase === 'P2' && lastShot && wNow != null) {
     const dryNow = A.dry || 0, left = Math.max(0, p2mid - dryNow), stale = now - A.nowT > 20 * 60000, due = !stale && !left, seen = dryNow >= 0.5;
     const est = due ? now : stale || rd == null ? null : seen ? now + left / rd * 3600000 : lastShot + A.interval * 60000, late = est != null && est < now, over = !due && est != null && !late && A.lastAt <= now;
     A.nextAt = est == null || late || over ? null : due ? now : Math.min(A.lastAt, est);
-    const every = rd == null ? '' : ' · ריווח ב-P2: כל <b>' + A.interval + ' דק׳</b> (לייבוש ' + fmt(p2mid, 1) + '% בקצב ' + fmt(rd, 2) + '%/ש׳)';
+    // the drain EC rises: no time and no spacing that would be further apart than in the last days (a pot that already dried to the target is still "due")
+    const usual = A.ecUp.length ? steerUsualGap(D) : null; A.hold = A.ecUp.length > 0 && rd != null && !due && (usual == null || A.interval > usual * 1.1 || (A.nextAt && (A.nextAt - lastShot) / 60000 > usual * 1.1));
+    const shown = A.nextAt; if (A.hold) A.nextAt = null;
+    const every = rd == null || A.hold ? '' : ' · ריווח ב-P2: כל <b>' + A.interval + ' דק׳</b> (לייבוש ' + fmt(p2mid, 1) + '% בקצב ' + fmt(rd, 2) + '%/ש׳)';
     A.tips.push((stale ? 'אין משקל חדש מאז ' + hm(A.nowT) + ' – אין הצעה לשעת ההשקיה הבאה' : due ? 'הגיע זמן להשקות – הייבוש כבר ' + fmt(dryNow, 1) + '%' : est == null ? 'אין מספיק נתונים למדידת קצב הייבוש ביום – אין הצעה לשעת ההשקיה הבאה ולריווח'
       : late ? 'השעה המשוערת להשקיה הבאה (' + hm(est) + ') עברה והמשקל עוד לא ירד – אולי הייתה השקיה שעוד לא הגיעה מאלדר; אין כרגע שעה מוצעת'
-      : over ? 'שעת ההשקיה האחרונה להיום (' + hm(A.lastAt) + ') עברה – אין הצעה להשקיה נוספת' : 'השקיה הבאה בערך ב-<b>' + hm(A.nextAt) + '</b>') + every);
+      : over ? 'שעת ההשקיה האחרונה להיום (' + hm(A.lastAt) + ') עברה – אין הצעה להשקיה נוספת' : A.hold && shown ? 'אין הצעה לשעת ההשקיה הבאה: לפי המשקל הריווח היה גדל, וה-EC בנקז עולה' + (usual ? ' · בימים האחרונים ההשקיות היו כל <b>' + Math.round(usual) + ' דק׳</b>' : '') : 'השקיה הבאה בערך ב-<b>' + hm(A.nextAt) + '</b>') + every);
   }
   if (A.phase === 'P0') A.tips.push(now < A.firstAt ? 'השקיה ראשונה: <b>' + hm(A.firstAt) + '</b> (' + t.first + ' דק׳ אחרי הדלקה) · ואז השקיות P1 כל 15–20 דק׳ עד שהמשקל מפסיק לעלות'
     : 'ההשקיה הראשונה תוכננה ל-' + hm(A.firstAt) + ' – <b>עוד לא הגיעה בנתונים מאלדר</b>. MyField מוריד את הנתונים מהבקר באיחור של עד כחצי שעה; אם עד ' + hm(A.firstAt + 40 * 60000) + ' לא תופיע – לבדוק בבקר שתוכנית 15 רצה');
@@ -372,6 +400,7 @@ function steerAdvice(D) {
   // no healthy scale today: no dryback and no times from it – only the stage's own targets
   if (d.noScale) { Object.assign(A, { none: true, dry: null, wNow: null, rd: null, rn: null, interval: null, nextAt: null, lastCalc: null, p3proj: null, lastAt: A.lastTarget, hOff: t.last });
     A.tips = steerScaleTips(D).concat(['השקיה ראשונה לפי יעד השלב ' + hm(now < d.L0 ? A.firstAt : A.phase === 'P3' ? A.nextFirstAt : A.firstAt) + ' · אחרונה לפי יעד השלב ' + hm(A.lastTarget) + ' (' + t.last + ' ש׳ לפני כיבוי)']); }
+  A.tips.unshift(...A.ecUp.map((x) => '<span style="color:var(--amber)"><b>⚠ EC עולה בנקז ' + STEER_DRAIN[x.k] + '</b>: מ-' + fmt(x.from, 2) + ' ב-' + dm(x.since) + ' ל-' + fmt(x.to, 2) + ' ב-' + dm(x.at) + ' – לשמור על ההשקיות והנקז</span>'));
   return A;
 }
 /** what the screen says about the scales: which ones the numbers come from, which one is out and why, and when they disagree */
