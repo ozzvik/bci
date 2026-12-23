@@ -201,7 +201,10 @@ function steerEcUp(subs) {
 }
 /** the usual minutes between the P2 irrigations of the last 3 days before today; null = not known */
 function steerUsualGap(D) { const g = []; D.slice(1).filter((x) => x.p1 && x.shots.length).slice(0, 3).forEach((x) => { const L = x.shots.filter((t) => t >= x.p1.to); for (let i = 1; i < L.length; i++) g.push((L[i] - L[i - 1]) / 60000); }); return midOf(g); }
-function steerDays(events, points, nDays, subs) { const D = steerDaysOf(events, points, nDays, subs); if (D[0]) D[0].ecUp = steerEcUp(subs); return D; }
+function steerDays(events, points, nDays, subs) { const D = steerDaysOf(events, points, nDays, subs); if (D[0]) D[0].ecUp = steerEcUp(subs);
+  // the drain EC of each day, for the line on the chart (steerDrainEc): { S: [[t, EC]], N: … }
+  D.forEach((d) => { d.dc = {}; ['S', 'N'].forEach((k) => { const L = ((subs || {})['dc' + k] || []).filter((p) => +p[1] > 0 && p[0] >= d.L0 - 3600000 && p[0] <= d.N0); if (L.length) d.dc[k] = L; }); });
+  return D; }
 function steerDaysOf(events, points, nDays, subs) {
   const c = (R.grow && R.grow.cycle) || store.get('cycle') || {}, dev = c.scale || 'M5-grow', dev2 = c.scale2 || (dev === STEER_EC.dev ? '' : STEER_EC.dev);
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
@@ -489,6 +492,11 @@ function steerChart(el, d, adv, o) {
   // the pot
   let path = ''; d.pts.forEach((p, i) => { if (p.t < t0 || p.t > t1) return; path += (path && p.t - d.pts[i - 1].t < 30 * 60000 ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(dry(p.w)).toFixed(1); });
   s += '<path d="' + path + '" fill="none" stroke="var(--ink,#e8eef7)" stroke-width="2.2" stroke-linejoin="round"/>';
+  // the drain EC (Seymour): a dot per drain, on a scale of its own (up = saltier, 1 mS at least from the bottom to the top), the first and the last value written
+  if (LY.dc) { const DL = steerDrainEc(d, t0, t1), all = DL.flatMap((x) => x.pts.map((p) => +p[1])), mid = (Math.max(...all) + Math.min(...all)) / 2, span = Math.max(1, (Math.max(...all) - Math.min(...all)) * 1.2), Ye = (v) => H - B - 12 - (v - (mid - span / 2)) / span * (H - T - B - 44);
+    DL.forEach((x) => { const P = x.pts, xy = (p) => X(p[0]).toFixed(1) + ',' + Ye(+p[1]).toFixed(1);
+      s += '<path class="stdc" d="M' + P.map(xy).join('L') + '" fill="none" stroke="' + x.col + '" stroke-width="1.8" stroke-linejoin="round"/>' + P.map((p) => '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Ye(+p[1]).toFixed(1) + '" r="3" fill="' + x.col + '" stroke="#0b1220"/>').join('') +
+        (P.length > 1 ? [P[0], P[P.length - 1]] : P).map((p) => '<text x="' + X(p[0]).toFixed(1) + '" y="' + (Ye(+p[1]) + (x.k === 'S' ? 15 : -7)).toFixed(1) + '" text-anchor="middle" style="fill:' + x.col + ';font-size:10.5px;font-weight:800;stroke:#0b1220;stroke-width:3px;paint-order:stroke">' + fmt(+p[1], 2) + '</text>').join(''); }); }
   if (adv && adv.wNow != null && today) {
     const xn = X(adv.nowT), vn = dry(adv.wNow), yn = Y(vn);
     // where it goes at the measured drying speed, and the suggested times
@@ -600,6 +608,7 @@ function steerHover(el) {
     const LYh = S.LY || {};
     if (LYh.each) steerEach(d).forEach((x) => { const q = near(x.pts, t, (z) => z[0]); if (q) out.push(row(x.col, esc(x.name) + (x.used ? '' : ' (לא בחישוב)'), fmt(q[2]) + ' g · ' + fmt(Math.max(0, q[1]), 1) + '%')); });
     Object.keys(d.sub || {}).filter((k) => /^ec/.test(k) ? LYh.ec : LYh.drain).forEach((k) => { const q = near(d.sub[k].raw || [], t, (z) => z[0]); if (q) out.push(row(SUB_COL[k] || '#888', SUB_NAME[k] || k, /^ec/.test(k) ? fmt(q[1], 2) + ' mS' : fmt(q[1], 1) + '%')); });
+    if (LYh.dc) steerDrainEc(d, S.t0, S.t1).forEach((x) => { const q = near(x.pts, t, (z) => z[0]); if (q) out.push(row(x.col, x.k === 'S' ? 'EC נקז דרום' : 'EC נקז שולחן 1', fmt(+q[1], 2) + ' mS')); });
     const sh = d.shots.filter((z) => Math.abs(z - t) < 6 * 60000); if (sh.length) out.push('<div><span>💧 השקיה</span><b>' + hm(sh[0]) + '</b></div>');
     (typeof notesIn === 'function' ? notesIn(t - 6 * 60000, t + 6 * 60000, 'steer') : []).slice(0, 2).forEach((n) => { const ic = steerNoteIcon(n); out.push('<div style="display:block;max-width:240px;white-space:normal"><span style="color:' + ic.c + '">' + ic.i + ' ' + esc(n.text) + '</span>' + (n.cond && typeof condText === 'function' ? '<br><span style="font-size:11px">' + condText(n.cond) + '</span>' : '') + '</div>'); });
     if (!out.length) { tip.hidden = true; xl.setAttribute('opacity', 0); return; }
@@ -640,17 +649,21 @@ const STEER_SCOL = ['#93c5fd', '#fdba74'];
 function steerEach(d) { const L = d.scales || []; return L.length > 1 || L.some((x) => !x.used) ? L.map((x, i) => Object.assign({ col: STEER_SCOL[i % 2] }, x)).filter((x) => x.pts.length) : []; }
 /* the name of the thick line: the scale it is, or the mean of the scales in the numbers */
 function steerMainName(d) { const u = (d.scales || []).filter((x) => x.used); return u.length > 1 ? 'ממוצע ' + u.map((x) => x.name).join(' + ') : u.length ? u[0].name : (d.scales || []).length ? 'משקל (לא תקין)' : 'משקל 1'; }
+/* the drain EC inside the hours of the chart, a line for each side that has any */
+const STEER_DCOL = { S: '#fb923c', N: '#22d3ee' };
+function steerDrainEc(d, a, b) { return ['S', 'N'].map((k) => ({ k, col: STEER_DCOL[k], pts: ((d.dc || {})[k] || []).filter((p) => p[0] >= a && p[0] <= b) })).filter((x) => x.pts.length); }
 /* the layers of the room page's chart: the pot always; the second scale, the drain sensors and our EC substrate sensors on demand */
-function steerLayers() { return Object.assign({ each: true, drain: false, ec: false }, store.get('stLayers') || {}); }
+function steerLayers() { return Object.assign({ each: true, dc: true, drain: false, ec: false }, store.get('stLayers') || {}); }
 function steerToggles(d, fc, LY) {
-  const keys = Object.keys(d.sub || {}), has = { each: steerEach(d).length > 0, drain: keys.some((k) => !/^ec/.test(k)), ec: keys.some((k) => /^ec/.test(k)) };
+  const keys = Object.keys(d.sub || {}), has = { each: steerEach(d).length > 0, dc: Object.keys(d.dc || {}).length > 0, drain: keys.some((k) => !/^ec/.test(k)), ec: keys.some((k) => /^ec/.test(k)) };
   const col = (g) => { const k = keys.find((x) => (g === 'ec') === /^ec/.test(x)); return k ? SUB_COL[k] || '#888' : '#888'; };
-  const T = [['each', 'כל משקל בנפרד', 'var(--ink,#e8eef7)'], ['drain', 'חיישני נקז', col('drain')], ['ec', 'חיישני EC מצע', col('ec')]].filter((x) => has[x[0]]);
+  const T = [['each', 'כל משקל בנפרד', 'var(--ink,#e8eef7)'], ['dc', 'EC נקז', STEER_DCOL.S], ['drain', 'חיישני נקז', col('drain')], ['ec', 'חיישני EC מצע', col('ec')]].filter((x) => has[x[0]]);
   const btn = 'font:inherit;font-size:12.5px;font-weight:700;border-radius:99px;padding:4px 11px;cursor:pointer;';
   return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">' +
     '<span style="font-size:12.5px;font-weight:700">━ הקו הלבן = ייבוש מאז מלא' + (d.virt ? ' – ' + esc(steerMainName(d)) : ' (0% = ' + fmt(fc) + ' g)') + '</span>' +
     T.map(([k, n, c]) => { const on = LY && LY[k]; return '<button data-ly="' + k + '" style="' + btn + 'border:1px solid ' + (on ? c : 'var(--line)') + ';background:' + (on ? 'var(--card2)' : 'transparent') + ';color:' + (on ? 'var(--ink)' : 'var(--muted)') + '">' + (on ? '✓ ' : '+ ') + n + '</button>'; }).join('') +
-    '</div><div class="muted small" style="margin-top:3px">💧 השקיה · <b style="color:#d89a5b">ד</b> / <b style="color:#22c3e6">צ</b> = הנקז הראשון בדרום / בצפון · ירוק = יעד ייבוש בין השקיות · סגול = יעד ייבוש בלילה · הנקודה האדומה = עכשיו</div>';
+    '</div>' + (LY && LY.dc && has.dc ? '<div class="small" style="margin-top:3px"><b style="color:' + STEER_DCOL.S + '">● EC נקז דרום</b> · <b style="color:' + STEER_DCOL.N + '">● EC נקז שולחן 1</b> <span class="muted">· למעלה = יותר מלח, בסקאלה משלו (לא האחוזים שמשמאל)</span></div>' : '') +
+    '<div class="muted small" style="margin-top:3px">💧 השקיה · <b style="color:#d89a5b">ד</b> / <b style="color:#22c3e6">צ</b> = הנקז הראשון בדרום / בצפון · ירוק = יעד ייבוש בין השקיות · סגול = יעד ייבוש בלילה · הנקודה האדומה = עכשיו</div>';
 }
 function steerToggleWire(el, d, adv, o) {
   el.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { const L = steerLayers(); L[b.dataset.ly] = !L[b.dataset.ly]; store.set('stLayers', L); steerChart(el, d, adv, o); }; });
