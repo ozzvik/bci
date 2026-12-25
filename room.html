@@ -102,6 +102,78 @@
 <script src="steer.js"></script>
 <script src="fert.js"></script>
 <script src="moms.js"></script>
+<script id="co2eat">
+/* The CO2 the plants take up ("eating rate"): how fast the CO2 of the room falls, ppm an hour, while the gas valve is closed and the lights are on.
+   C, V, P = [[t, value], …]: the CO2, the valve (Seymour output 4, 0 = closed) and the PPFD; X = { T, H: air temperature and humidity, shots: [t] } (may be missing).
+   A window: the valve closed all along, from 90 s after it closed (the gas mixes), at most 12 min, 4 readings or more, PPFD 150+, 900–1700 ppm.
+   A day = the median of its windows, 3 at least. The air that leaks out is in it too, so it is for comparing days, not a measurement of the plant.
+   One window alone is noisy (about ±27%: mostly 4 readings, 100 s apart), so a peak must be 2 windows in a row or more, above the noise. */
+const CO2EAT = { min: 4, need: 3, len: 12 * 60000, mix: 90000, hole: 5 * 60000, par: 150, lo: 900, hi: 1700, peak: 0.25, z: 2.5, near: 2 * 3600000 };
+function co2Med(a) { a = a.slice().sort((x, y) => x - y); const m = a.length >> 1; return !a.length ? null : a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+const co2Day = (t) => new Date(t).setHours(0, 0, 0, 0);
+function co2Closed(V) {
+  const out = []; let s = null, last = null;
+  V.forEach(([t, v]) => {
+    const hole = last != null && t - last > CO2EAT.hole;
+    if (s != null && (v !== 0 || hole)) { out.push([s, hole ? last : t]); s = null; }
+    if (v === 0 && s == null) s = t;
+    last = t;
+  });
+  if (s != null) out.push([s, last]);
+  return out;
+}
+/** the windows: {t, t2: first and last reading, k: ppm/h, se: its error, lv: ppm, par, T, vpd, irr: minutes since the last irrigation of that day} */
+function co2Wins(C, V, P, X) {
+  const E = CO2EAT, ok = (p) => p[1] != null && isFinite(p[1]), par = new Map(P.filter(ok)), L = C.filter((p) => ok(p) && p[1] > 0 && par.get(p[0]) >= E.par), W = [], x = X || {}, T = new Map((x.T || []).filter(ok)), H = new Map((x.H || []).filter(ok)); let i = 0;
+  const of = (M, w) => co2Med(w.map((p) => M.get(p[0])).filter((v) => v != null)), r = (v, d) => v == null ? null : Math.round(v * d) / d;
+  const add = (w) => {
+    if (w.length < E.min) return; const lv = co2Med(w.map((p) => p[1])); if (lv < E.lo || lv > E.hi) return;
+    const mx = w.reduce((a, p) => a + p[0], 0) / w.length, my = w.reduce((a, p) => a + p[1], 0) / w.length; let a = 0, b = 0;
+    w.forEach((p) => { a += (p[0] - mx) * (p[1] - my); b += (p[0] - mx) ** 2; });
+    const res = w.reduce((q, p) => q + (p[1] - my - a / b * (p[0] - mx)) ** 2, 0), t = w[0][0], tt = of(T, w), h = of(H, w), shot = (x.shots || []).filter((q) => q <= t && q >= co2Day(t)).pop();
+    W.push({ t, t2: w[w.length - 1][0], k: Math.round(-a / b * 3600000), se: Math.round(Math.sqrt(res / (w.length - 2) / b) * 3600000), lv: Math.round(lv), par: Math.round(of(par, w)), T: r(tt, 10),
+      vpd: tt != null && h != null ? r(0.6108 * Math.exp(17.27 * tt / (tt + 237.3)) * (1 - h / 100), 100) : null, irr: shot ? Math.round((t - shot) / 60000) : null });
+  };
+  co2Closed(V.filter(ok)).forEach(([from, to]) => {
+    while (i < L.length && L[i][0] < from + E.mix) i++;
+    let w = [];
+    for (; i < L.length && L[i][0] < to; i++) { if (w.length && (L[i][0] - w[0][0] > E.len || L[i][0] - w[w.length - 1][0] > E.hole)) { add(w); w = []; } w.push(L[i]); }
+    add(w);
+  });
+  return W;
+}
+/** the days that have enough windows: {t: midnight, v, n, lv, par} */
+function co2Days(W) {
+  const D = {}; W.forEach((w) => { const d = co2Day(w.t); (D[d] = D[d] || []).push(w); });
+  return Object.keys(D).map(Number).sort((a, b) => a - b).filter((d) => D[d].length >= CO2EAT.need).map((d) => { const m = (k) => Math.round(co2Med(D[d].map((x) => x[k]))); return { t: d, n: D[d].length, v: m('k'), lv: m('lv'), par: m('par') }; });
+}
+const co2Eat = (C, V, P) => co2Days(co2Wins(C, V, P));
+/** the clear peak of a day, or null. W = the windows of one day. {t, t2, n, up: % above the day, why: […]} */
+function co2Peak(W) {
+  const E = CO2EAT; if (W.length < 5) return null;
+  const m = co2Med(W.map((w) => w.k)), sg = Math.max(co2Med(W.map((w) => w.se)), 0.15 * m); let best = null; if (!(m > 0)) return null;
+  for (let i = 0; i < W.length; i++) for (let n = 1; i + n <= W.length; n++) {
+    const w = W[i + n - 1]; if (w.k < m * 1.1 || (n > 1 && w.t - W[i + n - 2].t2 > E.near)) break; if (n < 2) continue;
+    const up = W.slice(i, i + n).reduce((a, q) => a + q.k, 0) / n - m, z = up / (sg / Math.sqrt(n));
+    if (up >= E.peak * m && z >= E.z && (!best || z > best.z)) best = { i, n, z, up: Math.round(up / m * 100) };
+  }
+  if (!best) return null;
+  const In = W.slice(best.i, best.i + best.n), out = W.filter((w) => !In.includes(w));
+  return { t: In[0].t, t2: In[best.n - 1].t2, n: best.n, up: best.up, why: co2Why(In, out) };
+}
+/** what was different in the peak against the rest of that day: [[what, from, to], …]. A hint, not a proof */
+function co2Why(In, out) {
+  const m = (L, k) => co2Med(L.map((w) => w[k]).filter((v) => v != null)), R = [];
+  [['par', (a, b) => Math.abs(b / a - 1) >= 0.1], ['lv', (a, b) => Math.abs(b / a - 1) >= 0.1], ['T', (a, b) => Math.abs(b - a) >= 1], ['vpd', (a, b) => Math.abs(b - a) >= 0.15], ['irr', (a, b) => b <= 30 && a >= 60]].forEach(([k, far]) => {
+    const a = m(out, k), b = m(In, k); if (a != null && b != null && far(a, b)) R.push([k, a, b]); });
+  return R;
+}
+/** the pointer of the gauge: the share of the average (0–1.5) and the colour. Up to 25% off is inside the noise = green */
+function co2Gauge(v, avg) {
+  if (!(avg > 0) || v == null) return null; const r = v / avg;
+  return { r, at: Math.max(0, Math.min(1.5, r)) / 1.5, c: r < 0.5 ? 'red' : r < 0.75 ? 'amber' : r <= 1.25 ? 'green' : 'blue' };
+}
+</script>
 <script>
 $('refresh').innerHTML = ICON.refresh; $('back').innerHTML = ICON.back;
 const ROOM = new URLSearchParams(location.search).get('r') || '';
@@ -425,11 +497,71 @@ $('tGo').onclick = () => {
 function more() {
   if (!isGrowRoom() || !R.grow) { $('more').innerHTML = ''; return; }
   if (!$('more').innerHTML) $('more').innerHTML = '<details class="dt card" id="dSteer"><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details><details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
-    '<details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
+    '<details class="dt card" id="dEat"><summary>🌿 קצב אכילת CO₂</summary><div id="eatBox" class="msg">טוען…</div></details><details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
   $('dIrr').ontoggle = () => { if ($('dIrr').open) irrTable(); };
   $('dSteer').ontoggle = () => { if ($('dSteer').open) steerCard(); };
   $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
+  $('dEat').ontoggle = () => { if ($('dEat').open) eatCard(); };
   $('dDays').ontoggle = () => { if ($('dDays').open) cached('grow7', 'action=grow&days=7', (j) => days(j), () => {}); };
+}
+/* ---------- the CO2 the plants take up (co2Wins, above): the gauge, the comparison, the days, the peaks. The windows of the days that are over are kept on
+   the device, so only the new ones are loaded. The crop-steering chart takes the same windows for its layer (STEER_EAT) ---------- */
+const EAT_DAYS = 30, SEY_CTRL = '980a9300-22b9-11f1-b902-5ff1ea8c4cf9';   // the controller of Indoor 1; its output 4 = the CO2 valve
+async function eatLoad() {
+  const back = (n) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return d.getTime(); }, today = back(0), first = back(EAT_DAYS - 1);
+  const K = store.get('co2eat') || {}, have = K.v === 2 && K.to > first ? K : { to: first, w: [] };      // to = every day before it is done
+  const n = Math.min(30, Math.ceil((Date.now() - have.to) / DAY));
+  const [c, v, e] = await Promise.all([seyKeys(SEY_CLIM, 'CO2,PAR,airTemperature,airHumidity', n), seyKeys(SEY_CTRL, 'outputValue4', n), mxGet('eldar' + n, () => api('action=eldar&days=' + n)).catch(() => null)]);
+  if (!(c.CO2 || []).length || !(v.outputValue4 || []).length) throw new Error('אין נתוני CO₂ או ברז מסימור');
+  const shots = ((e && e.events) || []).filter((x) => IRR.progs.includes(+x.prog) && x.water > 0).map((x) => Date.parse(x.at)).sort((a, b) => a - b);
+  const W = have.w.filter((w) => w.t >= first && w.t < have.to).concat(co2Wins(c.CO2, v.outputValue4, c.PAR || [], { T: c.airTemperature, H: c.airHumidity, shots }).filter((w) => w.t >= have.to));
+  if (e) store.set('co2eat', { v: 2, to: today, w: W.filter((w) => w.t < today) });
+  return STEER_EAT.w = W;
+}
+STEER_EAT.load = eatLoad;
+const eatPct = (a, b) => a != null && b > 0 ? Math.round((a / b - 1) * 100) : null, eatSign = (p) => p == null ? '—' : '\u200e' + (p > 0 ? '+' : '') + p + '%';
+/* live = there was a measurement in the last 4 hours; if not (night, no data) the gauge is grey */
+function eatGaugeSvg(d, avg, live) {
+  const g = co2Gauge(d.v, avg), COLR = !live ? { red: 'var(--muted)', amber: 'var(--muted)', green: 'var(--muted)', blue: 'var(--muted)' } : { red: '#e0202a', amber: '#f5b942', green: '#3ddc97', blue: '#3b8cff' }, pt = (f, r) => { const a = Math.PI * (1 - f); return (110 + r * Math.cos(a)).toFixed(1) + ',' + (108 - r * Math.sin(a)).toFixed(1); };
+  const arc = (a, b, c) => '<path d="M' + pt(a, 88) + 'A88,88 0 0 1 ' + pt(b, 88) + '" fill="none" stroke="' + c + '" stroke-width="16" opacity="' + (g && live ? .9 : .25) + '"/>';
+  return '<svg viewBox="0 0 220 150" style="display:block;width:100%;max-width:300px;margin:0 auto;direction:ltr" role="img" aria-label="' + fmt(d.v) + ' ppm/h">' +
+    (g ? arc(0, 1 / 3, COLR.red) + arc(1 / 3, .5, COLR.amber) + arc(.5, 5 / 6, COLR.green) + arc(5 / 6, 1, COLR.blue) + [[1 / 3, '50%'], [2 / 3, '100%']].map(([f, t]) => { const [x, y] = pt(f, 66).split(','); return '<text x="' + x + '" y="' + y + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + t + '</text>'; }).join('') +
+      '<line x1="110" y1="108" x2="' + pt(g.at, 74).replace(',', '" y2="') + '" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"/><circle cx="110" cy="108" r="6" fill="var(--ink)"/>' : arc(0, 1, 'var(--muted)')) +
+    '<text x="110" y="140" text-anchor="middle" style="fill:var(--ink);font-size:24px;font-weight:800">' + fmt(d.v) + '<tspan style="font-size:11px;font-weight:600;fill:var(--muted)"> ppm/h</tspan></text></svg>';
+}
+const EAT_WHY = { par: ['אור', 'PPFD', 0], lv: ['CO₂', 'ppm', 0], T: ['טמפרטורה', '°C', 1], vpd: ['VPD', 'kPa', 2] };
+const eatWhy = (L) => L.length ? 'סיבה אפשרית: ' + L.map(([k, a, b]) => k === 'irr' ? 'זמן קצר אחרי השקיה' : EAT_WHY[k][0] + ' ' + (b > a ? '↑' : '↓') + ' ' + fmt(b, EAT_WHY[k][2]) + ' ' + EAT_WHY[k][1] + ' (שאר היום ' + fmt(a, EAT_WHY[k][2]) + ')').join(' · ') : 'לא נמצא שינוי באור, ב-CO₂, באקלים או בהשקיה. אולי אוויר יצא מהחדר (דלת / אוורור)';
+/** the drop of the weight in the light, g an hour: today and the average of the days before it (crop steering) */
+function eatDrink() {
+  const S = R.steer || [], a = S[0] && S[0].N0 > Date.now() && !S[0].noScale ? S[0].rateDay * S[0].fc / 100 : null, P = S.slice(1).filter((d) => d.rateDay > 0 && !d.noScale && !d.jump).slice(0, 7).map((d) => d.rateDay * d.fc / 100);
+  return a > 0 && P.length ? { a, b: P.reduce((x, y) => x + y, 0) / P.length } : null;
+}
+async function eatCard() {
+  const box = $('eatBox'); if (!box.querySelector('svg')) { box.className = 'msg'; box.textContent = 'טוען… בפעם הראשונה זה יכול לקחת כדקה'; }
+  try {
+    const W = await eatLoad(), L = co2Days(W), d0 = new Date().setHours(0, 0, 0, 0);
+    if (!L.length) { box.className = 'msg'; box.textContent = 'אין מספיק מדידות ב-30 הימים האחרונים'; return; }
+    const d = L[L.length - 1], live = d.t === d0, seen = W[W.length - 1].t2, fresh = live && Date.now() - seen < 4 * 3600000, old = L.filter((x) => x.t < d.t), prev = old.filter((x) => x.t >= d.t - 7.5 * DAY), mean = (k) => prev.reduce((a, x) => a + x[k], 0) / prev.length;
+    const avg = prev.length >= 3 ? { v: mean('v'), par: mean('par'), lv: mean('lv') } : null, last = old[old.length - 1], best = old.length ? old.reduce((a, b) => b.v > a.v ? b : a) : null;
+    const rows = [last && ['יום קודם · ' + dm(last.t), last], avg && ['ממוצע 7 ימים', avg], best && ['הגבוה בחודש · ' + dm(best.t), best]].filter(Boolean);
+    const why = avg ? [['par', 'האור'], ['lv', 'ה-CO₂']].map(([k, n]) => [n, eatPct(d[k], avg[k])]).filter((x) => Math.abs(x[1]) >= 10) : [], dr = live ? eatDrink() : null;
+    const G = {}; W.forEach((w) => { const k = co2Day(w.t); (G[k] = G[k] || []).push(w); });
+    const peaks = Object.keys(G).map((k) => co2Peak(G[k])).filter(Boolean).sort((a, b) => b.t - a.t);
+    const top = Math.max(100, ...L.map((x) => x.v)) * 1.1, pTop = Math.max(100, ...L.map((x) => x.par)) * 1.1;
+    box.className = '';
+    box.innerHTML = eatGaugeSvg(d, avg && avg.v, fresh) + '<p class="small" style="text-align:center;margin:2px 0 10px">' + (live ? 'היום עד עכשיו' : 'היום עוד אין מספיק מדידות · מוצג ' + dm(d.t)) + ' · ' + d.n + ' מדידות · אחרונה ' + (seen >= d0 ? '' : dm(seen) + ' ') + hm(seen) + '<br><span class="muted">100% = הממוצע של 7 הימים הקודמים. עד 25% לכל צד = בתוך הרעש של המדידה</span></p>' +
+      (rows.length ? '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מול</th><th>ppm/h</th><th>הפרש</th><th>אור</th><th>CO₂</th></tr></thead><tbody>' + rows.map(([n, x]) => '<tr><td>' + n + '</td><td class="num">' + fmt(x.v) + '</td><td class="num"><b>' + eatSign(eatPct(d.v, x.v)) + '</b></td><td class="num">' + eatSign(eatPct(d.par, x.par)) + '</td><td class="num">' + eatSign(eatPct(d.lv, x.lv)) + '</td></tr>').join('') + '</tbody></table></div>' : '') +
+      (why.length ? '<p class="small" style="margin:8px 2px 0">⚠ התנאים שונים מהממוצע: ' + why.map(([n, p]) => n + ' ' + eatSign(p)).join(' · ') + '. זה משפיע על הקצב גם בלי שינוי בצמחים</p>' : '') +
+      (dr ? '<p class="small" style="margin:8px 2px 0">⚖️ ירידת המשקל באור היום: <b>' + fmt(dr.a) + '</b> g/h · ממוצע הימים הקודמים ' + fmt(dr.b) + ' (' + eatSign(eatPct(dr.a, dr.b)) + ')</p>' : '') +
+      '<div class="chart" id="eatChart" style="position:relative;direction:ltr;margin-top:10px"></div><p class="muted small" style="margin:6px 2px">עמודות = כמה ppm של CO₂ יורדים בשעה כשברז הגז סגור והאור דולק. קו צהוב = עוצמת האור (PPFD). נקודה סגולה = יום עם פיק ברור.<br>להשוואה בין ימים בלבד: גם אוויר שדולף מהחדר נכלל. יום בלי עמודה = פחות מ-3 מדידות מתאימות.</p>' +
+      '<h3 style="margin:12px 2px 4px;font-size:15px">⛰ פיקים ברורים</h3>' + (peaks.length ? peaks.slice(0, 5).map((p) => '<p class="small" style="margin:6px 2px"><b>' + dm(p.t) + ' \u200e' + hm(p.t) + '–' + hm(p.t2) + '</b> · ' + eatSign(p.up) + ' מעל אותו יום · ' + p.n + ' מדידות<br><span class="muted">' + eatWhy(p.why) + '</span></p>').join('') : '<p class="small" style="margin:6px 2px">אין פיק ברור ב-30 הימים האחרונים</p>') +
+      '<p class="muted small" style="margin:6px 2px">פיק = 2 מדידות גבוהות ברצף לפחות, מעל הרעש. הסיבה היא רמז לבדיקה, לא הוכחה</p>';
+    const PK = new Set(peaks.map((p) => co2Day(p.t)));
+    chart($('eatChart'), { t0: L[0].t, t1: d.t + DAY, height: 230, tip: true, yl: { min: 0, max: top }, yr: { min: 0, max: pTop },
+      series: [{ pts: L.map((x) => [x.t + 0.1 * DAY, Math.max(0, x.v)]), color: 'var(--green)', bars: 0.8 * DAY }, { pts: L.map((x) => [x.t + DAY / 2, x.par]), color: '#f5c400', axis: 'r', gap: 1.5 * DAY }]
+        .concat(L.filter((x) => PK.has(x.t)).map((x) => ({ pts: [[x.t + DAY / 2 - 1, top * 0.03], [x.t + DAY / 2, top * 0.03]], color: '#9d5cff', width: 7 }))),
+      onHover: (t) => { const x = L.reduce((a, b) => Math.abs(b.t + DAY / 2 - t) < Math.abs(a.t + DAY / 2 - t) ? b : a); return { t: x.t + DAY / 2, v: Math.max(0, x.v), html: '<b>' + dm(x.t) + '</b><br>' + fmt(x.v) + ' ppm/h<br>CO₂ ' + fmt(x.lv) + ' ppm · PPFD ' + fmt(x.par) + '<br>' + x.n + ' מדידות' }; } });
+  } catch (e) { box.className = 'msg err'; box.textContent = e.message; }
 }
 async function feedTable() {
   try {

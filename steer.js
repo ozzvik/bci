@@ -497,6 +497,11 @@ function steerChart(el, d, adv, o) {
     DL.forEach((x) => { const P = x.pts, xy = (p) => X(p[0]).toFixed(1) + ',' + Ye(+p[1]).toFixed(1);
       s += '<path class="stdc" d="M' + P.map(xy).join('L') + '" fill="none" stroke="' + x.col + '" stroke-width="1.8" stroke-linejoin="round"/>' + P.map((p) => '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Ye(+p[1]).toFixed(1) + '" r="3" fill="' + x.col + '" stroke="#0b1220"/>').join('') +
         (P.length > 1 ? [P[0], P[P.length - 1]] : P).map((p) => '<text x="' + X(p[0]).toFixed(1) + '" y="' + (Ye(+p[1]) + (x.k === 'S' ? 15 : -7)).toFixed(1) + '" text-anchor="middle" style="fill:' + x.col + ';font-size:10.5px;font-weight:800;stroke:#0b1220;stroke-width:3px;paint-order:stroke">' + fmt(+p[1], 2) + '</text>').join(''); }); }
+  // the two rates: from 0 at the bottom to the highest of the day at 3/4 of the height; the highest is written at the bottom left
+  const rate = (P, col, u, row, draw) => { if (!P.length) return; const mx = Math.max(...P.map((p) => p.v), 0.001), Yr = (v) => H - B - 4 - Math.max(0, v) / mx * (H - T - B) * 0.72, hi = Math.max(...P.map((p) => p.v));
+    s += draw(Yr) + '<text x="' + (L + 6) + '" y="' + (H - B - 24 - row * 14) + '" style="fill:' + col + ';font-size:10.5px;font-weight:800;stroke:#0b1220;stroke-width:3px;paint-order:stroke">max ' + fmt(hi) + ' ' + u + '</text>'; };
+  if (LY.loss) { const P = steerLoss(d); rate(P.map((p) => ({ t: (p[0] + p[1]) / 2, v: p[2] })), STEER_RCOL.loss, 'g/h', 0, (Yr) => P.map((p) => '<line class="stloss" x1="' + X(p[0]).toFixed(1) + '" x2="' + X(p[1]).toFixed(1) + '" y1="' + Yr(p[2]).toFixed(1) + '" y2="' + Yr(p[2]).toFixed(1) + '" stroke="' + STEER_RCOL.loss + '" stroke-width="4" stroke-linecap="round" opacity=".9"/>').join('')); }
+  if (LY.eat) { const P = steerEatPts(t0, t1); rate(P.map((p) => ({ t: p[0], v: p[1] })), STEER_RCOL.eat, 'ppm/h', 1, (Yr) => '<path class="steat" d="' + P.map((p, i) => (i && p[0] - P[i - 1][0] < 3 * 3600000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Yr(p[1]).toFixed(1)).join('') + '" fill="none" stroke="' + STEER_RCOL.eat + '" stroke-width="2"/>' + P.map((p) => '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Yr(p[1]).toFixed(1) + '" r="3" fill="' + STEER_RCOL.eat + '" stroke="#0b1220"/>').join('')); }
   if (adv && adv.wNow != null && today) {
     const xn = X(adv.nowT), vn = dry(adv.wNow), yn = Y(vn);
     // where it goes at the measured drying speed, and the suggested times
@@ -609,6 +614,8 @@ function steerHover(el) {
     if (LYh.each) steerEach(d).forEach((x) => { const q = near(x.pts, t, (z) => z[0]); if (q) out.push(row(x.col, esc(x.name) + (x.used ? '' : ' (לא בחישוב)'), fmt(q[2]) + ' g · ' + fmt(Math.max(0, q[1]), 1) + '%')); });
     Object.keys(d.sub || {}).filter((k) => /^ec/.test(k) ? LYh.ec : LYh.drain).forEach((k) => { const q = near(d.sub[k].raw || [], t, (z) => z[0]); if (q) out.push(row(SUB_COL[k] || '#888', SUB_NAME[k] || k, /^ec/.test(k) ? fmt(q[1], 2) + ' mS' : fmt(q[1], 1) + '%')); });
     if (LYh.dc) steerDrainEc(d, S.t0, S.t1).forEach((x) => { const q = near(x.pts, t, (z) => z[0]); if (q) out.push(row(x.col, x.k === 'S' ? 'EC נקז דרום' : 'EC נקז שולחן 1', fmt(+q[1], 2) + ' mS')); });
+    if (LYh.eat) { const q = near(steerEatPts(S.t0, S.t1), t, (z) => z[0]); if (q) out.push(row(STEER_RCOL.eat, 'קצב אכילת CO₂', fmt(q[1]) + ' ppm/h')); }
+    if (LYh.loss) { const q = steerLoss(d).find((z) => t >= z[0] && t <= z[1]); if (q) out.push(row(STEER_RCOL.loss, 'קצב ירידת המשקל', fmt(q[2]) + ' g/h')); }
     const sh = d.shots.filter((z) => Math.abs(z - t) < 6 * 60000); if (sh.length) out.push('<div><span>💧 השקיה</span><b>' + hm(sh[0]) + '</b></div>');
     (typeof notesIn === 'function' ? notesIn(t - 6 * 60000, t + 6 * 60000, 'steer') : []).slice(0, 2).forEach((n) => { const ic = steerNoteIcon(n); out.push('<div style="display:block;max-width:240px;white-space:normal"><span style="color:' + ic.c + '">' + ic.i + ' ' + esc(n.text) + '</span>' + (n.cond && typeof condText === 'function' ? '<br><span style="font-size:11px">' + condText(n.cond) + '</span>' : '') + '</div>'); });
     if (!out.length) { tip.hidden = true; xl.setAttribute('opacity', 0); return; }
@@ -652,19 +659,38 @@ function steerMainName(d) { const u = (d.scales || []).filter((x) => x.used); re
 /* the drain EC inside the hours of the chart, a line for each side that has any */
 const STEER_DCOL = { S: '#fb923c', N: '#22d3ee' };
 function steerDrainEc(d, a, b) { return ['S', 'N'].map((k) => ({ k, col: STEER_DCOL[k], pts: ((d.dc || {})[k] || []).filter((p) => p[0] >= a && p[0] <= b) })).filter((x) => x.pts.length); }
+/* two layers of rates on the weight's chart, each on a scale of its own: how fast the plants take up CO2 (the windows of the room page: w = [{t, t2, k}],
+   load() brings them; a page that has none shows no button) and how fast the weight falls between irrigations */
+const STEER_EAT = { w: null, load: null, busy: false, err: false }, STEER_RCOL = { eat: '#4ade80', loss: '#38bdf8' };
+/** the CO2 uptake inside the hours of the chart: [t, the median of 3 neighbours, the window itself] – one window alone is mostly noise */
+function steerEatPts(a, b) { const W = (STEER_EAT.w || []).filter((w) => w.t >= a && w.t <= b);
+  return W.map((w, i) => { const L = W.slice(Math.max(0, i - 1), i + 2).filter((x) => Math.abs(x.t - w.t) < 3 * 3600000).map((x) => x.k).sort((x, y) => x - y); return [(w.t + w.t2) / 2, L.length === 2 ? (L[0] + L[1]) / 2 : L[L.length >> 1], w.k]; }); }
+/** the weight's fall, g an hour, in each quiet stretch in the light: from 20 min after an irrigation (it still drains) to the next one, 20 min and 4 readings at least: [from, to, g/h] */
+function steerLoss(d) {
+  const M = 60000, S = (d.shots || []).filter((t) => t < d.L1), out = []; if (!d.fc || !d.pts) return out;
+  [d.L0 + 25 * M].concat(S).forEach((t, i) => { const a = Math.max(t + 20 * M, d.L0 + 45 * M), b = Math.min((i < S.length ? S[i] : Infinity) - M, d.L1), P = d.pts.filter((p) => p.t >= a && p.t <= b && !(d.steps || []).some((x) => x.t > a && x.t < b));
+    if (P.length < 4 || P[P.length - 1].t - P[0].t < 20 * M) return; const n = P.length, mt = P.reduce((x, p) => x + p.t, 0) / n, mw = P.reduce((x, p) => x + p.w, 0) / n; let u = 0, v = 0; P.forEach((p) => { u += (p.t - mt) * (p.w - mw); v += (p.t - mt) ** 2; });
+    out.push([P[0].t, P[n - 1].t, -u / v * 3600000]); });
+  return out;
+}
 /* the layers of the room page's chart: the pot always; the second scale, the drain sensors and our EC substrate sensors on demand */
-function steerLayers() { return Object.assign({ each: true, dc: true, drain: false, ec: false }, store.get('stLayers') || {}); }
+function steerLayers() { return Object.assign({ each: true, dc: true, drain: false, ec: false, eat: false, loss: false }, store.get('stLayers') || {}); }
 function steerToggles(d, fc, LY) {
-  const keys = Object.keys(d.sub || {}), has = { each: steerEach(d).length > 0, dc: Object.keys(d.dc || {}).length > 0, drain: keys.some((k) => !/^ec/.test(k)), ec: keys.some((k) => /^ec/.test(k)) };
+  const keys = Object.keys(d.sub || {}), has = { each: steerEach(d).length > 0, dc: Object.keys(d.dc || {}).length > 0, drain: keys.some((k) => !/^ec/.test(k)), ec: keys.some((k) => /^ec/.test(k)), eat: !!STEER_EAT.load, loss: steerLoss(d).length > 0 };
   const col = (g) => { const k = keys.find((x) => (g === 'ec') === /^ec/.test(x)); return k ? SUB_COL[k] || '#888' : '#888'; };
-  const T = [['each', 'כל משקל בנפרד', 'var(--ink,#e8eef7)'], ['dc', 'EC נקז', STEER_DCOL.S], ['drain', 'חיישני נקז', col('drain')], ['ec', 'חיישני EC מצע', col('ec')]].filter((x) => has[x[0]]);
+  const T = [['each', 'כל משקל בנפרד', 'var(--ink,#e8eef7)'], ['dc', 'EC נקז', STEER_DCOL.S], ['drain', 'חיישני נקז', col('drain')], ['ec', 'חיישני EC מצע', col('ec')], ['eat', 'קצב אכילת CO₂', STEER_RCOL.eat], ['loss', 'קצב ירידת המשקל', STEER_RCOL.loss]].filter((x) => has[x[0]]);
   const btn = 'font:inherit;font-size:12.5px;font-weight:700;border-radius:99px;padding:4px 11px;cursor:pointer;';
   return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">' +
     '<span style="font-size:12.5px;font-weight:700">━ הקו הלבן = ייבוש מאז מלא' + (d.virt ? ' – ' + esc(steerMainName(d)) : ' (0% = ' + fmt(fc) + ' g)') + '</span>' +
     T.map(([k, n, c]) => { const on = LY && LY[k]; return '<button data-ly="' + k + '" style="' + btn + 'border:1px solid ' + (on ? c : 'var(--line)') + ';background:' + (on ? 'var(--card2)' : 'transparent') + ';color:' + (on ? 'var(--ink)' : 'var(--muted)') + '">' + (on ? '✓ ' : '+ ') + n + '</button>'; }).join('') +
     '</div>' + (LY && LY.dc && has.dc ? '<div class="small" style="margin-top:3px"><b style="color:' + STEER_DCOL.S + '">● EC נקז דרום</b> · <b style="color:' + STEER_DCOL.N + '">● EC נקז שולחן 1</b> <span class="muted">· למעלה = יותר מלח, בסקאלה משלו (לא האחוזים שמשמאל)</span></div>' : '') +
+    (LY && LY.eat && has.eat ? '<div class="small" style="margin-top:3px"><b style="color:' + STEER_RCOL.eat + '">● קצב אכילת CO₂</b> <span class="muted">· ' + (STEER_EAT.w ? steerEatPts(d.L0, d.L1).length ? 'ppm לשעה, חציון של כל 3 מדידות, בסקאלה משלו' : 'אין מדידות ביום הזה' : STEER_EAT.err ? 'לא נטען' : 'טוען… בפעם הראשונה זה יכול לקחת כדקה') + '</span></div>' : '') +
+    (LY && LY.loss && has.loss ? '<div class="small" style="margin-top:3px"><b style="color:' + STEER_RCOL.loss + '">━ קצב ירידת המשקל</b> <span class="muted">· גרם לשעה, בין ההשקיות, בסקאלה משלו</span></div>' : '') +
     '<div class="muted small" style="margin-top:3px">💧 השקיה · <b style="color:#d89a5b">ד</b> / <b style="color:#22c3e6">צ</b> = הנקז הראשון בדרום / בצפון · ירוק = יעד ייבוש בין השקיות · סגול = יעד ייבוש בלילה · הנקודה האדומה = עכשיו</div>';
 }
 function steerToggleWire(el, d, adv, o) {
-  el.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { const L = steerLayers(); L[b.dataset.ly] = !L[b.dataset.ly]; store.set('stLayers', L); steerChart(el, d, adv, o); }; });
+  el.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { const L = steerLayers(); L[b.dataset.ly] = !L[b.dataset.ly]; store.set('stLayers', L); STEER_EAT.err = false; steerChart(el, d, adv, o); }; });
+  /* the CO2 uptake is brought only when its layer is on, once; then the chart is drawn again if it is still on the page */
+  if (STEER_EAT.load && !STEER_EAT.w && !STEER_EAT.busy && !STEER_EAT.err && steerLayers().eat) { STEER_EAT.busy = true;
+    STEER_EAT.load().catch(() => { STEER_EAT.err = true; }).then(() => { STEER_EAT.busy = false; if (typeof steerCard === 'function') steerCard(); }); }
 }
