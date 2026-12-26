@@ -517,7 +517,7 @@ function keyBox() {
 }
 function more() {
   if (!isGrowRoom() || !R.grow) { $('more').innerHTML = ''; return; }
-  if (!$('more').innerHTML) $('more').innerHTML = !PRIV ? MORE_ROOM : '<div id="irrKey"></div><details class="dt card" id="dSteer" open><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details>';
+  if (!$('more').innerHTML) $('more').innerHTML = !PRIV ? (isOwner() ? '<a class="dt card" href="room.html?irr=1" style="display:block;color:inherit;text-decoration:none;font-weight:700">🎯 השקיה ←</a>' : '') + MORE_ROOM : '<div id="irrKey"></div><details class="dt card" id="dSteer" open><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details>';
   if (PRIV) { $('dIrr').ontoggle = () => { if ($('dIrr').open) irrTable(); }; $('dSteer').ontoggle = () => { if ($('dSteer').open) steerCard(); }; keyBox(); steerCard(); return; }
   $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
   $('dEat').ontoggle = () => { if ($('dEat').open) eatCard(); };

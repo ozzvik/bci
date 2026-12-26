@@ -48,6 +48,7 @@
     <a href="prop.html" id="propLink"><span>🌱</span><div>ריבוי<small id="propSub">אמהות ומגשים</small></div></a>
     <a href="mothers.html"><span>🌿</span><div>צמחי אם<small>דיווח, תמונות, דירוג</small></div></a>
     <a href="#" id="trayLink"><span>🧺</span><div>מגשים<small id="traySub">ייבוש · ימים · השרשה</small></div></a>
+    <a href="room.html?irr=1" id="irrGo" hidden><span>🎯</span><div>השקיה<small>קרופ סטירינג</small></div></a>
     <a href="batch.html"><span>🌿</span><div>אצוות<small>שלבים, משימות, דישון</small></div></a>
     <a href="fert.html"><span>💧</span><div>דישון<small>מחשבון ותוכניות</small></div></a>
     <a href="photos.html"><span>📷</span><div>תמונות<small>לפי זמן, טיימלאפס, צמיחה</small></div></a>
@@ -178,6 +179,7 @@ $('alarmLink').onclick = async (e) => {
 { const area = { 'prop.html': 'prop', '#': 'prop', 'batch.html': 'batch', 'fert.html': 'fert', 'photos.html': 'batch', 'mgmt.html': 'mgmt', 'settings.html': 'set' };
   document.querySelectorAll('.more a').forEach((a) => { const k = area[a.getAttribute('href')]; if (k && !canOpen(k)) a.hidden = true; }); }
 const ROOMS_OK = canOpen('batch') || canOpen('prop');
+$('irrGo').hidden = !isOwner();   // the phone has no side menu: the owner's way in
 if (canOpen('batch')) metricSearch($('search'), { steer: (r) => { location.href = isOwner() ? 'room.html?irr=1' : 'room.html?r=' + encodeURIComponent(r); } });
 /* what is saved: the rooms as they are on the server now, with only the changes made in this editor (was = the list it opened with).
    A list kept in the phone may be old, so a room it does not know is never dropped. */
