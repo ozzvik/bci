@@ -212,7 +212,18 @@ function steerDays(events, points, nDays, subs) { const D = steerDaysOf(events, 
   // the drain EC of each day, for the line on the chart (steerDrainEc): { S: [[t, EC]], N: … }
   D.forEach((d) => { d.dc = {}; ['S', 'N'].forEach((k) => { const L = ((subs || {})['dc' + k] || []).filter((p) => +p[1] > 0 && p[0] >= d.L0 - 3600000 && p[0] <= d.N0); if (L.length) d.dc[k] = L; }); });
   return D; }
-function steerDaysOf(events, points, nDays, subs) {
+/* an irrigation stopped by hand (Oz 26.12, 14:45: 0.03 m³ instead of 0.31) leaves a line in Eldar with hardly any water: less than a quarter of the usual
+   (the median of the events given, 5 at least) is not an irrigation. It is judged 15 min after its start (or when a later one came): till then it may still be running, and counts. */
+const STEER_CANCEL = { part: 0.25, n: 5, min: 15 };
+/** the events that are real irrigations; off = true: the cancelled ones instead */
+function steerReal(events, off) {
+  const L = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0), usual = L.length >= STEER_CANCEL.n ? midOf(L.map((e) => +e.water)) : 0, run = Math.max(0, ...L.map((e) => Date.parse(e.at))),
+    full = new Set(L.filter((e) => e.water >= usual * STEER_CANCEL.part || Date.parse(e.at) === run && Date.now() - run < STEER_CANCEL.min * 60000).map((e) => Date.parse(e.at)));
+  return L.filter((e) => full.has(Date.parse(e.at)) !== !!off);
+}
+function steerDaysOf(events, points, nDays, subs) { const D = steerDaysReal(steerReal(events), points, nDays, subs), C = [...new Set(steerReal(events, true).map((e) => Date.parse(e.at)))].sort((a, b) => a - b);
+  D.forEach((d) => { d.off = C.filter((t) => t >= d.L0 - 2 * 3600000 && t < d.N0 - 2 * 3600000); }); return D; }
+function steerDaysReal(events, points, nDays, subs) {
   const c = (R.grow && R.grow.cycle) || store.get('cycle') || {}, dev = c.scale || 'M5-grow', dev2 = c.scale2 || (dev === STEER_EC.dev ? '' : STEER_EC.dev);
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
   const ml = steerMl(events), fl = IRR.flow || {}, fac = fl.scale > 0 && fl.avg > 0 ? fl.scale / fl.avg : 1;   // fac: the drippers of the main scale's pot against a regular pot's
@@ -428,7 +439,7 @@ function steerPlanCard(D, A) {
 const STEER_SAY = { soon: 15, miss: 40, drain: 60, full: 50, quick: 35, eve: 90 };
 /** when the next irrigation was to come by today's own spacing and by the hours of the last day, the later of the two; null = none left today */
 function steerExpect(D, A) {
-  const d = D[0], M = 60000, S = d.shots, y = D.find((x, i) => i && x.shots.length); if (!y) return null;
+  const d = D[0], M = 60000, S = d.shots.concat(d.off || []).sort((a, b) => a - b), y = D.find((x, i) => i && x.shots.length); if (!y) return null;   // one cancelled by hand is not missing
   const Y = y.shots.map((t) => t - y.L0 + d.L0); if (!S.length) return Math.max(A.firstAt, Y[0]);
   const last = S[S.length - 1], yn = Y.find((t) => t > last + 10 * M); if (!yn) return null;
   const g = S.slice(1).map((t, i) => (t - S[i]) / M).filter((v) => v > STEER_SAY.quick).slice(-3), gap = g.length ? Math.max(...g) : A.usual;
@@ -474,7 +485,10 @@ function steerSayHtml(A) {
   const s = A && A.say; if (!s) return ''; const c = { act: 'var(--green,#3ddc97)', warn: 'var(--amber,#f5b942)', info: 'var(--blue,#6cb0ff)' }[s.lvl];
   return '<div class="stsay" data-k="' + s.k + '" style="border-inline-start:5px solid ' + c + '"><span>💡 הצעה</span> <b style="color:' + c + '">' + s.text + '</b>' + (s.why ? ' <span>' + s.why + '</span>' : '') + '</div>';
 }
-function steerAdvice(D) { const A = steerAdviceOf(D); if (A) A.say = steerSuggest(D, A); return A; }
+function steerAdvice(D) { const A = steerAdviceOf(D); if (!A) return A;
+  A.say = steerSuggest(D, A); const d = D[0], c = (d.off || []).slice(-1)[0];
+  if (A.say && A.say.k !== 'plan' && c && !(d.shots[d.shots.length - 1] > c)) A.say.why += (A.say.why ? ' · ' : '') + hm(c) + ' בוטלה';   // until the next real one
+  return A; }
 function steerAdviceOf(D) {
   // a weight of another day, in today's frame (each day is kept in its own: see D.shift in steerDays)
   const d = D[0], t = d.tgt, now = Date.now(), pts = d.pts && d.pts.length ? d.pts : null, inToday = (x, w) => w + (x.shift || 0) - (d.shift || 0), pf = D.find((x) => x.fc), prevFc = pf && inToday(pf, pf.fc);
@@ -626,6 +640,7 @@ function steerChart(el, d, adv, o) {
       if (X(x.t) - lx >= 24) { lx = X(x.t); labs += '<text x="' + lx.toFixed(1) + '" y="' + (y1 - h - 2.5).toFixed(1) + '" text-anchor="middle" style="fill:' + STEER_WCOL + ';font-size:9.5px;font-weight:700;stroke:#0b1220;stroke-width:3px;paint-order:stroke">' + fmt(x.drain / x.ml * 100) + '%</text>'; } }); s += labs; }
   // the irrigations: blue drops at the top
   d.shots.concat(d.nextFirst ? [d.nextFirst] : []).forEach((t) => { if (t < t0 || t > t1) return; const x = X(t).toFixed(1); s += '<text x="' + x + '" y="' + (T - 6) + '" text-anchor="middle" style="font-size:10px">💧</text>'; });
+  (d.off || []).forEach((t) => { if (t >= t0 && t <= t1) s += '<text class="stoff" x="' + X(t).toFixed(1) + '" y="' + (T - 6) + '" text-anchor="middle" style="fill:var(--muted);font-size:11px;font-weight:800">✕<title>' + hm(t) + ' בוטלה</title></text>'; });
   // the substrate sensors (thin): % below their highest reading of the day
   Object.keys(SUBS).forEach((k) => { let q = ''; SUBS[k].pts.forEach((p, i, a) => { if (p[0] < t0 || p[0] > t1) return; q += (q && p[0] - a[i - 1][0] < 30 * 60000 ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.min(bot, p[1] * sc[k])).toFixed(1); });
     if (q) s += '<path d="' + q + '" fill="none" stroke="' + (SUB_COL[k] || '#888') + '" stroke-width="' + (o.lite ? 1.6 : 1.4) + '" stroke-linejoin="round" opacity="' + (o.lite ? .6 : .85) + '"' + (/^ec/.test(k) ? ' stroke-dasharray="2 3"' : '') + '/>'; });
