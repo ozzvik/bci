@@ -14,12 +14,12 @@
 <style>
   .grp { margin: 16px 2px 8px; font-size: calc(13px * var(--fs, 1)); font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 8px; }
   .grp::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-  #rub .tile { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .12s, box-shadow .12s; }
-  #rub .tile .s.src { opacity: .75; }
-  body.sel #rub .tile { cursor: pointer; }
-  body.sel #rub .tile:not(.picked) { opacity: .55; }
-  #rub .tile.picked { box-shadow: 0 0 0 2.5px var(--accent) inset; opacity: 1; transform: scale(.98); }
-  #rub .tile.picked::after { content: '✓'; position: absolute; top: 8px; inset-inline-start: 10px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+  .rub .tile { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .12s, box-shadow .12s; }
+  .rub .tile .s.src { opacity: .75; }
+  body.sel .rub .tile { cursor: pointer; }
+  body.sel .rub .tile:not(.picked) { opacity: .55; }
+  .rub .tile.picked { box-shadow: 0 0 0 2.5px var(--accent) inset; opacity: 1; transform: scale(.98); }
+  .rub .tile.picked::after { content: '✓'; position: absolute; top: 8px; inset-inline-start: 10px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
   .cams { display: flex; flex-wrap: wrap; gap: 8px; }
   .cams .btn { flex: 1 1 140px; }
   .selbar { position: fixed; inset-inline: 0; bottom: 0; z-index: 60; display: none; gap: 8px; align-items: center; justify-content: center; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px rgba(0,0,0,.25); }
@@ -33,10 +33,22 @@
   .ftab th, .ftab td { padding: 6px 7px; border-bottom: 1px solid var(--line); text-align: center; }
   .ftab th:first-child, .ftab td:first-child { text-align: start; }
   .ftab th { color: var(--muted); font-weight: 600; }
-  /* every category has its colour: the title, a stripe on each rubric and a light tint */
-  .gw .grp { color: var(--gc); } .gw .grp::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--gc); }
-  .gw .grp::after { background: color-mix(in srgb, var(--gc) 45%, var(--line)); }
-  .gw .tile { border-inline-start: 4px solid var(--gc); background: color-mix(in srgb, var(--gc) 7%, var(--card)); }
+  .rub .tile { background: var(--card); } .rub .tile.good .v { color: var(--ink); }
+  /* the grow room, clean (Oz 26.12): a line of what is out of its target, 6 numbers, every group closed in one line, the rest under "עוד". Colour = out of the target */
+  .st1 { margin: 4px 2px 0; font-weight: 700; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; } .st1 .ok { color: var(--green); } .st1 .no { color: var(--muted); font-weight: 500; }
+  .st1 button { font: inherit; font-size: 14px; color: var(--amber); background: none; border: 1px solid currentColor; border-radius: 99px; padding: 5px 12px; cursor: pointer; } .st1 button.bad { color: var(--red); }
+  .sec { margin: 26px 2px 10px; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; color: var(--muted); } .sec::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .rub .kpis .tile { background: none; border: 0; border-radius: 0; padding: 14px 4px; min-height: 0; align-items: center; text-align: center; cursor: pointer; box-shadow: 0 0 0 .5px var(--line); } .rub .kpis .tile .l { font-weight: 500; } .rub .kpis .tile .v { font-size: calc(26px * var(--fs, 1)); margin-top: 2px; } .rub .kpis .tile .v small { font-size: 12px; margin-inline-start: 2px; } .rub .kpis .tile .s { margin-top: 0; padding-top: 2px; }
+  /* a button per subject; what is in it opens as a page of its own */
+  .pbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .pb { font: inherit; text-align: start; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; cursor: pointer; text-decoration: none; }
+  .pb .i { font-size: 24px; grid-row: span 2; } .pb b { font-size: 16px; } .pb small { grid-column: 2 / 4; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pb .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); } .pb .dot.bad { background: var(--red); }
+  .pbs.sm .pb { background: none; grid-template-columns: auto 1fr; padding: 11px 13px; } .pbs.sm .pb .i { font-size: 18px; grid-row: auto; } .pbs.sm .pb b { font-size: 14px; font-weight: 600; }
+  body.clean .pn:not(.on) { display: none; } body.clean .pn.on { position: fixed; inset: 0; z-index: 40; margin: 0; padding: calc(74px + env(safe-area-inset-top)) 16px 90px; border: 0; border-radius: 0; background: var(--bg); overflow: auto; overscroll-behavior: contain; box-shadow: none; } body.clean .pn.on > summary, body.clean #camCard.on h2 { display: none; }
+  @media (min-width: 900px) { body.clean .pn.on { inset-inline-start: 70px; } #pnH { inset-inline-start: 70px !important; } }
+  #pnH { position: fixed; inset: 0 0 auto; z-index: 41; display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--bg2); border-bottom: 1px solid var(--line); font-size: 18px; } #pnH b { flex: 1; } body.pn-on { overflow: hidden; } #pnH .icon-btn { font: inherit; color: var(--ink); }
+  body.clean #sugg .card { padding: 2px 16px; margin: 8px 0; box-shadow: none; }
   .rm-wrap { overflow-x: auto; direction: ltr; background: #0b0f15; border: 1px solid var(--line); border-radius: 12px; padding: 6px; margin-top: 8px; } .rm-wrap svg { display: block; }
   .rm-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; } .rm-acts .btn { text-decoration: none; }
   .rm-sec { margin: 14px 2px 6px; font-weight: 800; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; } .rm-sec .btn { padding: 2px 10px; }
@@ -69,11 +81,11 @@
 <script>document.getElementById('monBtn').onclick = () => { const w = window.open('monitor.html?r=' + encodeURIComponent(new URLSearchParams(location.search).get('r') || ''), 'bcimon', 'popup,width=1280,height=720'); if (!w) location.href = 'monitor.html?r=' + encodeURIComponent(new URLSearchParams(location.search).get('r') || ''); };</script>
 <main class="wrap">
   <div id="search"></div>
-  <div id="stChips" style="margin:2px 0 8px"></div>
   <div id="irrAl"></div>
   <div id="mmRem"></div>
   <div id="sugg"></div>
-  <section class="card" id="camCard" hidden>
+  <div id="rub" class="rub"><div class="msg">טוען…</div></div>
+  <section class="card pn" id="camCard" hidden>
     <h2>מצלמות</h2>
     <div class="cams" id="cams"></div>
     <div id="tlForm" hidden>
@@ -88,13 +100,17 @@
     </div>
   </section>
 
+  <div id="moreBox">
+  <div id="more"></div>
+  <div id="mapCard"></div>
+  <section id="pnMisc" class="pn"><div id="rub2" class="rub"></div>
+  <div id="stChips" style="margin:2px 0 8px"></div>
   <div class="muted small" style="margin:12px 4px 0;display:flex;gap:8px;align-items:center"><span style="flex:1">לחיצה על רובריקה = הגרף שלה · לחיצה ארוכה = בחירת כמה רובריקות לגרף משותף</span><button class="btn" id="arrBtn" style="padding:5px 10px">🧩 סידור</button></div>
   <section class="card" id="arrCard" hidden><h2>🧩 הסידור שלי</h2><p class="muted small">▲▼ להזיז · סימון = מוצג. הסידור שלך בלבד – כל משתמש מסדר לעצמו, והוא נשמר גם בטלפון אחר שתיכנס ממנו.</p><div class="arr" id="arrList"></div>
     <div class="links" style="margin-top:10px"><button class="btn primary" id="arrOk">✓ סיום</button><button class="btn" id="arrReset">↺ סדר רגיל</button><span class="muted small" id="arrMsg"></span></div></section>
-  <div id="rub"><div class="msg">טוען…</div></div>
-
-  <div id="more"></div>
-  <div id="mapCard"></div>
+  </section>
+  </div>
+  <div id="pnH" hidden><button class="icon-btn" id="pnX" aria-label="חזרה"></button><b id="pnT"></b></div>
   <div class="msg" id="msg"></div>
 </main>
 <div class="selbar"><span id="selN" class="muted"></span><button class="btn primary" id="selGo">📈 הצג גרף משותף</button><button class="btn" id="selX">ביטול</button></div>
@@ -191,6 +207,21 @@ let UIP = store.get('uip.' + UID) || {};
 api('action=uiprefs&user=' + encodeURIComponent(UID)).then((j) => { if (j && j.prefs && JSON.stringify(j.prefs) !== JSON.stringify(UIP)) { UIP = j.prefs; store.set('uip.' + UID, UIP); if (!SEL.on) render(); } }).catch(() => {});
 let UIP_T = null;
 function uipSave() { store.set('uip.' + UID, UIP); clearTimeout(UIP_T); UIP_T = setTimeout(() => apiPost({ action: 'uiprefs', user: UID, prefs: UIP }).then(() => { $('arrMsg').textContent = '✓ נשמר'; }).catch((e) => { $('arrMsg').textContent = 'נשמר רק בטלפון – ' + e.message; }), 600); }
+const KPI6 = [['vpd'], ['temp'], ['rh'], ['co2'], ['steer|dry', 'db'], ['ec_fill']], GHEAD = { 'אוויר': 'leaf', 'צמח ומשקל': 'w', 'השקיה': 'irr_day', 'מצע ונקז': 'drainS', 'קרינה': 'ppfd', 'דישון': 'ph_fill' }, GMORE = ['תקינות', 'אחר'], GICON = { 'אוויר': '🌬️', 'צמח ומשקל': '⚖️', 'השקיה': '💦', 'מיכל השקיה': '🛢️', 'מצע ונקז': '🥥', 'קרינה': '☀️', 'דישון': '🧪' };
+/* the tools of the room: [icon, name]; the key = the element that opens as a page of its own */
+const PNT = { camCard: ['📷', 'מצלמות'], dFeed: ['📋', 'כל המילויים'], dDays: ['📅', 'לפי יום'], dMap: ['🗺️', 'מפת החדר'], dEat: ['🌿', 'אכילת CO₂'], dGas: ['🧯', 'סוללת CO₂'], pnMisc: ['🔧', 'תחנות ותקינות'] };
+/* one open page at a time, kept in the browser's history, so the phone's back button closes it */
+let PN = (history.state || {}).pn || null;
+function pnShow() {
+  const el = !PN || !document.body.classList.contains('clean') ? null : /^g:/.test(PN) ? [...document.querySelectorAll('.pn[data-p]')].find((x) => x.dataset.p === PN) : $(PN);
+  document.querySelectorAll('.pn.on').forEach((x) => { if (x !== el) x.classList.remove('on'); });
+  if (el) { el.classList.add('on'); if (el.tagName === 'DETAILS' && !el.open) el.open = true; const g = PN.slice(2); $('pnT').textContent = PNT[PN] ? PNT[PN].join(' ') : (GICON[g] || '') + ' ' + g; }
+  $('pnH').hidden = !el; document.body.classList.toggle('pn-on', !!el);
+}
+function pnOpen(id) { PN = id; history.pushState({ pn: id }, ''); pnShow(); }
+addEventListener('popstate', (e) => { PN = (e.state || {}).pn || null; pnShow(); });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-pn]'); if (b) pnOpen(b.dataset.pn); });
+$('pnX').innerHTML = ICON.back; $('pnX').onclick = () => history.back();
 const byOrder = (list, order) => { const o = order || []; return list.slice().sort((a, b) => { const i = o.indexOf(a), j = o.indexOf(b); return (i < 0 ? 999 + list.indexOf(a) : i) - (j < 0 ? 999 + list.indexOf(b) : j); }); };
 function orderedGroups(L) { return byOrder(GROUPS, UIP.g).map((g) => ({ g, items: byOrder(L.filter((x) => x.g === g).map((x) => x.key), (UIP.t || {})[g]).map((k) => L.find((x) => x.key === k)) })).filter((G) => G.items.length); }
 
@@ -219,9 +250,24 @@ function render() {
   if (!L.length) { $('rub').innerHTML = '<p class="muted" style="margin:14px 4px">אין עדיין תחנות בחדר הזה. משייכים תחנה לחדר בהגדרות ← נתונים ← תחנות וחדרים.</p>'; return; }
   const picked = new Set(SEL.keys), H = UIP.hide || {};
   window.RUB_LAST = L; if (!$('arrCard').hidden) arrRender();
-  $('rub').innerHTML = orderedGroups(L).filter((G) => VIS.state(H, G.g, G.items.map((x) => x.key)) !== 'none').map(({ g, items }) => '<div class="gw" style="--gc:' + (GCOL[g] || '#7f93b5') + '"><div class="grp">' + g + '</div><div class="tiles">' +
-    items.filter((x) => VIS.shown(H, g, x.key)).map((x) => tile(x.label, x.value, x.unit, x.sub, x.cls)
-      .replace('<div class="tile', '<div data-chart="' + esc(x.key) + '"' + (x.meta ? ' data-chart-n="' + esc(x.meta.n) + '" data-chart-u="' + esc(x.meta.u) + '" data-chart-d="' + x.meta.d + '"' : '') + ' class="tile' + (picked.has(x.key) ? ' picked' : ''))).join('') + '</div></div>').join('') || '<p class="muted" style="margin:14px 4px">כל המדדים מוסתרים. לבחירה: 🧩 סידור</p>';
+  const TL = (x) => tile(x.label, x.value, x.unit, x.sub, x.cls)
+      .replace('<div class="tile', '<div data-chart="' + esc(x.key) + '"' + (x.meta ? ' data-chart-n="' + esc(x.meta.n) + '" data-chart-u="' + esc(x.meta.u) + '" data-chart-d="' + x.meta.d + '"' : '') + ' class="tile' + (picked.has(x.key) ? ' picked' : ''));
+  const G = orderedGroups(L).map(({ g, items }) => ({ g, items: items.filter((x) => VIS.shown(H, g, x.key)) })).filter((x) => x.items.length), none = '<p class="muted" style="margin:14px 4px">כל המדדים מוסתרים. לבחירה: 🧩 סידור</p>';
+  const plain = (GL) => GL.map(({ g, items }) => '<div class="grp">' + g + '</div><div class="tiles">' + items.map(TL).join('') + '</div>').join('');
+  const grow = isGrowRoom() && !PRIV; document.body.classList.toggle('clean', grow);
+  if (!grow) { pnShow(); $('rub').innerHTML = plain(G) || none; $('rub2').innerHTML = ''; return; }
+  // the grow room
+  const all = G.flatMap((x) => x.items), K = KPI6.map((ks) => ks.map((k) => all.find((x) => x.key === k)).find(Boolean)).filter(Boolean), out = all.filter((x) => x.cls === 'bad' || x.cls === 'warn'), miss = K.filter((x) => x.value === '—' || x.cls === 'off');
+  const short = (x) => Object.assign({}, x, { label: x.key === 'steer|dry' ? 'ייבוש' : x.label, sub: x.cls === 'bad' || x.cls === 'warn' ? (/יעד [\d.–-]+/.exec(x.sub || '') || [''])[0] : '' }), sec = (t) => '<div class="sec">' + t + '</div>';
+  const btn = (id, i, n, s, dot) => '<button class="pb" data-pn="' + esc(id) + '"><span class="i">' + i + '</span><b>' + n + '</b>' + (dot == null ? '' : '<span class="dot' + dot + '"></span>') + (s ? '<small>' + s + '</small>' : '') + '</button>';
+  const T = G.filter((x) => !GMORE.includes(x.g)), dotOf = (it) => it.some((x) => x.cls === 'bad') ? ' bad' : it.some((x) => x.cls === 'warn') ? '' : null;
+  $('rub').innerHTML = !all.length ? none : '<div class="st1">' + (out.length ? out.slice(0, 5).map((x) => '<button class="' + x.cls + '" data-chart="' + esc(x.key) + '">' + short(x).label + ' ' + x.value + '</button>').join('') + (out.length > 5 ? '<span class="no">+' + (out.length - 5) + '</span>' : '') : miss.length ? '' : '<span class="ok">✓ אין חריגות</span>') +
+    (miss.length ? '<span class="no">אין נתון עדכני: ' + miss.map((x) => short(x).label).join(', ') + '</span>' : '') + '</div>' + (K.length ? sec('עכשיו') + '<div class="kpis">' + K.map((x) => TL(short(x))).join('') + '</div>' : '') +
+    sec('לפי נושא') + '<div class="pbs">' + (isOwner() ? '<a class="pb" href="room.html?irr=1"><span class="i">🎯</span><b>השקיה</b><small>קרופ סטירינג</small></a>' : '') + T.map(({ g, items }) => { const h = items.find((x) => x.key === GHEAD[g]) || items[0]; return btn('g:' + g, GICON[g] || '📊', g === 'השקיה' ? 'נתוני השקיה' : g, h.label + ' ' + h.value, dotOf(items)); }).join('') + '</div>' +
+    sec('כלים') + '<div class="pbs sm">' + Object.keys(PNT).filter((k) => k !== 'camCard' || !$('camCard').hidden).map((k) => btn(k, PNT[k][0], PNT[k][1], '', null)).join('') + '</div>' +
+    T.map(({ g, items }) => '<section class="pn" data-p="g:' + esc(g) + '"><div class="tiles">' + items.map(TL).join('') + '</div></section>').join('');
+  pnShow();
+  $('rub2').innerHTML = plain(G.filter((x) => GMORE.includes(x.g)));
 }
 /* ---------- arranging the rubrics (each user for himself) ---------- */
 function arrRender() {
@@ -243,26 +289,28 @@ const SEL = { on: false, keys: [], meta: {}, timer: null, fired: false };
 function selUpdate() {
   document.body.classList.toggle('sel', SEL.on);
   $('selN').textContent = SEL.keys.length + ' נבחרו'; $('selGo').disabled = SEL.keys.length < 1;
-  $('rub').querySelectorAll('[data-chart]').forEach((el) => el.classList.toggle('picked', SEL.keys.includes(el.dataset.chart)));
+  document.querySelectorAll('.rub .tile[data-chart]').forEach((el) => el.classList.toggle('picked', SEL.keys.includes(el.dataset.chart)));
 }
 function selToggle(el) {
   const k = el.dataset.chart, i = SEL.keys.indexOf(k);
   if (i >= 0) SEL.keys.splice(i, 1); else { SEL.keys.push(k); SEL.meta[k] = el.dataset.chartN ? { n: el.dataset.chartN, u: el.dataset.chartU, d: el.dataset.chartD } : null; }
   if (!SEL.keys.length) SEL.on = false; selUpdate();
 }
-$('rub').addEventListener('pointerdown', (e) => {
+for (const box of [$('rub'), $('rub2')]) {
+box.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('[data-chart]'); if (!el) return;
   SEL.fired = false; clearTimeout(SEL.timer);
   SEL.timer = setTimeout(() => { SEL.fired = true; if (navigator.vibrate) navigator.vibrate(25); if (!SEL.on) { SEL.on = true; SEL.keys = []; } if (!SEL.keys.includes(el.dataset.chart)) selToggle(el); else selUpdate(); }, 480);
 });
-['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach((ev) => $('rub').addEventListener(ev, (e) => { if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 6) return; clearTimeout(SEL.timer); }));
-$('rub').addEventListener('contextmenu', (e) => { if (e.target.closest('[data-chart]')) e.preventDefault(); });
-$('rub').addEventListener('click', (e) => {                // runs before the app-wide "tile → its chart" click
+['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach((ev) => box.addEventListener(ev, (e) => { if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 6) return; clearTimeout(SEL.timer); }));
+box.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-chart]')) e.preventDefault(); });
+box.addEventListener('click', (e) => {                // runs before the app-wide "tile → its chart" click
   const el = e.target.closest('[data-chart]'); if (!el) return;
   if (SEL.fired) { SEL.fired = false; e.stopPropagation(); e.preventDefault(); return; }
   if (SEL.on) { e.stopPropagation(); e.preventDefault(); selToggle(el); return; }
   if (/^steer\|/.test(el.dataset.chart)) { e.stopPropagation(); e.preventDefault(); if (isOwner()) steerOpen(); else openMetric('db', window.PH_NOW || null); }
 });
+}
 function steerOpen() { if (!isOwner()) return; if (!PRIV) { location.href = 'room.html?irr=1'; return; } const d = $('dSteer'); if (d) { d.open = true; steerCard(); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
 metricSearch($('search'), { room: ROOM, steer: () => { if (isOwner()) steerOpen(); else openMetric('db', window.PH_NOW || null); } });
 $('selX').onclick = () => { SEL.on = false; SEL.keys = []; selUpdate(); };
@@ -300,10 +348,10 @@ async function feedSuggest() {
     const match = best && injNear(best.inj, act) ? best : null;
     const fmtInj = (o) => SUG_TANKS.map((k) => k + ' ' + fmt(+o[k] || 0, 2)).join(' · ');
     const r = forward(STOCKS, Object.assign({}, act, { ACID: b2.inj.ACID || 0 })), pp = ['N', 'P', 'K', 'Ca', 'Mg'].map((e) => e + ' ' + fmt(r.ppm[e])).join(' · ');
-    $('sugg').innerHTML = '<div class="card" style="border-inline-start:4px solid var(--amber)"><b>💧 אלדר מזין אחרת מהתוכנית של ' + esc(ph.name) + '</b>' +
+    $('sugg').innerHTML = '<details class="dt card"' + ($('sugg').querySelector('details[open]') ? ' open' : '') + '><summary>💧 אלדר מזין אחרת מהתוכנית של ' + esc(ph.name) + '</summary>' +
       '<div class="small" style="margin-top:6px">2 המילויים האחרונים: <span class="num">' + fmtInj(act) + '</span> ל/קוב' + (plan ? '<br>בתוכנית: <span class="num">' + fmtInj(plan) + '</span>' : '') + '<br><span class="muted">' + pp + ' ppm · EC מחושב ' + fmt(r.ec, 2) + '</span></div>' +
       '<div class="links" style="margin-top:10px">' + (match ? '<button class="btn primary" id="sgUse">לעבור ל-' + esc(match.name) + '</button>' : '') +
-      '<button class="btn' + (match ? '' : ' primary') + '" id="sgNew">' + (match ? 'או ' : '') + 'לשמור כתוכנית חדשה</button><button class="btn" id="sgNo">לא עכשיו</button></div><div class="msg" id="sgMsg"></div></div>';
+      '<button class="btn' + (match ? '' : ' primary') + '" id="sgNew">' + (match ? 'או ' : '') + 'לשמור כתוכנית חדשה</button><button class="btn" id="sgNo">לא עכשיו</button></div><div class="msg" id="sgMsg"></div></details>';
     const setPhase = async (name, inj) => {
       const o = {}; o[ph.id] = { inj: Object.assign({}, inj, { ACID: (inj.ACID != null ? inj.ACID : 0) }), note: 'תוכנית: ' + name };
       await apiPost(Object.assign({ action: 'savebatch', fert: o }, BATCH_ID ? { id: BATCH_ID } : {}));
@@ -507,8 +555,8 @@ $('tGo').onclick = () => {
 };
 
 /* ---------- details under the rubrics: every tank fill, and the days ---------- */
-const MORE_ROOM = '<details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
-    '<details class="dt card" id="dEat"><summary>🌿 קצב אכילת CO₂</summary><div id="eatBox" class="msg">טוען…</div></details><details class="dt card" id="dGas"><summary>🧯 סוללת CO₂</summary><div id="gasBox" class="msg">טוען…</div></details><details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
+const MORE_ROOM = '<details class="dt card pn" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
+    '<details class="dt card pn" id="dEat"><summary>🌿 קצב אכילת CO₂</summary><div id="eatBox" class="msg">טוען…</div></details><details class="dt card pn" id="dGas"><summary>🧯 סוללת CO₂</summary><div id="gasBox" class="msg">טוען…</div></details><details class="dt card pn" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
 /* a phone of the owner that has no key yet (signed in before the lock, or signed out by a new PIN): asks for his PIN once */
 function keyBox() {
   const b = $('irrKey'); if (!b || b.innerHTML || !SET.owner || store.get('ownerKey')) return;
@@ -517,7 +565,7 @@ function keyBox() {
 }
 function more() {
   if (!isGrowRoom() || !R.grow) { $('more').innerHTML = ''; return; }
-  if (!$('more').innerHTML) $('more').innerHTML = !PRIV ? (isOwner() ? '<a class="dt card" href="room.html?irr=1" style="display:block;color:inherit;text-decoration:none;font-weight:700">🎯 השקיה ←</a>' : '') + MORE_ROOM : '<div id="irrKey"></div><details class="dt card" id="dSteer" open><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details>';
+  if (!$('more').innerHTML) $('more').innerHTML = !PRIV ? MORE_ROOM : '<div id="irrKey"></div><details class="dt card" id="dSteer" open><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details>';
   if (PRIV) { $('dIrr').ontoggle = () => { if ($('dIrr').open) irrTable(); }; $('dSteer').ontoggle = () => { if ($('dSteer').open) steerCard(); }; keyBox(); steerCard(); return; }
   $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
   $('dEat').ontoggle = () => { if ($('dEat').open) eatCard(); };
@@ -639,7 +687,7 @@ async function loadAll() {
 const MAPS = { L: null, ed: null, fresh: null, ready: false };   /* a mothers' room (moms.js): trays with plants on the map, and more tools in the editor */
 function mapCard() {
   if (!ROOM || $('dMap')) return;
-  $('mapCard').innerHTML = '<details class="dt card" id="dMap"><summary>🗺 מפת החדר</summary><div id="mapBox" class="msg">טוען…</div></details>';
+  $('mapCard').innerHTML = '<details class="dt card pn" id="dMap"><summary>🗺 מפת החדר</summary><div id="mapBox" class="msg">טוען…</div></details>';
   $('dMap').ontoggle = () => { if ($('dMap').open) mapDraw(); };
   if (store.get('mapOpen')) $('dMap').open = true;
 }

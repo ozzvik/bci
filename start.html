@@ -32,7 +32,6 @@
 <body>
 <header class="top">
   <div class="t"><h1>BCI</h1><div class="sub" id="sub">לאן להיכנס?</div></div>
-  <a class="icon-btn" href="help.html" aria-label="מדריך" title="מדריך" style="text-decoration:none;font-size:18px;display:grid;place-items:center">❓</a>
   <button class="icon-btn" id="refresh" aria-label="רענון"></button>
 </header>
 <main class="wrap">
@@ -41,20 +40,12 @@
   <h2 style="margin:12px 4px 0;display:flex;align-items:center;gap:8px">חדרים <button class="btn" id="roomsEdit" style="margin-inline-start:auto;padding:5px 12px;font-size:13px;display:none">⚙ חדרים</button></h2>
   <div class="rooms" id="rooms"><div class="msg">טוען…</div></div>
   <div id="lampNow"></div>
-  <h2 style="margin:22px 4px 4px">תחנות <span class="muted small" style="font-weight:500">לחיצה ארוכה = שיוך לחדר</span></h2>
-  <div id="stChips"></div>
-  <h2 style="margin:22px 4px 0">עוד</h2>
+  <h2 style="margin:26px 4px 0">קיצורים</h2>
   <div class="more">
-    <a href="prop.html" id="propLink"><span>🌱</span><div>ריבוי<small id="propSub">אמהות ומגשים</small></div></a>
-    <a href="mothers.html"><span>🌿</span><div>צמחי אם<small>דיווח, תמונות, דירוג</small></div></a>
-    <a href="#" id="trayLink"><span>🧺</span><div>מגשים<small id="traySub">ייבוש · ימים · השרשה</small></div></a>
     <a href="room.html?irr=1" id="irrGo" hidden><span>🎯</span><div>השקיה<small>קרופ סטירינג</small></div></a>
-    <a href="batch.html"><span>🌿</span><div>אצוות<small>שלבים, משימות, דישון</small></div></a>
+    <a href="mothers.html"><span>🌿</span><div>צמחי אם<small>דיווח, תמונות, דירוג</small></div></a>
     <a href="fert.html"><span>💧</span><div>דישון<small>מחשבון ותוכניות</small></div></a>
     <a href="photos.html"><span>📷</span><div>תמונות<small>לפי זמן, טיימלאפס, צמיחה</small></div></a>
-    <a href="mgmt.html"><span>🗂️</span><div>ניהול<small>משימות · מלאי</small></div></a>
-    <a href="settings.html"><span>⚙️</span><div>הגדרות<small>תחנות וחדרים, עיצוב</small></div></a>
-    <a href="#" id="alarmLink"><span>🚨</span><div>התראות<small>מי מקבל · כמה דחוף</small></div></a>
   </div>
   <div class="msg" id="msg"></div>
 </main>
@@ -100,10 +91,9 @@ function render() {
       '<div class="b">' + (ty ? TI[1] + ' · ' : '<span style="color:var(--amber)">סוג החדר לא נבחר</span> · ') + (grow && c.name ? '🌿 ' + esc(c.name) + (po ? ' · ' + esc(po.stage.name) + ' יום ' + po.day : '') + ' · ' : '') + (L.length ? L.length + ' תחנות' + (on < L.length ? ' · ' + (L.length - on) + ' לא מדווחות' : '') : 'בלי תחנות עדיין') + '</div>' + (go ? '<div class="rgos">' + go + '</div>' : '') +
       (kv.length ? '<div class="kv">' + kv.map((x) => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div>' : '') + '</a>';
   }).join('') + (none && isManager() ? '<a class="room" href="settings.html#stations" style="border-style:dashed"><h2>➕ ' + none + ' תחנות בלי חדר</h2><div class="b">לשיוך בהגדרות ← תחנות וחדרים</div></a>' : '')
-    || '<p class="muted">אין עדיין תחנות משויכות לחדרים. לחיצה ארוכה על תחנה למטה = שיוך לחדר.</p>';
+    || '<p class="muted">אין עדיין תחנות משויכות לחדרים. השיוך: בהגדרות ← תחנות וחדרים.</p>';
   $('rooms').querySelectorAll('[data-go]').forEach((g) => { g.onclick = (e) => { e.preventDefault(); e.stopPropagation(); location.href = g.dataset.go; }; });
   $('roomsEdit').style.display = isManager() ? '' : 'none';
-  stationChips($('stChips'), (ST.stations || []).slice().sort((a, b) => String(a.room).localeCompare(String(b.room), 'he', { numeric: true })), ST.stations || [], (j) => { ST = j; render(); });
 }
 /* what needs attention, the most urgent first: dosing alerts, stations that stopped, trays to water, the grow-room scale */
 let HUB = null, FEED = [], EHB;
@@ -126,15 +116,11 @@ function alerts() {
   A.sort((x, y) => (y[0] === 'bad') - (x[0] === 'bad'));
   $('alerts').innerHTML = A.map((x) => '<a class="alert ' + x[0] + '" href="' + esc(x[2]) + '"' + (x[2] === '#trays' ? ' data-trays="1"' : '') + '>' + esc(x[1]) + '<span class="go">‹</span></a>').join('');
   $('alerts').querySelectorAll('[data-trays]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openTrayList('db'); });
-  if (HUB && HUB.prop) { const p = HUB.prop, r = p.round, trays = (p.batches || []).reduce((s, b) => s + (b.trays || 0), 0);
-    $('propSub').textContent = (p.batches || []).length + ' אצוות · ' + trays + ' מגשים';
-    $('traySub').textContent = r ? 'נשקלו ' + r.weighed + '/' + r.active + (w ? ' · ' + w + ' להשקות' : '') : 'ייבוש · ימים · השרשה'; }
 }
-$('trayLink').onclick = (e) => { e.preventDefault(); openTrayList('place'); };
 /* the alert categories: for each one how urgent (urgent = red with reminders until "קיבלתי" / normal = one message / off) and to which
    Telegram chat (the usual one, or a group registered by writing /alarm [name] in it, with the bot in the group) */
-$('alarmLink').onclick = async (e) => {
-  e.preventDefault(); if (!isManager()) return alert('רק למנהל');
+async function alarmBox() {
+  if (!isManager()) return alert('רק למנהל');
   const box = document.createElement('div'); box.className = 'sheet'; box.style.cssText = 'position:fixed;inset:0;z-index:70;background:#0009;display:flex;align-items:flex-end;justify-content:center';
   box.innerHTML = '<div class="card" style="width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px"><b style="font-size:18px">🚨 התראות</b><div class="muted small" id="alMsg" style="margin:6px 0">טוען…</div><div id="alList"></div></div>';
   document.body.appendChild(box); box.onclick = (ev) => { if (ev.target === box) box.remove(); };
@@ -174,12 +160,15 @@ $('alarmLink').onclick = async (e) => {
   $('clSave').onclick = async () => { $('clSave').disabled = true; try { const c = await apiPost(clBody()); $('clTok').value = ''; $('clMsg').innerHTML = '✓ נשמר · ' + (c.account ? 'חשבון מחובר' : 'אין חשבון') + ' · ' + (c.nums || []).length + ' מספרים'; } catch (er) { $('clMsg').textContent = er.message; } $('clSave').disabled = false; };
   $('clTest').onclick = async () => { $('clTest').disabled = true; try { await apiPost(clBody()); $('clTok').value = ''; const r = await apiPost({ action: 'calltest' }); $('clMsg').textContent = 'ניסיון: ' + r.r; } catch (er) { $('clMsg').textContent = er.message; } $('clTest').disabled = false; };
   $('alList').querySelectorAll('[data-test]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { await apiPost({ action: 'alarmcat', cats: read() }); const r = await api('action=alarmcattest&cat=' + b.dataset.test); b.textContent = r.sent === 'off' ? 'כבויה' : '✓ נשלח'; } catch (er) { b.textContent = '⚠'; } }; });
-};
+}
 /* workers see only the areas the manager allowed (settings → access) */
-{ const area = { 'prop.html': 'prop', '#': 'prop', 'batch.html': 'batch', 'fert.html': 'fert', 'photos.html': 'batch', 'mgmt.html': 'mgmt', 'settings.html': 'set' };
+{ const area = { 'mothers.html': 'prop', 'fert.html': 'fert', 'photos.html': 'batch' };
   document.querySelectorAll('.more a').forEach((a) => { const k = area[a.getAttribute('href')]; if (k && !canOpen(k)) a.hidden = true; }); }
 const ROOMS_OK = canOpen('batch') || canOpen('prop');
-$('irrGo').hidden = !isOwner();   // the phone has no side menu: the owner's way in
+$('irrGo').hidden = !isOwner();
+/* two lists of this page are opened from the main menu: start.html#trays, start.html#alarms */
+function hashGo() { const h = location.hash; if (h !== '#trays' && h !== '#alarms') return; history.replaceState(history.state, '', location.pathname); if (h === '#alarms') alarmBox(); else if (canOpen('prop')) openTrayList('place'); }
+addEventListener('hashchange', hashGo); hashGo();
 if (canOpen('batch')) metricSearch($('search'), { steer: (r) => { location.href = isOwner() ? 'room.html?irr=1' : 'room.html?r=' + encodeURIComponent(r); } });
 /* what is saved: the rooms as they are on the server now, with only the changes made in this editor (was = the list it opened with).
    A list kept in the phone may be old, so a room it does not know is never dropped. */

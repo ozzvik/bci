@@ -1796,3 +1796,29 @@ async function layoutGet(room, fresh) {
   if (c && !fresh) {   /* a kept "no drawing" is asked again: it may have been drawn since, on another phone */ api('action=roomlayout&r=' + encodeURIComponent(room)).then((j) => store.set(k, j.layout || 0)).catch(() => {}); return c; }
   const j = await api('action=roomlayout&r=' + encodeURIComponent(room)); store.set(k, j.layout || 0); return j.layout || null;
 }
+/* ---------- the main menu: a drawer from the side, on every page. Opens with ☰ or a swipe from the edge; closes with a swipe, ✕, a tap outside or the phone's back button ---------- */
+(function () {
+  const top = document.querySelector('header.top'); if (!top || document.getElementById('dwBtn')) return;
+  const b = document.createElement('button'); b.className = 'icon-btn'; b.id = 'dwBtn'; b.setAttribute('aria-label', 'תפריט'); b.textContent = '☰'; top.prepend(b);
+  const ov = document.createElement('div'); ov.className = 'dw'; ov.innerHTML = '<nav aria-label="תפריט"></nav>'; document.body.appendChild(ov); const nav = ov.firstChild;
+  const row = (href, i, n, on, x) => '<a href="' + esc(href) + '"' + (on ? ' class="on"' : '') + '><span>' + i + '</span>' + esc(n) + (x || '') + '</a>', here = new URLSearchParams(location.search), irr = PAGE === 'room.html' && here.has('irr');
+  function draw() {
+    const S = ((store.get('stations') || {}).stations || []).filter((s) => !s.hidden && s.room), ord = Object.keys(ROOM_KIND), at = (r) => { const i = ord.indexOf(roomKind(r)); return i < 0 ? 9 : i; };
+    const rooms = [...new Set(S.map((s) => String(s.room)).concat((store.get('roomsReg') || []).map((x) => x.id)))].filter(canRoom).sort((x, y) => at(x) - at(y) || x.localeCompare(y, 'he', { numeric: true }));
+    const off = (r) => S.some((s) => String(s.room) === r && !(Date.now() - Date.parse(s.last) < 60 * 60000)), work = areasList(false).filter((x) => x.id !== 'set' && x.id !== 'stations');
+    nav.innerHTML = '<div class="dh"><img src="icon-192.png" alt=""><b>' + esc(USER && USER.name || 'BCI') + '</b><button class="icon-btn" data-x aria-label="סגור">✕</button></div>' + row('start.html', '🏠', 'בית', PAGE === 'start.html') +
+      (rooms.length ? '<h4>חדרים</h4>' + rooms.map((r) => row('room.html?r=' + encodeURIComponent(r), (ROOM_KIND[roomKind(r)] || ROOM_KIND.other)[0], /^\d+$/.test(r) ? 'חדר ' + r : r, PAGE === 'room.html' && !irr && here.get('r') === r, off(r) ? '<i title="תחנה לא מדווחת"></i>' : '')).join('') : '') +
+      '<h4>עבודה</h4>' + work.map((x) => row(x.href, x.icon, x.name, x.id === 'irr' ? irr : x.id !== 'batch' && PAGE !== 'mothers.html' ? x.pages.includes(PAGE) : PAGE === 'batch.html')).join('') + (canOpen('prop') ? row('mothers.html', '🌿', 'צמחי אם', PAGE === 'mothers.html') + row('start.html#trays', '🧺', 'מגשים') : '') + (canOpen('batch') ? row('photos.html', '📷', 'תמונות', PAGE === 'photos.html') + row('monitor.html', '📺', 'מוניטור') : '') +
+      '<h4>הגדרות</h4>' + (canOpen('set') ? row('settings.html', '⚙️', 'הגדרות', PAGE === 'settings.html') : '') + (canOpen('stations') ? row('stations.html', '📡', 'תחנות', PAGE === 'stations.html') : '') + (isManager() ? row('start.html#alarms', '🚨', 'התראות') : '') + row('help.html', '❔', 'מדריך', PAGE === 'help.html') + ($('langBtn') ? '<a href="#" data-lang><span>🌐</span><em data-noi18n="1">' + $('langBtn').textContent + '</em></a>' : '');
+  }
+  const show = (on) => { if (on) draw(); ov.classList.toggle('on', on); }, isOn = () => ov.classList.contains('on');
+  const open = () => { if (isOn()) return; history.pushState(Object.assign({}, history.state, { dw: 1 }), ''); show(true); }, close = () => { if (isOn()) history.back(); };
+  if ((history.state || {}).dw) history.replaceState(Object.assign({}, history.state, { dw: 0 }), '');
+  addEventListener('popstate', (e) => show(!!(e.state || {}).dw));
+  b.onclick = open;
+  ov.onclick = (e) => { if (e.target.closest('[data-lang]')) { e.preventDefault(); $('langBtn').click(); return; } const l = e.target.closest('a[href]'); if (l) { e.preventDefault(); show(false); location.replace(l.href); return; }   /* the entry of the open menu is replaced, so back does not return to it */ if (e.target === ov || e.target.closest('[data-x]')) close(); };
+  // the swipe: from the edge the menu is on. Not on the survey page, where fingers drag on the map
+  let t0 = null; const rtl = () => getComputedStyle(document.documentElement).direction === 'rtl';
+  addEventListener('touchstart', (e) => { const t = e.touches[0]; t0 = null; if (e.touches.length > 1) return; const edge = rtl() ? innerWidth - t.clientX : t.clientX; if (isOn() || (edge < 32 && PAGE !== 'mothers.html' && !document.querySelector('.mx, .gate, .lightbox.on'))) t0 = [t.clientX, t.clientY]; }, { passive: true });
+  addEventListener('touchend', (e) => { if (!t0) return; const t = e.changedTouches[0], dx = (t.clientX - t0[0]) * (rtl() ? -1 : 1), dy = Math.abs(t.clientY - t0[1]); t0 = null; if (dy > Math.abs(dx)) return; if (dx > 45) open(); else if (dx < -45) close(); }, { passive: true });
+})();

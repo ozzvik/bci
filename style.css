@@ -344,4 +344,13 @@ details.dt.closing > :not(summary) { animation: mxOut .16s ease-in forwards; }
 .stplan .rec td { font-size: 17px; font-weight: 700; } .stplan .rec td:first-child { color: var(--green); font-size: 14px; } .stplan .was td { color: var(--muted); font-size: 13px; }
 .stplan .sum { display: flex; gap: 8px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); } .stplan .sum > div { flex: 1; } .stplan .sum span { display: block; color: var(--muted); font-size: 12px; } .stplan .sum b { font-size: 17px; }
 /* the private irrigation page (room.html?irr=1): only the steering and the irrigations */
-body.irr-only main > *:not(#more):not(#msg), body.irr-only #ren { display: none !important; }
+body.irr-only main > *:not(#moreBox):not(#msg), body.irr-only #moreBox > *:not(#more), body.irr-only #ren { display: none !important; }
+/* the main menu (app.js): a drawer from the side */
+#dwBtn { font-size: 20px; color: var(--ink); cursor: pointer; }
+.dw { position: fixed; inset: 0; z-index: 65; background: rgba(0,0,0,.55); opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+.dw nav { position: absolute; inset-block: 0; inset-inline-start: 0; width: min(80vw, 300px); overflow: auto; background: var(--bg2); border-inline-end: 1px solid var(--line); padding: calc(12px + env(safe-area-inset-top)) 12px 24px; box-sizing: border-box; transform: translateX(100%); transition: transform .22s ease-out; } [dir="ltr"] .dw nav { transform: translateX(-100%); }
+.dw.on { opacity: 1; visibility: visible; } .dw.on nav { transform: none !important; }
+.dw .dh { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 17px; } .dw .dh b { flex: 1; } .dw .dh img { width: 34px; height: 34px; border-radius: 10px; } .dw .dh button { color: var(--ink); cursor: pointer; }
+.dw h4 { margin: 16px 0 4px; padding: 14px 12px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.dw a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; color: var(--ink); text-decoration: none; font-size: 16px; } .dw a span { width: 24px; text-align: center; } .dw a.on { background: color-mix(in srgb, var(--accent) 18%, transparent); font-weight: 700; } .dw a em { font-style: normal; } .dw a i { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); margin-inline-start: auto; }
+@media (max-width: 899px) { header.top #langBtn, header.top #monBtn, #monFab { display: none !important; } }
