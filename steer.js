@@ -422,17 +422,22 @@ function steerPlan(D, A, want) {
 function steerGiven(D, A) {
   const d = D.find((x, i) => (i || A.phase === 'P3' && A.now > x.L1) && x.shots.length > 2 && x.ml); if (!d) return null; const S = d.shots, M = 60000; let k = 0; while (k < S.length - 1 && S[k + 1] - S[k] >= 10 * M && S[k + 1] - S[k] <= 35 * M) k++;
   const f = (a, b) => { const L = S.slice(a, b), m = d.ml.slice(a, b), g = L.slice(1).map((t, i) => (t - L[i]) / M); return L.length ? { at: L[0], n: L.length, every: midOf(g), ml: m.reduce((x, y) => x + y, 0) / m.length } : null; }, w = steerDrainSum(d.wat);
-  return { p1: f(0, k + 1), p2: f(k + 1), total: d.ml.reduce((x, y) => x + y, 0), drain: w && w.avg };
+  return { day: d.L0, p1: f(0, k + 1), p2: f(k + 1), total: d.ml.reduce((x, y) => x + y, 0), drain: w && w.avg };
 }
 const minSec = (m) => { const s = Math.round(m * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function steerPlanCard(D, A) {
   const want = steerDrainWant(), P = steerPlan(D, A, want); if (!A) return '';
-  if (!P) return '<div class="card" style="margin:8px 0;padding:10px 12px"><b>תוכנית מומלצת</b> <span class="muted small">אין מספיק נתונים</span></div>';
-  const G = steerGiven(D, A), was = (v) => v == null || v === '' ? '' : '<div class="muted small">' + v + '</div>', m3 = (ml) => fmt(ml * (+IRR.pots || 1290) / 1e6, 2) + ' m³';
-  const row = (n, p, g) => '<tr><td><b>' + n + '</b></td><td><b>' + hm(p.at) + '</b>' + was(g && hm(g.at)) + '</td><td><b>' + p.n + '</b>' + was(g && g.n) + '</td><td><b>' + p.every + '</b>' + was(g && g.every != null ? Math.round(g.every) : '') + '</td><td><b>' + minSec(p.min) + '</b>' + was(g && minSec(g.ml / P.flow)) + '</td><td>' + m3(p.ml) + was(g && m3(g.ml)) + '</td></tr>';
-  return '<div class="card" id="steerPlan" style="margin:8px 0;padding:10px 12px"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center"><b>תוכנית מומלצת · ' + dm(P.day) + '</b><span class="small" style="margin-inline-start:auto">נקז רצוי</span><div class="seg">' + STEER_PLAN.opts.map((v) => '<button data-dr="' + v + '"' + (typeof isManager === 'function' && !isManager() ? ' disabled' : '') + ' class="' + (v === want ? 'on' : '') + '">' + v + '%</button>').join('') + '</div></div>' +
-    '<div style="overflow-x:auto"><table class="ftab" style="font-size:15px;margin-top:6px"><thead><tr><th></th><th>התחלה</th><th>השקיות</th><th>כל (דק׳)</th><th>משך</th><th>אלדר</th></tr></thead><tbody>' + row('P1', P.p1, G && G.p1) + row('P2', P.p2, G && G.p2) + '</tbody></table></div>' +
-    '<div class="muted small" style="margin-top:6px">' + (G ? 'באפור = מה שניתן ביום האחרון' + (G.drain != null ? ', נקז ~' + fmt(G.drain) + '%' : '') + ' · ' : '') + 'מים לעציץ ' + fmt(P.total / 1000, 1) + ' ל׳' + (G ? ' (<s>' + fmt(G.total / 1000, 1) + '</s>)' : '') + ' · לילה צפוי ~' + fmt(P.night, 1) + '%</div>' + (P.ec ? '<div class="stw">⚠ EC בנקז עולה – הנקז והריווח נשמרים כמו בימים האחרונים</div>' : '') + '</div>';
+  if (!P) return '<div class="card" style="margin:8px 0;padding:10px 12px"><b>תוכנית השקיה</b> <span class="muted small">אין מספיק נתונים</span></div>';
+  const G = steerGiven(D, A), dn = (t) => dayKey(t) === dayKey(A.now) ? 'היום' : dayKey(t) === dayKey(A.now - 86400000) ? 'אתמול' : dm(t), m3 = (ml) => fmt(ml * (+IRR.pots || 1290) / 1e6, 2);
+  // each part of the day: what is suggested, and under it what was given on the last whole day
+  const line = (c, l, v) => '<tr class="' + c + '"><td>' + l + '</td>' + v.map((x) => '<td>' + x + '</td>').join('') + '</tr>';
+  const part = (n, p, g) => '<tr class="h"><td colspan="6">' + n + '</td></tr>' + line('rec', 'מומלץ', [hm(p.at), p.n, p.every, minSec(p.min), m3(p.ml)]) + (g ? line('was', dn(G.day), [hm(g.at), g.n, g.every != null ? Math.round(g.every) : '—', minSec(g.ml / P.flow), m3(g.ml)]) : '');
+  const sum = (l, v, w) => '<div><span>' + l + '</span><b>' + v + '</b>' + (w ? '<span>' + dn(G.day) + ' ' + w + '</span>' : '') + '</div>';
+  return '<div class="card stplan" id="steerPlan"><div class="t"><b>' + (dayKey(P.day) === dayKey(A.now) ? 'תוכנית להיום' : 'תוכנית למחר') + '</b> <span>' + dm(P.day) + '</span></div>' +
+    '<div class="dr"><span>נקז רצוי</span><div class="seg">' + STEER_PLAN.opts.map((v) => '<button data-dr="' + v + '"' + (typeof isManager === 'function' && !isManager() ? ' disabled' : '') + ' class="' + (v === want ? 'on' : '') + '">' + v + '%</button>').join('') + '</div></div>' +
+    '<table><thead><tr><th></th><th>התחלה</th><th>השקיות</th><th>כל (דק׳)</th><th>משך</th><th>מ״ק</th></tr></thead><tbody>' + part('בוקר · P1', P.p1, G && G.p1) + part('המשך היום · P2', P.p2, G && G.p2) + '</tbody></table>' +
+    '<div class="sum">' + sum('מים לעציץ', fmt(P.total / 1000, 1) + ' ל׳', G && fmt(G.total / 1000, 1)) + sum('נקז', fmt(P.drain) + '%', G && G.drain != null && '~' + fmt(G.drain) + '%') + sum('ייבוש בלילה', '~' + fmt(P.night, 1) + '%') + '</div>' +
+    (P.ec ? '<div class="stw">⚠ EC בנקז עולה – הנקז והריווח נשמרים כמו בימים האחרונים</div>' : '') + '</div>';
 }
 /* ---------- the suggestion of the moment (Oz 26.12: one line, the most urgent first, the same on the chart, the monitor and the lock screen) ----------
    Only a suggestion: nothing is sent to Eldar. Eldar's irrigations arrive up to ~30 min late, so a missing one is said 40 min after its time.
