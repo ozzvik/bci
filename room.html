@@ -379,7 +379,7 @@ function steerCard() {
   const PI = adv ? steerPhaseInfo(R.grow && R.grow.cycle) : null, n = PI && PI.next, more = (adv ? adv.tips : steerScaleTips([d])).slice();
   if (PI) more.unshift('<b>' + esc(PI.cur.name) + ' – ' + esc(PI.cur.mode) + '</b>: ' + esc(PI.cur.note) + (n ? ' · הבא: ' + esc(n.name) + ' ' + (n.inDays <= 0 ? 'מתחיל היום' : 'בעוד ' + n.inDays + ' ימים') : ''));
   const det = (k, t, h) => h ? '<details data-dk="' + k + '" style="margin-top:10px"' + open(k) + '><summary class="small" style="cursor:pointer;font-weight:700">' + t + '</summary>' + h + '</details>' : '';
-  box.innerHTML = chips + steerPanel(D, Math.min(STEER.sel, D.length - 1), adv) + (adv ? steerPlanCard(D, adv) : '') + '<div id="steerChart"></div><div id="steerNotes"></div>' +
+  box.innerHTML = chips + steerPanel(D, Math.min(STEER.sel, D.length - 1), adv) + (adv ? steerPlanCard(D, adv) + steerSayHtml(adv) : '') + '<div id="steerChart"></div><div id="steerNotes"></div>' +
     det('why', 'פירוט החישוב', more.length ? '<ul style="margin:6px 0 0;padding-inline-start:18px">' + more.map((x) => '<li class="small" style="margin:3px 0">' + x + '</li>').join('') + '</ul>' : '') +
     det('days', 'טבלת הימים', steerTable(D) + '<div class="links" style="margin-top:8px"><button class="btn" id="stCsvDays">⬇ CSV – הימים</button><button class="btn" id="stCsvDay">⬇ CSV – משקל היום שנבחר</button></div>') + steerSettings();
   box.querySelectorAll('[data-dr]').forEach((b) => b.onclick = () => { store.set('stDrain', +b.dataset.dr); steerCard(); });

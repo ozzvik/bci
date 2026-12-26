@@ -422,7 +422,60 @@ function steerPlanCard(D, A) {
     '<div style="overflow-x:auto"><table class="ftab" style="font-size:15px;margin-top:6px"><thead><tr><th></th><th>התחלה</th><th>השקיות</th><th>כל (דק׳)</th><th>משך</th><th>אלדר</th></tr></thead><tbody>' + row('P1', P.p1, G && G.p1) + row('P2', P.p2, G && G.p2) + '</tbody></table></div>' +
     '<div class="muted small" style="margin-top:6px">' + (G ? 'באפור = מה שניתן ביום האחרון' + (G.drain != null ? ', נקז ~' + fmt(G.drain) + '%' : '') + ' · ' : '') + 'מים לעציץ ' + fmt(P.total / 1000, 1) + ' ל׳' + (G ? ' (<s>' + fmt(G.total / 1000, 1) + '</s>)' : '') + ' · לילה צפוי ~' + fmt(P.night, 1) + '%</div>' + (P.ec ? '<div class="stw">⚠ EC בנקז עולה – הנקז והריווח נשמרים כמו בימים האחרונים</div>' : '') + '</div>';
 }
-function steerAdvice(D) {
+/* ---------- the suggestion of the moment (Oz 26.12: one line, the most urgent first, the same on the chart, the monitor and the lock screen) ----------
+   Only a suggestion: nothing is sent to Eldar. Eldar's irrigations arrive up to ~30 min late, so a missing one is said 40 min after its time.
+   full: one shot that drains 50% is not enough (20–21.12 the first shot of the day did), the weight must be at 98% too. */
+const STEER_SAY = { soon: 15, miss: 40, drain: 60, full: 50, quick: 35, eve: 90 };
+/** when the next irrigation was to come by today's own spacing and by the hours of the last day, the later of the two; null = none left today */
+function steerExpect(D, A) {
+  const d = D[0], M = 60000, S = d.shots, y = D.find((x, i) => i && x.shots.length); if (!y) return null;
+  const Y = y.shots.map((t) => t - y.L0 + d.L0); if (!S.length) return Math.max(A.firstAt, Y[0]);
+  const last = S[S.length - 1], yn = Y.find((t) => t > last + 10 * M); if (!yn) return null;
+  const g = S.slice(1).map((t, i) => (t - S[i]) / M).filter((v) => v > STEER_SAY.quick).slice(-3), gap = g.length ? Math.max(...g) : A.usual;
+  return gap ? Math.max(yn, last + gap * M) : yn;
+}
+/** { k, lvl ('act' | 'warn' | 'info'), text, why, at } or null; steerAdvice puts it in A.say */
+function steerSuggest(D, A) {
+  const d = D && D[0]; if (!d || !A) return null;
+  const M = 60000, now = A.now, S = d.shots, last = S[S.length - 1], say = (k, lvl, text, why, at) => ({ k, lvl, text, why: why || '', at: at || null });
+  if (now - A.nowT > 20 * M) return null;                                      // no new weight: nothing to say from it
+  const dryT = A.dry != null && !A.settling ? 'ייבוש ' + fmt(A.dry, 1) + '%' : '', day = A.phase === 'P1' || A.phase === 'P2', L = (d.wat || []).slice(), pc = (x) => x.drain / x.ml * 100;
+  const ex = now > d.L0 && now < d.L1 ? steerExpect(D, A) : null;
+  if (ex && ex <= A.lastAt + 10 * M && A.nowT - ex >= STEER_SAY.miss * M) {   // (after the last one suggested for today none is missing)
+                               // unless the weight went up meanwhile: then the water came and only Eldar's line is late
+    const lo = (d.pts || []).filter((p) => p.t >= ex - 10 * M).map((p) => p.w).sort((a, b) => a - b).slice(0, 3), w0 = midOf(lo);
+    if (w0 == null || A.wNow == null || A.wNow < w0 * 1.006) return say('miss', 'warn', 'הייתה צפויה השקיה ב-' + hm(ex) + ' ולא הגיעה. לבדוק באלדר', dryT, ex);
+  }
+  if (A.none) return null;
+  if (day && last && now - last < 45 * M && S.every((t, i) => !i || t - S[i - 1] <= STEER_SAY.quick * M)) {   // the morning's quick series: until the pot is full there is nothing to add to it
+    const f = L.filter((x) => pc(x) >= STEER_SAY.full && midOf((d.pts || []).filter((p) => p.t >= x.t + STEER_SET * M && p.t <= x.t + 25 * M).map((p) => p.w)) >= A.fc * 0.98).pop();
+    return f ? say('full', 'act', 'העציץ מלא, לעבור ל-P2', 'נקז ' + fmt(pc(f)) + '%') : null; }
+  const night = (at) => A.rd != null && A.rn != null ? 'צפי לילה ' + fmt(steerNight(A.rd, A.rn, (d.L1 - at) / 3600000, (d.N0 - d.L1) / 3600000, d.tgt.first / 60)) + '%' : '';
+  if (A.phase === 'P2' && last && (A.why === 'over' || now > A.lastAt + 15 * M || last > A.lastAt - Math.max(30, (A.interval || 0) / 2) * M)) return say('end', 'info', 'לא להשקות עוד היום', night(last));
+  if (A.due) return say('due', 'act', 'להשקות עכשיו', dryT, now);
+  if (A.nextAt && A.nextAt - now <= STEER_SAY.soon * M) return say('soon', 'act', 'להשקות ב-' + hm(A.nextAt) + (A.nextAt + A.interval * 0.6 * M > A.lastAt ? ', אחרונה להיום' : ''), dryT, A.nextAt);
+  const up = A.ecUp || [];
+  if (A.phase === 'P2' && !up.length) {
+    const gapOf = (x) => { const i = S.indexOf(x.t); return i > 0 ? (x.t - S[i - 1]) / M : 0; };
+    const T = L.filter((x) => gapOf(x) > STEER_SAY.quick && !S.some((t) => t > x.t && t - x.t < 17 * M)).slice(-2);   // (two shots measured as one have no length to shorten)
+    if (T.length === 2 && last - T[1].t < 20 * M && T.every((x) => pc(x) > STEER_SAY.drain)) {
+      // the length that leaves the drain the plan gives P2, for what the pots lose between two irrigations at today's spacing
+      const P = steerPlan(D, A, steerDrainWant()), u = (d.scales || []).filter((x) => x.used && x.full > 0), F = u.length ? u.reduce((a, x) => a + x.full, 0) / u.length : A.fc, kept = A.rd * (gapOf(T[0]) + gapOf(T[1])) / 120 * F / 100, raw = (T[0].raw + T[1].raw) / 2;
+      if (P) { const k1 = P.p1.n * P.p1.ml * (1 - Math.min(P.drain, STEER_PLAN.p1) / 100), dr = 1 - (P.total * (1 - P.drain / 100) - k1) / (P.p2.n * P.p2.ml), len = Math.round(kept / (1 - dr) / P.flow * 12) / 12;
+        if (len >= 1 && len < raw / P.flow * 0.9) return say('drain', 'warn', 'נקז ' + fmt((pc(T[0]) + pc(T[1])) / 2) + '% פעמיים ברצף. לקצר ל-' + minSec(len), 'עכשיו ' + minSec(raw / P.flow) + ', כל ' + Math.round((gapOf(T[0]) + gapOf(T[1])) / 2) + ' דק׳'); } } }
+  if (A.phase === 'P2' && now > A.lastAt - STEER_SAY.eve * M) return say('last', 'info', 'השקיה אחרונה ב-' + hm(A.lastAt), night(A.lastAt), A.lastAt);
+  if (up.length && day) return say('ec', 'warn', 'EC בנקז עולה. לא להפחית מים היום', up.map((x) => (x.k === 'S' ? 'דרום' : 'שולחן 1') + ' ' + fmt(x.to, 2)).join(' · '));
+  if (day) return A.nextAt ? say('next', 'info', 'השקיה הבאה ב-' + hm(A.nextAt), dryT, A.nextAt) : null;
+  const P = steerPlan(D, A, steerDrainWant()); if (!P) return null;             // the evening, the night and the morning: the plan of the next day
+  return say('plan', 'info', (dayKey(P.day) === dayKey(now) ? 'היום' : 'מחר') + ' מ-' + hm(P.p1.at) + ' · P1: ' + P.p1.n + ' השקיות של ' + minSec(P.p1.min) + ' · P2: ' + P.p2.n + ' השקיות של ' + minSec(P.p2.min) + ', כל ' + P.p2.every + ' דק׳', 'אחרונה ' + hm(P.last), P.p1.at);
+}
+/** the line itself (the room page and the monitor); '' = nothing to suggest */
+function steerSayHtml(A) {
+  const s = A && A.say; if (!s) return ''; const c = { act: 'var(--green,#3ddc97)', warn: 'var(--amber,#f5b942)', info: 'var(--blue,#6cb0ff)' }[s.lvl];
+  return '<div class="stsay" data-k="' + s.k + '" style="border-inline-start:5px solid ' + c + '"><span>💡 הצעה</span> <b style="color:' + c + '">' + s.text + '</b>' + (s.why ? ' <span>' + s.why + '</span>' : '') + '</div>';
+}
+function steerAdvice(D) { const A = steerAdviceOf(D); if (A) A.say = steerSuggest(D, A); return A; }
+function steerAdviceOf(D) {
   // a weight of another day, in today's frame (each day is kept in its own: see D.shift in steerDays)
   const d = D[0], t = d.tgt, now = Date.now(), pts = d.pts && d.pts.length ? d.pts : null, inToday = (x, w) => w + (x.shift || 0) - (d.shift || 0), pf = D.find((x) => x.fc), prevFc = pf && inToday(pf, pf.fc);
   const fc = d.fc || prevFc; if (!fc) return null;
@@ -602,6 +655,7 @@ function steerChart(el, d, adv, o) {
     if (adv.phase === 'P0' && adv.firstAt > adv.nowT) marks.push([adv.firstAt, '#f5b942', 'ראשונה ' + hm(adv.firstAt)]);
     if (adv.phase === 'P2' && adv.nextAt) marks.push([adv.nextAt, '#f5b942', 'הבאה ' + hm(adv.nextAt)]);
     if (adv.phase !== 'P3') marks.push([adv.lastAt, '#e879f9', 'אחרונה ' + hm(adv.lastAt)]);
+    if (adv.say && adv.say.k === 'miss') marks.push([adv.say.at, '#ff5d6c', 'חסרה ' + hm(adv.say.at)]);
     marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = H - B - 6 - mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (T + 18) + '" y2="' + (yb - 11) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
     const right = xn < W * 0.6;
     s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +
