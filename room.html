@@ -502,12 +502,22 @@ $('tGo').onclick = () => {
 function more() {
   if (!isGrowRoom() || !R.grow) { $('more').innerHTML = ''; return; }
   if (!$('more').innerHTML) $('more').innerHTML = '<details class="dt card" id="dSteer"><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details><details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
-    '<details class="dt card" id="dEat"><summary>🌿 קצב אכילת CO₂</summary><div id="eatBox" class="msg">טוען…</div></details><details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
+    '<details class="dt card" id="dEat"><summary>🌿 קצב אכילת CO₂</summary><div id="eatBox" class="msg">טוען…</div></details><details class="dt card" id="dGas"><summary>🧯 סוללת CO₂</summary><div id="gasBox" class="msg">טוען…</div></details><details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
   $('dIrr').ontoggle = () => { if ($('dIrr').open) irrTable(); };
   $('dSteer').ontoggle = () => { if ($('dSteer').open) steerCard(); };
   $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
   $('dEat').ontoggle = () => { if ($('dEat').open) eatCard(); };
+  $('dGas').ontoggle = () => { if ($('dGas').open) gasCard(api('action=gas')); };
   $('dDays').ontoggle = () => { if ($('dDays').open) cached('grow7', 'action=grow&days=7', (j) => days(j), () => {}); };
+}
+/* ---------- a CO₂ battery was replaced → the order from the supplier (WhatsApp, a person sends it). p = the answer of the server on its way ---------- */
+async function gasCard(p) {
+  const box = $('gasBox'); let g; try { g = await p; } catch (e) { box.className = 'msg err'; box.textContent = e.message; return; }
+  const when = (t) => dm(t) + ' ' + hm(t); box.className = '';
+  box.innerHTML = g.on ? '<p style="margin:6px 2px"><b>להזמין סוללה חדשה</b> <span class="muted small">' + when(g.on.at) + '</span></p>' + (g.cfg.link ? '' : '<p class="small" style="margin:6px 2px">מספר הספק עוד לא הוגדר: דף הבית ← התראות</p>') +
+      '<div class="rm-acts">' + (g.cfg.link ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(g.cfg.link) + '">💬 וואטסאפ לספק</a>' : '') + '<button class="btn" data-g="ok">✅ הזמנתי</button><button class="btn" data-g="no">לא הוחלפה</button></div>'
+    : '<p class="muted small" style="margin:6px 2px">החלפת סוללה? לחיצה כאן מזכירה להזמין חדשה מהספק.</p>' + (g.last && g.last.ok ? '<p class="small" style="margin:6px 2px">הזמנה אחרונה: ' + when(g.last.t) + '</p>' : '') + '<div class="rm-acts"><button class="btn primary" data-g="changed">החלפתי סוללה</button></div>';
+  box.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { box.querySelectorAll('button').forEach((x) => { x.disabled = true; }); gasCard(apiPost({ action: 'gas', do: b.dataset.g, id: g.on && g.on.id, who: (USER && USER.name) || '' })); }; });
 }
 /* ---------- the CO2 the plants take up (co2Wins, above): the gauge, the comparison, the days, the peaks. The windows of the days that are over are kept on
    the device, so only the new ones are loaded. The crop-steering chart takes the same windows for its layer (STEER_EAT) ---------- */
