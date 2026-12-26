@@ -434,7 +434,7 @@ function steerPlanCard(D, A) {
   const part = (n, p, g) => '<tr class="h"><td colspan="6">' + n + '</td></tr>' + line('rec', 'מומלץ', [hm(p.at), p.n, p.every, minSec(p.min), m3(p.ml)]) + (g ? line('was', dn(G.day), [hm(g.at), g.n, g.every != null ? Math.round(g.every) : '—', minSec(g.ml / P.flow), m3(g.ml)]) : '');
   const sum = (l, v, w) => '<div><span>' + l + '</span><b>' + v + '</b>' + (w ? '<span>' + dn(G.day) + ' ' + w + '</span>' : '') + '</div>';
   return '<div class="card stplan" id="steerPlan"><div class="t"><b>' + (dayKey(P.day) === dayKey(A.now) ? 'תוכנית להיום' : 'תוכנית למחר') + '</b> <span>' + dm(P.day) + '</span></div>' +
-    '<div class="dr"><span>נקז רצוי</span><div class="seg">' + STEER_PLAN.opts.map((v) => '<button data-dr="' + v + '"' + (typeof isManager === 'function' && !isManager() ? ' disabled' : '') + ' class="' + (v === want ? 'on' : '') + '">' + v + '%</button>').join('') + '</div></div>' +
+    '<div class="dr"><span>נקז רצוי</span><div class="seg">' + STEER_PLAN.opts.map((v) => '<button data-dr="' + v + '"' + (typeof isOwner === 'function' && !isOwner() ? ' disabled' : '') + ' class="' + (v === want ? 'on' : '') + '">' + v + '%</button>').join('') + '</div></div>' +
     '<table><thead><tr><th></th><th>התחלה</th><th>השקיות</th><th>כל (דק׳)</th><th>משך</th><th>מ״ק</th></tr></thead><tbody>' + part('בוקר · P1', P.p1, G && G.p1) + part('המשך היום · P2', P.p2, G && G.p2) + '</tbody></table>' +
     '<div class="sum">' + sum('מים לעציץ', fmt(P.total / 1000, 1) + ' ל׳', G && fmt(G.total / 1000, 1)) + sum('נקז', fmt(P.drain) + '%', G && G.drain != null && '~' + fmt(G.drain) + '%') + sum('ייבוש בלילה', '~' + fmt(P.night, 1) + '%') + '</div>' +
     (P.ec ? '<div class="stw">⚠ EC בנקז עולה – הנקז והריווח נשמרים כמו בימים האחרונים</div>' : '') + '</div>';
@@ -700,13 +700,14 @@ function steerChart(el, d, adv, o) {
     const xn = X(adv.nowT), vn = dry(adv.wNow), yn = Y(vn);
     // where it goes at the measured drying speed, and the suggested times
     const proj = (until, rate) => { const te = Math.min(t1, until); if (te <= adv.nowT || rate == null) return; const ve = vn + adv.ref / fc * rate * (te - adv.nowT) / 3600000; s += '<line x1="' + xn.toFixed(1) + '" y1="' + yn.toFixed(1) + '" x2="' + X(te).toFixed(1) + '" y2="' + Y(Math.min(bot, ve)).toFixed(1) + '" stroke="var(--ink,#e8eef7)" stroke-dasharray="4 4" stroke-width="1.6" opacity=".8"/>'; };
-    if (adv.phase === 'P2' && adv.nextAt) proj(adv.nextAt, adv.rd); else if (adv.phase === 'P3') proj(t1, adv.rd);
+    if (o.plain) { /* measured only: no suggested times (the screen in the room) */ } else if (adv.phase === 'P2' && adv.nextAt) proj(adv.nextAt, adv.rd); else if (adv.phase === 'P3') proj(t1, adv.rd);
     const marks = [];
     if (adv.phase === 'P0' && adv.firstAt > adv.nowT) marks.push([adv.firstAt, '#f5b942', 'ראשונה ' + hm(adv.firstAt)]);
     const go = adv.go && adv.go.part !== 'plan' ? adv.go : null, nx = go ? go.at : adv.phase === 'P2' && adv.nextAt, end = adv.go && adv.go.part !== 'P1' ? adv.go.last : adv.lastAt;
     if (nx) marks.push([nx, '#f5b942', 'הבאה ' + hm(nx)]);
     if (adv.phase !== 'P3' && !(adv.say && adv.say.k === 'end')) marks.push([end, '#e879f9', 'אחרונה ' + hm(end)]);
     if (adv.say && adv.say.k === 'miss') marks.push([adv.say.at, '#ff5d6c', 'חסרה ' + hm(adv.say.at)]);
+    if (o.plain) marks.length = 0;
     marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = H - B - 6 - mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (T + 18) + '" y2="' + (yb - 11) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
     const right = xn < W * 0.6;
     s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +

@@ -229,7 +229,7 @@ function render() {
   if (!sens || !G) { $('note').textContent = 'יעדי השלבים נקבעים בדף ההגדרות.'; side(); return; }
   const P = plantNow(G.points || [], G.cycle || {}), a = P.airNow, fresh = a && Date.now() - a.t < 30 * 60000;
   const W = win(), t0 = W[0], t1 = W[1], air = P.air.filter((p) => p.t >= t0), wp = P.A.pts.filter((p) => p.t >= t0);
-  const eta = P.db == null ? '' : P.db > ph.db[1] ? 'מעל היעד – להשקות' : P.db >= ph.db[0] ? 'בטווח – אפשר להשקות' : P.eta != null && P.eta > 0 && P.eta < 48 ? 'השקיה ~' + hm(P.t + P.eta * 3600000) : '';
+  const eta = P.db == null || !isOwner() ? '' : P.db > ph.db[1] ? 'מעל היעד – להשקות' : P.db >= ph.db[0] ? 'בטווח – אפשר להשקות' : P.eta != null && P.eta > 0 && P.eta < 48 ? 'השקיה ~' + hm(P.t + P.eta * 3600000) : '';
   $('live').innerHTML = [
     ktile('VPD', COL.vpd, fresh ? fmt(a.vpd, 2) : '—', 'kPa', ph.vpd[0] + '–' + ph.vpd[1], air.map((p) => p.vpd), fresh ? band(a.vpd, ph.vpd, .15) : 'off', fresh ? '' : 'החיישן לא מדווח', 'vpd'),
     ktile('טמפ׳', COL.temp, fresh ? fmt(a.temp, 1) : '—', '°C', ph.temp[0] + '–' + ph.temp[1], air.map((p) => p.temp), fresh ? band(a.temp, ph.temp, 1.5) : 'off', '', 'temp'),

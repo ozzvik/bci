@@ -176,7 +176,9 @@ function co2Gauge(v, avg) {
 </script>
 <script>
 $('refresh').innerHTML = ICON.refresh; $('back').innerHTML = ICON.back;
-const ROOM = new URLSearchParams(location.search).get('r') || '';
+const PRIV = new URLSearchParams(location.search).has('irr');   // the private irrigation page: only the owner, only the steering and the irrigations
+if (PRIV) { document.body.classList.add('irr-only'); if (!isOwner()) location.replace('start.html'); }
+const ROOM = new URLSearchParams(location.search).get('r') || (PRIV ? (((store.get('stations') || {}).stations || []).find((s) => !s.hidden && s.room && s.id === (store.get('cycle') || {}).scale) || {}).room || 'אינדור' : '');
 const roomName = (r) => /^\d+$/.test(r) ? 'חדר ' + r : r;
 document.title = roomName(ROOM) + ' · BCI'; $('title').textContent = roomName(ROOM);
 store.set('lastRoom', ROOM);
@@ -259,10 +261,10 @@ $('rub').addEventListener('click', (e) => {                // runs before the ap
   const el = e.target.closest('[data-chart]'); if (!el) return;
   if (SEL.fired) { SEL.fired = false; e.stopPropagation(); e.preventDefault(); return; }
   if (SEL.on) { e.stopPropagation(); e.preventDefault(); selToggle(el); return; }
-  if (/^steer\|/.test(el.dataset.chart)) { e.stopPropagation(); e.preventDefault(); steerOpen(); }
+  if (/^steer\|/.test(el.dataset.chart)) { e.stopPropagation(); e.preventDefault(); if (isOwner()) steerOpen(); else openMetric('db', window.PH_NOW || null); }
 });
-function steerOpen() { const d = $('dSteer'); if (d) { d.open = true; steerCard(); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
-metricSearch($('search'), { room: ROOM, steer: (r) => { if (r === ROOM) steerOpen(); else location.href = 'room.html?r=' + encodeURIComponent(r) + '#steer'; } });
+function steerOpen() { if (!isOwner()) return; if (!PRIV) { location.href = 'room.html?irr=1'; return; } const d = $('dSteer'); if (d) { d.open = true; steerCard(); d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+metricSearch($('search'), { room: ROOM, steer: () => { if (isOwner()) steerOpen(); else openMetric('db', window.PH_NOW || null); } });
 $('selX').onclick = () => { SEL.on = false; SEL.keys = []; selUpdate(); };
 $('selGo').onclick = () => { openMulti(SEL.keys.map((k) => ({ key: k, meta: SEL.meta[k] })), window.PH_NOW || null); track('multi', SEL.keys.length); };
 
@@ -345,7 +347,7 @@ async function irrTable() {
   const box = $('irrList');
   try {
     const rows = (await irrData(3)).slice().reverse();
-    const cfg = isManager() ? '<div class="tlf" style="margin-bottom:8px"><label>עציצים בקו<input id="irrPots" type="number" min="1" style="width:80px" value="' + IRR.pots + '"></label><label>תוכניות השקיה<input id="irrProgs" style="width:90px" value="' + IRR.progs.join(',') + '"></label><label title="מדידה של דקה עם כוס מדידה – שני הדוקרנים של העציץ יחד">ספיקה – העציץ על המשקל (מ״ל/דקה)<input id="irrFs" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).scale || '') + '"></label><label title="ממוצע של כמה עציצים רגילים – שני הדוקרנים יחד">ספיקה – עציץ רגיל (מ״ל/דקה)<input id="irrFa" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).avg || '') + '"></label><label title="חיישן ה-EC של אלדר לא מדויק: מודדים ידנית את מי ההשקיה ומזינים – מעכשיו כל ה-EC של אלדר באפליקציה מתוקן ביחס הזה">EC אמיתי (מדידה ידנית עכשיו)<input id="irrEcReal" type="number" step="0.01" min="0" style="width:70px" placeholder="' + (IRR.ecf ? fmt(IRR.ecf.real, 2) : '') + '"></label><span class="muted small">' + (IRR.ecf ? 'תיקון ×' + fmt(IRR.ecf.f, 2) + ' (אלדר ' + fmt(IRR.ecf.raw, 2) + ' ← ' + fmt(IRR.ecf.real, 2) + ', ' + dm(Date.parse(IRR.ecf.at)) + ')' : 'בלי תיקון EC') + '</span><label title="לכל תוכנית: מספר, שעת התחלה, כמה השקיות x כל כמה דקות, ומאיזה תאריך (לא חובה). למשל: 15 06:46 6x20, 16 09:00 12x45 2026-12-09">תוכנית אלדר (למוניטור: הבאה / נותרו)<input id="irrPlan" style="width:300px;direction:ltr" placeholder="15 06:46 6x20, 16 09:00 12x45" value="' + esc(planTxt(IRR.plan)) + '"></label><button class="btn" id="irrSave">שמור</button><span class="muted small" id="irrMsg"></span></div>' : '';
+    const cfg = isOwner() ? '<div class="tlf" style="margin-bottom:8px"><label>עציצים בקו<input id="irrPots" type="number" min="1" style="width:80px" value="' + IRR.pots + '"></label><label>תוכניות השקיה<input id="irrProgs" style="width:90px" value="' + IRR.progs.join(',') + '"></label><label title="מדידה של דקה עם כוס מדידה – שני הדוקרנים של העציץ יחד">ספיקה – העציץ על המשקל (מ״ל/דקה)<input id="irrFs" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).scale || '') + '"></label><label title="ממוצע של כמה עציצים רגילים – שני הדוקרנים יחד">ספיקה – עציץ רגיל (מ״ל/דקה)<input id="irrFa" type="number" min="0" step="1" style="width:70px" value="' + ((IRR.flow || {}).avg || '') + '"></label><label title="חיישן ה-EC של אלדר לא מדויק: מודדים ידנית את מי ההשקיה ומזינים – מעכשיו כל ה-EC של אלדר באפליקציה מתוקן ביחס הזה">EC אמיתי (מדידה ידנית עכשיו)<input id="irrEcReal" type="number" step="0.01" min="0" style="width:70px" placeholder="' + (IRR.ecf ? fmt(IRR.ecf.real, 2) : '') + '"></label><span class="muted small">' + (IRR.ecf ? 'תיקון ×' + fmt(IRR.ecf.f, 2) + ' (אלדר ' + fmt(IRR.ecf.raw, 2) + ' ← ' + fmt(IRR.ecf.real, 2) + ', ' + dm(Date.parse(IRR.ecf.at)) + ')' : 'בלי תיקון EC') + '</span><label title="לכל תוכנית: מספר, שעת התחלה, כמה השקיות x כל כמה דקות, ומאיזה תאריך (לא חובה). למשל: 15 06:46 6x20, 16 09:00 12x45 2026-12-09">תוכנית אלדר (להתראות)<input id="irrPlan" style="width:300px;direction:ltr" placeholder="15 06:46 6x20, 16 09:00 12x45" value="' + esc(planTxt(IRR.plan)) + '"></label><button class="btn" id="irrSave">שמור</button><span class="muted small" id="irrMsg"></span></div>' : '';
     box.className = ''; box.innerHTML = cfg + '<p class="muted small" style="margin:0 2px 8px">צפוי = מים בקו ÷ ' + IRR.pots + ' עציצים' + (IRR.flow && IRR.flow.scale > 0 && IRR.flow.avg > 0 ? ' × ' + fmt(IRR.flow.scale / IRR.flow.avg, 2) + ' (הספיקה של העציץ שעל המשקל מול עציץ רגיל)' : '') + '. נשאר = כמה עלה המשקל. הנקז מתחיל קצת אחרי ההשקיה, לכן במצע רטוב נשאר פחות. ~ = לא אמין: הטמפ׳ השתנתה ביותר ממעלה סביב ההשקיה, והמשקל זז איתה.</p>' + (rows.length ? '<div style="overflow-x:auto"><table class="ftab"><thead><tr><th>מתי</th><th>תוכ׳</th><th>ליטר בקו</th><th>צפוי לעציץ</th><th>עלה במשקל</th><th>נשאר</th><th>נקז משוער</th><th>שינוי טמפ׳</th></tr></thead><tbody>' +
       rows.map((x) => '<tr><td>' + (x.ret != null && x.ret < IRR_LOW && !x.unsure ? '🔴' : '') + dm(x.t) + ' ' + hm(x.t) + '</td><td class="num">' + x.prog + '</td><td class="num">' + fmt(x.water * 1000) + '</td><td class="num">' + fmt(x.expS != null ? x.expS : x.exp) + ' מ״ל</td><td class="num">' + (x.gain != null ? fmt(Math.max(0, x.gain)) + ' g' : x.pend ? 'ממתין…' : '—') + '</td><td class="num' + (x.unsure ? ' muted' : '') + '">' + (x.ret != null ? (x.unsure ? '~' : '') + fmt(x.ret) + '%' : '—') + '</td><td class="num' + (x.unsure ? ' muted' : '') + '">' + (x.ret != null ? (x.unsure ? '~' : '') + fmt(Math.max(0, 100 - x.ret)) + '%' : '—') + '</td><td class="num muted">' + (x.dT != null ? fmt(x.dT, 1) + '°' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">אין השקיות מאלדר ב-3 הימים האחרונים</p>');
     if (cfg) $('irrSave').onclick = async () => {
@@ -357,7 +359,7 @@ async function irrTable() {
       // a hand measurement of the EC: the factor = it ÷ Eldar's newest reading (before any factor)
       let ecx = {}; const er = +$('irrEcReal').value;
       if (er > 0) { const B = await eldarLoad(2), lb = B[B.length - 1], raw = lb ? (lb.ecRaw != null ? lb.ecRaw : lb.ec) : null; if (!(raw > 0)) return $('irrMsg').textContent = 'אין קריאת EC של אלדר להשוואה'; ecx = { ecf: er / raw, ecReal: er, ecRaw: raw }; }
-      try { await apiPost(Object.assign({ action: 'irrcfg', pots, progs, lights: IRR.lights, steer: IRR.steer, flow, plan }, ecx)); for (const k in MXC) delete MXC[k]; IRR = Object.assign({}, IRR, { pots, progs, flow, plan }); store.set('irrcfg', IRR); delete MXC.eldar1; delete MXC.eldar3; IRR_AT = 0; loadIrr(); irrTable(); } catch (e) { $('irrMsg').textContent = 'לא נשמר – ' + e.message; }
+      try { await ownerPost(Object.assign({ action: 'irrcfg', pots, progs, lights: IRR.lights, steer: IRR.steer, flow, plan }, ecx)); for (const k in MXC) delete MXC[k]; IRR = Object.assign({}, IRR, { pots, progs, flow, plan }); store.set('irrcfg', IRR); delete MXC.eldar1; delete MXC.eldar3; IRR_AT = 0; loadIrr(); irrTable(); } catch (e) { $('irrMsg').textContent = 'לא נשמר – ' + e.message; }
     };
   } catch (e) { box.textContent = e.message; }
 }
@@ -371,8 +373,8 @@ async function loadSteer(force) {
 }
 /* the wanted drain: kept on the server, so the monitor and the lock screen give the same numbers */
 async function steerDrainSave(v) {
-  if (!isManager()) return; const was = IRR.drain; IRR = Object.assign({}, IRR, { drain: v }); steerCard();
-  try { await apiPost({ action: 'irrcfg', pots: IRR.pots, progs: IRR.progs, drain: v }); store.set('irrcfg', IRR); for (const k in MXC) if (/^eldar/.test(k)) delete MXC[k]; }
+  if (!isOwner()) return; const was = IRR.drain; IRR = Object.assign({}, IRR, { drain: v }); steerCard();
+  try { await ownerPost({ action: 'irrcfg', pots: IRR.pots, progs: IRR.progs, drain: v }); store.set('irrcfg', IRR); for (const k in MXC) if (/^eldar/.test(k)) delete MXC[k]; }
   catch (e) { IRR = Object.assign({}, IRR, { drain: was }); steerCard(); const p = $('steerPlan'); if (p) p.insertAdjacentHTML('beforeend', '<div class="stw">לא נשמר – ' + esc(e.message) + '</div>'); }
 }
 /** the card: the chart of the day chosen, the table of the days, the targets */
@@ -423,7 +425,7 @@ function steerTable(D) {
     '</tbody></table></div>';
 }
 function steerSettings() {
-  if (!isManager()) return '';
+  if (!isOwner()) return '';
   const Lt = lightsOf(), ids = ['root', 'grow'].concat(RECIPE.map((p) => p.id));
   const nm = (id) => STEER_NAME[id] || ((RECIPE.find((p) => p.id === id) || {}).name) || id;
   return '<details style="margin-top:12px"><summary class="small" style="cursor:pointer;font-weight:700">⚙️ שעות תאורה ויעדים לכל שלב</summary>' +
@@ -439,7 +441,7 @@ function steerWire() {
   const save = async (steer) => {
     $('stMsg').textContent = 'שומר…';
     try { const lights = { on: $('stOn').value || '06:00', off: $('stOff').value || '18:00' };
-      await apiPost({ action: 'irrcfg', pots: IRR.pots, progs: IRR.progs, lights, steer });
+      await ownerPost({ action: 'irrcfg', pots: IRR.pots, progs: IRR.progs, lights, steer });
       IRR = Object.assign({}, IRR, { lights, steer }); store.set('irrcfg', IRR); delete MXC.eldar9; $('stMsg').textContent = '✓ נשמר'; STEER.at = 0; loadSteer(true);
     } catch (e) { $('stMsg').textContent = 'לא נשמר – ' + e.message; }
   };
@@ -505,12 +507,18 @@ $('tGo').onclick = () => {
 };
 
 /* ---------- details under the rubrics: every tank fill, and the days ---------- */
+const MORE_ROOM = '<details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
+    '<details class="dt card" id="dEat"><summary>🌿 קצב אכילת CO₂</summary><div id="eatBox" class="msg">טוען…</div></details><details class="dt card" id="dGas"><summary>🧯 סוללת CO₂</summary><div id="gasBox" class="msg">טוען…</div></details><details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
+/* a phone of the owner that has no key yet (signed in before the lock, or signed out by a new PIN): asks for his PIN once */
+function keyBox() {
+  const b = $('irrKey'); if (!b || b.innerHTML || !SET.owner || store.get('ownerKey')) return;
+  b.innerHTML = '<div class="card"><b>🔒 כדי לשנות הגדרות צריך את הקוד שלך</b><div class="tlf" style="margin-top:8px"><input id="okPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="קוד"><button class="btn primary" id="okGo">כניסה</button></div><div class="msg" id="okMsg"></div></div>';
+  $('okGo').onclick = async () => { $('okMsg').textContent = 'בודק…'; try { const j = await apiPost({ action: 'checkpin', user: USER.id, pin: $('okPin').value }); store.set('ownerKey', j.key || null); b.innerHTML = ''; } catch (x) { $('okMsg').textContent = x.message; } };
+}
 function more() {
   if (!isGrowRoom() || !R.grow) { $('more').innerHTML = ''; return; }
-  if (!$('more').innerHTML) $('more').innerHTML = '<details class="dt card" id="dSteer"><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details><details class="dt card" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
-    '<details class="dt card" id="dEat"><summary>🌿 קצב אכילת CO₂</summary><div id="eatBox" class="msg">טוען…</div></details><details class="dt card" id="dGas"><summary>🧯 סוללת CO₂</summary><div id="gasBox" class="msg">טוען…</div></details><details class="dt card" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
-  $('dIrr').ontoggle = () => { if ($('dIrr').open) irrTable(); };
-  $('dSteer').ontoggle = () => { if ($('dSteer').open) steerCard(); };
+  if (!$('more').innerHTML) $('more').innerHTML = !PRIV ? MORE_ROOM : '<div id="irrKey"></div><details class="dt card" id="dSteer" open><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details>';
+  if (PRIV) { $('dIrr').ontoggle = () => { if ($('dIrr').open) irrTable(); }; $('dSteer').ontoggle = () => { if ($('dSteer').open) steerCard(); }; keyBox(); steerCard(); return; }
   $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
   $('dEat').ontoggle = () => { if ($('dEat').open) eatCard(); };
   $('dGas').ontoggle = () => { if ($('dGas').open) gasCard(api('action=gas')); };

@@ -112,7 +112,7 @@ function alerts() {
     .forEach((a) => A.push([a.items.some((x) => x.lvl === 'bad') ? 'bad' : '', '🧪 חריגה בדישון ' + hm(a.t) + ': ' + a.items[0].msg + (a.items.length > 1 ? ' (+' + (a.items.length - 1) + ')' : ''), 'room.html?r=' + encodeURIComponent((all.find((s) => s.id === ((GR && GR.cycle) || {}).scale) || {}).room || '') + '#more']));
   all.filter((s) => !s.last || Date.now() - Date.parse(s.last) > 30 * 60000).forEach((s) => A.push(['', '📡 ' + (s.spot || (s.dev ? 'Seymour' : s.id)) + ' (' + roomName(s.room) + ') לא מדווחת' + (s.last ? ' · ' + ago(Date.parse(s.last)) : ''), 'room.html?r=' + encodeURIComponent(s.room)]));
   if (GR) { const P = plantNow(GR.points || [], GR.cycle || {}), r = (all.find((s) => s.id === (GR.cycle || {}).scale) || {}).room;
-    if (P.db != null && P.db >= P.lim) A.unshift(['bad', '💧 ' + roomName(r || '') + ': ייבוש ' + fmt(P.db, 1) + '% – להשקות', 'room.html?r=' + encodeURIComponent(r || '')]); }
+    if (P.db != null && P.db >= P.lim) A.unshift(['bad', '💧 ' + roomName(r || '') + ': ייבוש ' + fmt(P.db, 1) + '%' + (isOwner() ? ' – להשקות' : ' – יבש מהיעד'), 'room.html?r=' + encodeURIComponent(r || '')]); }
   const w = HUB && HUB.prop ? (HUB.prop.water || []).length : 0; if (w) A.push(['', '🌱 ' + w + ' מגשים בריבוי צריכים השקיה', '#trays']);
   // the link to the Eldar controller: the office PC reports every 15 min; MyField writes the controller's files
   if (EHB !== undefined && isManager()) {
@@ -178,7 +178,7 @@ $('alarmLink').onclick = async (e) => {
 { const area = { 'prop.html': 'prop', '#': 'prop', 'batch.html': 'batch', 'fert.html': 'fert', 'photos.html': 'batch', 'mgmt.html': 'mgmt', 'settings.html': 'set' };
   document.querySelectorAll('.more a').forEach((a) => { const k = area[a.getAttribute('href')]; if (k && !canOpen(k)) a.hidden = true; }); }
 const ROOMS_OK = canOpen('batch') || canOpen('prop');
-if (canOpen('batch')) metricSearch($('search'), { steer: (r) => { location.href = 'room.html?r=' + encodeURIComponent(r) + '#steer'; } });
+if (canOpen('batch')) metricSearch($('search'), { steer: (r) => { location.href = isOwner() ? 'room.html?irr=1' : 'room.html?r=' + encodeURIComponent(r); } });
 /* what is saved: the rooms as they are on the server now, with only the changes made in this editor (was = the list it opened with).
    A list kept in the phone may be old, so a room it does not know is never dropped. */
 function roomsMerge(now, was, L) {

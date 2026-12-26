@@ -97,6 +97,7 @@
     <div class="sc"><h3>משתמשים</h3><p>כל עוד אין משתמשים – כל מי שפותח את האפליקציה הוא מנהל. אחרי שמוסיפים משתמש, כל מכשיר צריך להיכנס פעם אחת עם שם וקוד. קוד ריק = הקוד הקודם נשאר.</p>
       <div id="users"></div><div class="links" style="margin-top:8px"><button class="btn" id="addUser">➕ משתמש</button></div></div>
     <div class="sc"><h3>מה עובד רואה</h3><p>האזורים שעובד יכול לפתוח (מנהל רואה הכול; הגדרות – רק מנהל).</p><div class="chk" id="wpages"></div></div>
+    <div class="sc" id="ownBox" hidden><h3>🎯 השקיה וקרופ סטירינג</h3><p id="ownT"></p><div class="links" id="ownF" hidden><input id="ownPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="הקוד שלך"><button class="btn primary" id="ownGo">🔒 נעל רק אליי</button></div><div class="msg" id="ownMsg" role="status"></div></div>
     <div class="sc"><h3>המכשיר הזה</h3><p id="me"></p><div class="links"><button class="btn" id="out" hidden>יציאה / החלפת משתמש</button></div>
       <p class="muted small" style="margin-top:10px">הקוד מגן על ההגדרות ועל מה שעובדים רואים באפליקציה. הוא לא מצפין את הנתונים עצמם.</p></div>
   </section>
@@ -259,16 +260,25 @@ $('xGo').onclick = async () => {
 
 /* ---------- access ---------- */
 function renderAccess() {
-  $('users').innerHTML = D.users.length ? D.users.map((u, i) => '<div class="us" data-i="' + i + '"><input class="un" data-k="name" value="' + esc(u.name) + '" placeholder="שם"><select data-k="role"><option value="manager"' + (u.role === 'manager' ? ' selected' : '') + '>מנהל</option><option value="worker"' + (u.role !== 'manager' ? ' selected' : '') + '>עובד</option></select><select data-k="home" aria-label="נפתח ב" title="הדף שנפתח ראשון">' + AREAS.filter((a) => a.id !== 'set' && a.id !== 'inv').map((a) => '<option value="' + (a.id === 'home' ? '' : a.id) + '"' + ((u.home || 'home') === a.id ? ' selected' : '') + '>נפתח ב: ' + a.name + '</option>').join('') + '</select><input class="up" data-k="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="' + (u.id && !u.isNew ? 'קוד (ללא שינוי)' : 'קוד חדש') + '" value="' + esc(u.pin || '') + '"><button class="x" data-del="' + i + '" aria-label="מחק">✕</button></div>').join('') : '<p class="muted small">אין משתמשים – כולם מנהלים.</p>';
-  $('wpages').innerHTML = AREAS.filter((a) => a.id !== 'home' && a.id !== 'set').map((a) => '<label><input type="checkbox" value="' + a.id + '"' + (D.workerPages.indexOf(a.id) >= 0 ? ' checked' : '') + '>' + a.icon + ' ' + a.name + '</label>').join('');
+  $('users').innerHTML = D.users.length ? D.users.map((u, i) => '<div class="us" data-i="' + i + '"><input class="un" data-k="name" value="' + esc(u.name) + '" placeholder="שם"><select data-k="role"><option value="manager"' + (u.role === 'manager' ? ' selected' : '') + '>מנהל</option><option value="worker"' + (u.role !== 'manager' ? ' selected' : '') + '>עובד</option></select><select data-k="home" aria-label="נפתח ב" title="הדף שנפתח ראשון">' + AREAS.filter((a) => a.id !== 'set' && a.id !== 'inv' && a.id !== 'irr').map((a) => '<option value="' + (a.id === 'home' ? '' : a.id) + '"' + ((u.home || 'home') === a.id ? ' selected' : '') + '>נפתח ב: ' + a.name + '</option>').join('') + '</select><input class="up" data-k="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="' + (u.id && !u.isNew ? 'קוד (ללא שינוי)' : 'קוד חדש') + '" value="' + esc(u.pin || '') + '"><button class="x" data-del="' + i + '" aria-label="מחק">✕</button></div>').join('') : '<p class="muted small">אין משתמשים – כולם מנהלים.</p>';
+  $('wpages').innerHTML = AREAS.filter((a) => a.id !== 'home' && a.id !== 'set' && a.id !== 'irr').map((a) => '<label><input type="checkbox" value="' + a.id + '"' + (D.workerPages.indexOf(a.id) >= 0 ? ' checked' : '') + '>' + a.icon + ' ' + a.name + '</label>').join('');
   $('me').textContent = !hasUsers() ? 'אין משתמשים מוגדרים – המכשיר פתוח לכולם.' : USER ? 'מחובר: ' + USER.name + ' (' + (USER.role === 'manager' ? 'מנהל' : 'עובד') + ')' : 'לא מחובר';
   $('out').hidden = !USER;
+  // the irrigation: locked once to one manager, with his own PIN
+  const own = SET.owner && (SET.users || []).find((u) => u.id === SET.owner); $('ownBox').hidden = !hasUsers() || !USER; $('ownF').hidden = !!SET.owner || !isManager();
+  $('ownT').textContent = SET.owner ? 'פתוח רק ל: ' + (own ? own.name : '—') : 'עכשיו כל מנהל רואה ומשנה. אחרי הנעילה רק ' + (USER ? USER.name : '') + ' יראה את ההצעות וישנה הגדרות. מנהל אחר לא יוכל לבטל.';
 }
 $('users').addEventListener('input', (e) => { const r = e.target.closest('.us'); if (!r) return; D.users[+r.dataset.i][e.target.dataset.k] = e.target.value; mark(); });
 $('users').addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (!b) return; D.users.splice(+b.dataset.del, 1); mark(); renderAccess(); });
 $('addUser').onclick = () => { D.users.push({ id: 'u' + Date.now().toString(36), name: '', role: D.users.some((u) => u.role === 'manager') ? 'worker' : 'manager', pin: '', isNew: true }); mark(); renderAccess(); };
 $('wpages').onchange = () => { D.workerPages = [...$('wpages').querySelectorAll('input:checked')].map((i) => i.value); mark(); };
 $('out').onclick = signOut;
+$('ownGo').onclick = async () => {
+  $('ownGo').disabled = true; $('ownMsg').textContent = 'שומר…';
+  try { const r = await apiPost({ action: 'ownerset', user: USER.id, pin: $('ownPin').value }); store.set('ownerKey', r.key); SET = r.settings; store.set('appset', SET); $('ownPin').value = ''; $('ownMsg').textContent = '✓ ננעל'; renderAccess(); }
+  catch (e) { $('ownMsg').textContent = e.message; }
+  $('ownGo').disabled = false;
+};
 
 /* ---------- this device ---------- */
 $('uAdmin').value = store.get('adminUrl') || ''; $('uWorker').value = store.get('workerUrl') || ''; $('uMgmt').value = store.get('mgmtUrl') || '';
@@ -288,7 +298,7 @@ $('save').onclick = async () => {
   $('save').disabled = true; say('שומר…');
   try {
     const firstMgr = !hasUsers() && D.users.find((u) => u.role === 'manager');
-    const r = await apiPost({ action: 'saveappsettings', pin, recipe: { stages: D.stages, subs }, look: D.look, layout: D.layout, fert: D.fert, users: D.users.map((u) => ({ id: u.id, name: u.name.trim(), role: u.role, home: u.home || '', pin: u.pin || '' })), workerPages: D.workerPages });
+    const r = await apiPost({ action: 'saveappsettings', user: USER ? USER.id : '', pin, recipe: { stages: D.stages, subs }, look: D.look, layout: D.layout, fert: D.fert, users: D.users.map((u) => ({ id: u.id, name: u.name.trim(), role: u.role, home: u.home || '', pin: u.pin || '' })), workerPages: D.workerPages });
     SET = r; store.set('appset', r); PIN = pin; $('pin').value = ''; store.set('feedplan', null);   // the dosing plan is sent again from the next room page
     if (firstMgr) { USER = { id: firstMgr.id, name: firstMgr.name.trim(), role: 'manager' }; store.set('user', USER); }   // the one who created the first manager stays signed in here
     D.users = clone(r.users || []); dirty = false; $('dirty').textContent = ''; $('pin').hidden = !hasUsers();

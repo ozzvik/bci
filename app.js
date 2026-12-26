@@ -875,14 +875,22 @@ const AREAS = [
   { id: 'stations', icon: '📡', name: 'תחנות', href: 'stations.html', pages: ['stations.html'], sub: 'חיישנים לפי חדר ומקום', c: '#22c3e6' },
   { id: 'inv',   icon: '📦', name: 'מלאי',   href: 'mgmt.html#inv', pages: [], sub: 'מסונכרן עם CannaFlow', c: '#9d8cff' },
   { id: 'fert',  icon: '💧', name: 'דישון',  href: 'fert.html', pages: ['fert.html'], sub: 'מחשבון ותוכניות', c: '#22c3e6' },
+  { id: 'irr',   icon: '🎯', name: 'השקיה',  href: 'room.html?irr=1', pages: [], sub: 'קרופ סטירינג', c: '#22c3e6' },
   { id: 'set',   icon: '⚙️', name: 'הגדרות', href: 'settings.html', pages: ['settings.html'], sub: 'נתונים, עיצוב, גישה', c: '#7f93b5' },
 ];
 const PAGE = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
 let USER = store.get('user');                              // who uses this phone {id, name, role} – only when users are set
 const hasUsers = () => !!(SET.users && SET.users.length);
 const isManager = () => !hasUsers() || (USER && USER.role === 'manager');
+/* the irrigation (crop steering, suggestions, changes) belongs to one user once SET.owner is set; the server checks his key at every change */
+const isOwner = () => SET.owner ? !!(hasUsers() && USER && USER.id === SET.owner) : isManager();
+async function ownerPost(body) {
+  try { return await apiPost(Object.assign({ key: store.get('ownerKey') || '' }, body)); }
+  catch (e) { if (/^רק בעל ההשקיה/.test(e.message)) { store.set('ownerKey', null); if (typeof keyBox === 'function') keyBox(); } throw e; }   // the key is not good any more (a new PIN): ask for the PIN again
+}
 /** may the person on this phone open this area? (workers: only the areas the manager allowed) */
 function canOpen(areaId) {
+  if (areaId === 'irr') return isOwner();
   if (!hasUsers() || isManager()) return true;
   if (areaId === 'set') return false;
   const allowed = SET.workerPages || ['home', 'mgmt', 'prop', 'batch'];
@@ -931,7 +939,7 @@ function signInBox() {
   ov.querySelectorAll('[data-u]').forEach((b) => b.onclick = () => { uid = b.dataset.u; ov.querySelector('.gpin').hidden = false; $('gName').textContent = b.firstChild.textContent; $('gPin').value = ''; $('gPin').focus(); });
   const go = async () => {
     $('gMsg').textContent = 'בודק…';
-    try { const r = await apiPost({ action: 'checkpin', user: uid, pin: $('gPin').value }); USER = r.user; store.set('user', USER); location.reload(); }
+    try { const r = await apiPost({ action: 'checkpin', user: uid, pin: $('gPin').value }); USER = r.user; store.set('user', USER); store.set('ownerKey', r.key || null); location.reload(); }
     catch (e) { $('gMsg').textContent = e.message || 'קוד שגוי'; }
   };
   $('gGo').onclick = go; $('gPin').onkeydown = (e) => { if (e.key === 'Enter') go(); };
@@ -1345,6 +1353,7 @@ async function steerFetch() {
 }
 /** the rubrics of the group "השקיה" */
 function steerRubrics(add) {
+  if (!isOwner()) return;   // the phases against their targets: only in the owner's phones
   const D = R.steer; if (!D) { add('השקיה', 'steer|p3', 'ייבוש לילה P3', '…', '%', 'crop steering', ''); return; }
   const today = D[0], night = D.find((d) => d.p3 && !d.p3.ongoing) || null, t = today.tgt;
   add('השקיה', 'steer|p3', 'ייבוש לילה P3', night ? fmt(night.p3.pct, 1) : '—', '%', night ? 'יעד ' + night.tgt.p3[0] + '–' + night.tgt.p3[1] + ' · הלילה של ' + dm(night.L0) : 'יעד ' + t.p3[0] + '–' + t.p3[1] + ' · אין עדיין לילה מלא', night ? inBand(night.p3.pct, night.tgt.p3, 2) : '');

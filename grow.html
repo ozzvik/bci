@@ -141,7 +141,7 @@ function render() {
       tile('ייבוש (דרייבק)', fmt(P.db, 1), '%', 'סף השקיה ' + P.lim + '%', dbc + ' big', '<div class="bar ' + dbc + '"><i style="width:' + pct + '%"></i></div>'),
       tile('משקל', fmt(P.w), 'g', 'מלא <span class="num">' + fmt(P.full) + ' g</span>'),
       tile('קצב ייבוש', fmt(P.speed), 'g/h', '3 שעות אחרונות'),
-      tile('השקיה הבאה', eta, '', P.eta > 0 && P.eta < 48 ? 'בעוד ' + (P.eta < 1 ? Math.round(P.eta * 60) + ' דק׳' : fmt(P.eta, 1) + ' שע׳') : P.eta === 0 ? 'הגיע לסף' : ''),
+      (isOwner() ? tile('השקיה הבאה', eta, '', P.eta > 0 && P.eta < 48 ? 'בעוד ' + (P.eta < 1 ? Math.round(P.eta * 60) + ' דק׳' : fmt(P.eta, 1) + ' שע׳') : P.eta === 0 ? 'הגיע לסף' : '') : ''),
       tile('השקיה אחרונה', P.lastIrr ? hm(P.lastIrr.t) : '—', '', P.lastIrr ? ago(P.lastIrr.t) + ' · <span class="num">+' + fmt(P.lastIrr.added) + ' g</span>' : 'עוד לא זוהתה'),
       tile('היום', fmt(P.todayLoss), 'g', P.todayIrr + ' השקיות · ירידה מאז חצות'),
     ].join('');

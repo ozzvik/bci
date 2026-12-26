@@ -96,7 +96,7 @@
   <div class="mh"><span class="rn" id="rn">מוניטור</span><span class="bt" id="bt"></span><span class="up" id="up"></span><button id="pick" hidden>🧩 מה להציג</button><button id="fs">⛶ מסך מלא</button><span class="ck" id="ck"></span></div>
   <div class="ph"><div class="p" id="c0"><div class="em">טוען תמונה…</div></div><div class="p" id="c1"><div class="em">טוען תמונה…</div></div></div>
   <div class="kt" id="kt"><div class="k2 off"><div class="l">טוען נתונים…</div><div class="v">—</div></div></div>
-  <div class="stw"><div id="sts"></div><div class="sh" id="sth"><span class="ph">🌱 Crop steering</span><span>טוען…</span></div><div class="stm" id="stm"></div><div id="stc"></div></div>
+  <div class="stw"><div class="sh" id="sth"><span class="ph">🌱 Crop steering</span><span>טוען…</span></div><div id="stc"></div></div>
   <div class="al" id="al"></div>
 </div>
 <script src="app.js"></script>
@@ -179,26 +179,6 @@ function pickOpen(photo) {
 }
 function pickClose() { if (SCR.box) SCR.box.remove(); SCR.box = null; }
 $('pick').onclick = () => pickOpen(false);
-/* Eldar's plan of today per program: the plan entered in the room page (IRR.plan), else yesterday's irrigations of that program */
-function irrPlanNow() {
-  const now = Date.now(), d0 = new Date().setHours(0, 0, 0, 0), today = dayKey(now), rows = [];
-  IRR.progs.forEach((p) => {
-    const ev = M.ev.filter((e) => +e.prog === +p && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b), td = ev.filter((t) => t >= d0);
-    const pl = (IRR.plan || []).filter((x) => +x.p === +p && (!x.from || x.from <= today)).sort((a, b) => String(b.from).localeCompare(String(a.from)))[0];
-    let n, start, every, src = '';
-    if (pl) { n = pl.n; start = d0 + hm2min(pl.at) * 60000; every = pl.every; }
-    else { const y = ev.filter((t) => t < d0 && t >= d0 - 3 * DAY); if (!y.length) { if (!td.length) return; }
-      const yd = y.length ? new Date(y[y.length - 1]).setHours(0, 0, 0, 0) : null, Y = y.filter((t) => t >= yd);
-      if (Y.length) { const gaps = Y.slice(1).map((t, i) => (t - Y[i]) / 60000).sort((a, b) => a - b); n = Y.length; start = d0 + (Y[0] - yd); every = gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)]) : 30; src = 'לפי ' + dm(yd); }
-      else { n = td.length; start = td[0]; every = 30; src = 'לא ידוע'; } }
-    let done = td.length, next = done < n ? Math.max(start + done * every * 60000, td.length ? td[td.length - 1] + every * 60000 : 0) : null;
-    // the next one should have come over 40 min ago (MyField is late up to ~30 min) → the program was changed / ended today
-    if (next && next < now - 40 * 60000) { next = null; n = done; src = (src ? src + ', ' : '') + 'הסתיימה מוקדם'; }
-    rows.push({ p, n, done, next, src });
-  });
-  const nx = rows.map((r) => r.next).filter((t) => t), unk = rows.some((r) => r.src === 'לא ידוע');
-  return { rows, done: rows.reduce((t, r) => t + r.done, 0), left: unk ? null : rows.reduce((t, r) => t + Math.max(0, r.n - r.done), 0), next: nx.length ? Math.min(...nx) : null };
-}
 function draw() {
   const c = (M.grow && M.grow.cycle) || {}, po = phaseOf(c), ph = po && po.ph, out = [], al = [], hid = [];
   $('bt').textContent = [c.name, po ? phaseLabel(po) : '', ph && ph.name !== (po && po.stage.name) ? ph.name : ''].filter(Boolean).join(' · ');
@@ -228,13 +208,12 @@ function draw() {
   const swOn = M.sw && Date.now() - M.sw.at < 40 * 60000 ? (M.sw.issues || []) : [], swK = (re) => swOn.find((i) => re.test(i.k));
   const swNight = swK(/^night$/), swLight = swK(/^light/);
   // how much the pot dried since the last irrigation (0 right after it; irrigate again at the P2 target). Red only when it is drier than the target now.
-  if (SN) put('dry', k2('ייבוש מאז ההשקיה', fmt(SN.dry, 1), '%', (SN.phase === 'P3' || SN.phase === 'P0' ? 'לילה · יעד ' : 'משקים ב-') + SN.band[0] + '–' + SN.band[1] + '%' + (SN.full != null ? ' · מתחת למלא ' + fmt(SN.full, 1) + '%' : ''), SN.cls, COL.w));
+  if (SN) put('dry', k2('ייבוש מאז ההשקיה', fmt(SN.dry, 1), '%', (SN.phase === 'P3' || SN.phase === 'P0' ? 'לילה · יעד ' : 'יעד ') + SN.band[0] + '–' + SN.band[1] + '%' + (SN.full != null ? ' · מתחת למלא ' + fmt(SN.full, 1) + '%' : ''), SN.cls, COL.w));
   else put('dry', k2('ייבוש', P && P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P && P.db != null && ph ? (P.db > ph.db[1] + 3 ? 'bad' : P.db > ph.db[1] ? 'warn' : 'good') : 'off', COL.w));
   // irrigation (Eldar)
   const S = steerReal(M.ev).map((e) => Date.parse(e.at)).sort((x, y) => x - y), last = S[S.length - 1], d0 = new Date().setHours(0, 0, 0, 0);
-  const IP = irrPlanNow(), go = SD.A && SD.A.go, dn = new Set(S.filter((t) => t >= d0)).size;   // next / left: the suggestion, the same as over the chart
-  put('irr', k2('השקיה אחרונה', last ? hm(last) : '—', '', last ? (go ? 'הבאה <b>' + (go.part === 'plan' && dayKey(go.at) !== dayKey(Date.now()) ? 'מחר ' : '') + hm(go.at) + '</b> · ' : '') + dn + ' בוצעו' + (go && go.part === 'P2' ? ' · ' + go.n + ' נותרו' : '') : 'אין נתונים מאלדר', last ? '' : 'off', COL.irr)
-    .replace(/<\/div>$/, '<div class="tip"><b>התוכנית שרצה באלדר</b>' + IP.rows.map((r) => '<div><span>תוכנית ' + r.p + (r.src ? ' <i>(' + r.src + ')</i>' : '') + '</span><span>' + r.done + '/' + r.n + (r.next ? ' · הבאה ' + hm(r.next) : ' · הסתיימה') + '</span></div>').join('') + '<div class="tip-d">מס׳ ההשקיות, השעה וההפרש – מהתוכנית שהוזנה בחדר ← השקיה, או לפי אתמול באלדר</div></div></div>'));
+  const dn = new Set(S.filter((t) => t >= d0)).size;   // only what was measured: the suggestions and the plan are in the owner's page (Oz 26.12)
+  put('irr', k2('השקיה אחרונה', last ? hm(last) : '—', '', last ? dn + ' בוצעו' : 'אין נתונים מאלדר', last ? '' : 'off', COL.irr));
   // feeding: the last tank fill
   const f = M.fills[M.fills.length - 1];
   put('ec', k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? (f.ecRaw != null ? 'אלדר ' + fmt(f.ecRaw, 2) + ' · ' : '') + 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
@@ -392,24 +371,20 @@ async function load() {
   // the time-lapse packs are prepared on the server while this screen is open (every ~10 min)
   if (!M.tlw || Date.now() - M.tlw > 10 * 60000) { M.tlw = Date.now(); fetch(API + '?action=tlpackwarm&t=' + Date.now()).catch(() => {}); }
 }
-/* crop steering of today: the phases, the full weight, the targets, now, and the suggested irrigation times */
+/* crop steering of today: the phases, the full weight, the targets and now */
 function steer() {
   SD.A = null; if (!SD.pw || !M.grow) return;
   try { R.grow = M.grow; const D = steerDays(M.ev, SD.pw, 8, SD.subs); SD.D = D; SD.d = D[0]; SD.A = steerAdvice(D); } catch (e) { SD.A = null; }
 }
 function drawSteer() {
-  const el = $('stc'), A = SD.A, d = SD.d; $('sts').innerHTML = steerSayHtml(A); if (!d) { $('sth').innerHTML = '<span class="ph">🌱 Crop steering</span><span>אין נתוני משקל</span>'; return; }
-  // in plain words, over the chart: the last night and between the irrigations (first, so the chart takes the height that is left)
-  const nt = steerPlain(SD.D, 0).night; $('stm').innerHTML = steerMini(SD.D, (nt[0] && nt[1] > nt[2][1]) || (M.sw && (M.sw.issues || []).some((i) => i.k === 'night')));
-  steerChart(el, d, A, { h: el.clientHeight || 200, zoom: Math.max(1, Math.min(2.2, innerHeight / 480, innerWidth / 700)), noChips: true, lite: true });
+  const el = $('stc'), A = SD.A, d = SD.d; if (!d) { $('sth').innerHTML = '<span class="ph">🌱 Crop steering</span><span>אין נתוני משקל</span>'; return; }
+  steerChart(el, d, A, { h: el.clientHeight || 200, zoom: Math.max(1, Math.min(2.2, innerHeight / 480, innerWidth / 700)), noChips: true, lite: true, plain: true });
   const t = d.tgt, last = d.shots.length ? d.shots[d.shots.length - 1] : null;
   const PI = steerPhaseInfo(M.grow && M.grow.cycle), nx = PI && PI.next && PI.next.inDays <= 10 ? PI.next : null;
-  // the line over the chart: the phase, now against its target, the next and the last irrigation – nothing more
+  // the line over the chart: the phase and now against its target. The screen is open to everybody in the room: no suggestions and no conclusions (Oz 26.12)
   const bandNow = A && A.phase === 'P2' ? t.p2 : t.p3, okNow = !(A && A.dry != null) || (A.dry >= bandNow[0] - 0.5 && A.dry <= bandNow[1] + 0.5);
   $('sth').innerHTML = '<span class="ph">🌱 ' + (A ? A.phase : '') + (PI ? ' · ' + esc(PI.cur.name) : '') + '</span>' +
-    (A && A.ecUp && A.ecUp.length ? '<span style="color:var(--amber)"><b>⚠ EC עולה בנקז ' + A.ecUp.map((x) => x.k === 'S' ? 'דרום' : 'שולחן 1').join(' + ') + '</b> – לשמור על ההשקיות והנקז</span>' : '') +
-    (A && A.dry != null ? '<span>עכשיו <b' + (okNow ? '' : ' style="color:#ff9aa4"') + '>' + fmt(A.dry, 1) + '%</b> (יעד ' + bandNow[0] + '–' + bandNow[1] + ')</span>' : '') +
-    (A && A.phase !== 'P3' && !(A.say && A.say.k === 'end') ? '<span>אחרונה <b>~' + hm(A.go && A.go.part !== 'P1' ? A.go.last : A.lastAt) + '</b></span>' : '');
+    (A && A.dry != null ? '<span>עכשיו <b' + (okNow ? '' : ' style="color:#ff9aa4"') + '>' + fmt(A.dry, 1) + '%</b> (יעד ' + bandNow[0] + '–' + bandNow[1] + ')</span>' : '');
 }
 addEventListener('resize', () => { clearTimeout(window.__rs); window.__rs = setTimeout(drawSteer, 300); });
 pickBtn(); snapRestore(); load(); photos(); pickLoad();

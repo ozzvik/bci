@@ -343,3 +343,5 @@ details.dt.closing > :not(summary) { animation: mxOut .16s ease-in forwards; }
 .stplan td { border: 0; padding: 3px 2px; white-space: nowrap; } .stplan td:first-child { text-align: start; } .stplan .h td { padding-top: 9px; font-weight: 700; font-size: 14px; border-top: 1px solid var(--line); }
 .stplan .rec td { font-size: 17px; font-weight: 700; } .stplan .rec td:first-child { color: var(--green); font-size: 14px; } .stplan .was td { color: var(--muted); font-size: 13px; }
 .stplan .sum { display: flex; gap: 8px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); } .stplan .sum > div { flex: 1; } .stplan .sum span { display: block; color: var(--muted); font-size: 12px; } .stplan .sum b { font-size: 17px; }
+/* the private irrigation page (room.html?irr=1): only the steering and the irrigations */
+body.irr-only main > *:not(#more):not(#msg), body.irr-only #ren { display: none !important; }
