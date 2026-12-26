@@ -232,9 +232,9 @@ function draw() {
   else put('dry', k2('ייבוש', P && P.db != null ? fmt(P.db, 1) : '—', '%', ph ? 'יעד ' + ph.db[0] + '–' + ph.db[1] : '', P && P.db != null && ph ? (P.db > ph.db[1] + 3 ? 'bad' : P.db > ph.db[1] ? 'warn' : 'good') : 'off', COL.w));
   // irrigation (Eldar)
   const S = steerReal(M.ev).map((e) => Date.parse(e.at)).sort((x, y) => x - y), last = S[S.length - 1], d0 = new Date().setHours(0, 0, 0, 0);
-  const IP = irrPlanNow();
-  put('irr', k2('השקיה אחרונה', last ? hm(last) : '—', '', last ? (IP.next ? 'הבאה <b>' + hm(IP.next) + '</b> · ' : '') + IP.done + ' בוצעו' + (IP.left != null ? ' · ' + IP.left + ' נותרו' : '') : 'אין נתונים מאלדר', last ? '' : 'off', COL.irr)
-    .replace(/<\/div>$/, '<div class="tip"><b>תוכנית ההשקיה של היום</b>' + IP.rows.map((r) => '<div><span>תוכנית ' + r.p + (r.src ? ' <i>(' + r.src + ')</i>' : '') + '</span><span>' + r.done + '/' + r.n + (r.next ? ' · הבאה ' + hm(r.next) : ' · הסתיימה') + '</span></div>').join('') + '<div class="tip-d">מס׳ ההשקיות, השעה וההפרש – מהתוכנית שהוזנה בחדר ← השקיה, או לפי אתמול באלדר</div></div></div>'));
+  const IP = irrPlanNow(), go = SD.A && SD.A.go, dn = new Set(S.filter((t) => t >= d0)).size;   // next / left: the suggestion, the same as over the chart
+  put('irr', k2('השקיה אחרונה', last ? hm(last) : '—', '', last ? (go ? 'הבאה <b>' + (go.part === 'plan' && dayKey(go.at) !== dayKey(Date.now()) ? 'מחר ' : '') + hm(go.at) + '</b> · ' : '') + dn + ' בוצעו' + (go && go.part === 'P2' ? ' · ' + go.n + ' נותרו' : '') : 'אין נתונים מאלדר', last ? '' : 'off', COL.irr)
+    .replace(/<\/div>$/, '<div class="tip"><b>התוכנית שרצה באלדר</b>' + IP.rows.map((r) => '<div><span>תוכנית ' + r.p + (r.src ? ' <i>(' + r.src + ')</i>' : '') + '</span><span>' + r.done + '/' + r.n + (r.next ? ' · הבאה ' + hm(r.next) : ' · הסתיימה') + '</span></div>').join('') + '<div class="tip-d">מס׳ ההשקיות, השעה וההפרש – מהתוכנית שהוזנה בחדר ← השקיה, או לפי אתמול באלדר</div></div></div>'));
   // feeding: the last tank fill
   const f = M.fills[M.fills.length - 1];
   put('ec', k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? (f.ecRaw != null ? 'אלדר ' + fmt(f.ecRaw, 2) + ' · ' : '') + 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
@@ -409,8 +409,7 @@ function drawSteer() {
   $('sth').innerHTML = '<span class="ph">🌱 ' + (A ? A.phase : '') + (PI ? ' · ' + esc(PI.cur.name) : '') + '</span>' +
     (A && A.ecUp && A.ecUp.length ? '<span style="color:var(--amber)"><b>⚠ EC עולה בנקז ' + A.ecUp.map((x) => x.k === 'S' ? 'דרום' : 'שולחן 1').join(' + ') + '</b> – לשמור על ההשקיות והנקז</span>' : '') +
     (A && A.dry != null ? '<span>עכשיו <b' + (okNow ? '' : ' style="color:#ff9aa4"') + '>' + fmt(A.dry, 1) + '%</b> (יעד ' + bandNow[0] + '–' + bandNow[1] + ')</span>' : '') +
-    (A && A.phase === 'P0' ? '<span>ראשונה <b>' + hm(A.firstAt) + '</b></span>' : '') + (A && A.nextAt && A.phase === 'P2' ? '<span>הבאה <b>~' + hm(A.nextAt) + '</b></span>' : '') +
-    (A && A.phase !== 'P3' ? '<span>אחרונה <b>~' + hm(A.lastAt) + '</b></span>' : '');
+    (A && A.phase !== 'P3' && !(A.say && A.say.k === 'end') ? '<span>אחרונה <b>~' + hm(A.go && A.go.part !== 'P1' ? A.go.last : A.lastAt) + '</b></span>' : '');
 }
 addEventListener('resize', () => { clearTimeout(window.__rs); window.__rs = setTimeout(drawSteer, 300); });
 pickBtn(); snapRestore(); load(); photos(); pickLoad();

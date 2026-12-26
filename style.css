@@ -75,6 +75,9 @@ html, body { overflow-x: hidden; }
 .strip { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
 .strip button { flex: none; width: 92px; display: flex; flex-direction: column; gap: 4px; font-size: calc(11.5px * var(--fs, 1)); color: var(--muted); }
+/* the headline, the numbers, the reason: beside each other where there is room; on a phone each in its own row, the numbers in columns */
+.stsay { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; } .stsay .g { display: flex; flex-wrap: wrap; gap: 4px 18px; } .stsay .g > div { white-space: nowrap; }
+@media (max-width: 700px) { .stsay > div { flex: 1 1 100%; } .stsay .g { margin: 4px 0; } .stsay .g > div { flex: 1 1 auto; } .stsay .g > div > * { display: block; } }
 .stsay { background: var(--card2); border-radius: 10px; padding: 9px 12px; margin: 8px 0; font-size: 17px; line-height: 1.4; } .stsay span { color: var(--muted); font-size: 14px; }
 .strip button span.ph { width: 92px; height: 70px; border-radius: 10px; background: var(--card2) center/cover no-repeat; border: 2px solid transparent; }
 .strip button.on span.ph { border-color: var(--green); }
