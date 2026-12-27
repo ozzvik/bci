@@ -827,7 +827,7 @@ function steerChart(el, d, adv, o) {
       '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800;stroke:#0b1220;stroke-width:4px;paint-order:stroke">עכשיו ' + f1(Math.max(0, vn)) + '% מהמלא</text>';
   }
   // the scales: one out of the numbers, none healthy, or the two disagree – written on the chart (the monitor shows no tips)
-  const outS = (d.scales || []).filter((x) => !x.used && x.pts.length), warnS = d.noScale ? '⚠ אין משקל תקין' : d.disagree ? '⚠ המשקלים לא מסכימים – לפי ' + d.disagree.keepName : outS.length ? '⚠ ' + outS.map((x) => x.name).join(', ') + ' לא בחישוב' : adv && adv.apart && today ? '⚠ ' + steerApartText(adv.apart) : '';
+  const outS = (d.scales || []).filter((x) => !x.used && x.pts.length), warnS = d.noScale ? '⚠ אין משקל תקין' : d.disagree ? '⚠ המשקלים לא מסכימים – לפי ' + d.disagree.keepName : outS.length ? '⚠ ' + outS.map((x) => x.name).join(', ') + ' לא בחישוב' : '';   /* two pots far apart: said by the control line above the chart, not here again */
   if (warnS) s += '<text x="' + (W - Rr - 4) + '" y="' + (T + 12) + '" text-anchor="end" style="fill:#f5b942;font-size:11px;font-weight:800;stroke:#0b1220;stroke-width:3px;paint-order:stroke">' + esc(warnS) + '</text>';
   s += '<line class="stx" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--ink,#e8eef7)" stroke-width="1" opacity="0" pointer-events="none"/></svg>';
   const legend = steerToggles(d, LY);
