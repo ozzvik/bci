@@ -190,15 +190,18 @@ function steerJoin(runs, sets, days, S) {
    each side on its own: S = 3 coco pots, N = 3 rockwool pots of table 1 only.
    Rising = the median of the newest day (3 drains at least; early in the day that is yesterday) is 15% or more above the lowest of the
    3 measured days before it, and has not come down from the day before (3% slack). Live 29.11–22.12: a day outside the marked ones moves up to 14%;
-   it marks 3–4.12, 16–18.12 and 21–22.12. Not a ratio to the irrigation water: Seymour's own reading of it is drain water in the north. */
+   it marks 3–4.12, 16–18.12 and 21–22.12. The mornings run higher than the rest of the day, so today is set against the same hours of the days
+   before (Oz 27.12; a day with under 3 drains by then: its first 3). A warning only: no number of the suggestion moves with it. Not a ratio to the irrigation water: Seymour's own reading of it is drain water in the north. */
 const STEER_EC_UP = { n: 3, days: 3, up: 0.15, slack: 0.03 };
 const STEER_DRAIN = { S: 'דרום (קוקוס)', N: 'צפון (צמר סלעים, שולחן 1 בלבד)' };
 /** subs.dcS / subs.dcN = [[t, EC]] of the drain → [{ k, from, to, since, at }] for the sides that rise (since / at = the days compared) */
 function steerEcUp(subs) {
   const d0 = new Date(); d0.setHours(0, 0, 0, 0); const out = [];
   ['S', 'N'].forEach((k) => {
-    const by = new Map(); ((subs || {})['dc' + k] || []).forEach((p) => { if (!(+p[1] > 0)) return; const q = new Date(p[0]).setHours(0, 0, 0, 0); by.set(q, (by.get(q) || []).concat(+p[1])); });
-    const L = [...by].filter((x) => x[1].length >= STEER_EC_UP.n).sort((a, b) => a[0] - b[0]).map((x) => ({ t: x[0], v: midOf(x[1]) })), c = L.pop();
+    const by = new Map(); ((subs || {})['dc' + k] || []).forEach((p) => { if (!(+p[1] > 0)) return; const q = new Date(p[0]).setHours(0, 0, 0, 0); by.set(q, (by.get(q) || []).concat([[p[0] - q, +p[1]]])); });
+    const N = STEER_EC_UP.n, full = [...by].filter((x) => x[1].length >= N).sort((a, b) => a[0] - b[0]), nw = full[full.length - 1]; full.forEach((x) => x[1].sort((a, b) => a[0] - b[0]));
+    const till = nw && nw[0] === +d0 ? nw[1][nw[1].length - 1][0] + 30 * 60000 : Infinity;   // the hour of today's newest drain
+    const L = full.map((x) => { const e = x[1].filter((p) => p[0] <= till); return { t: x[0], v: midOf((e.length >= N ? e : x[1].slice(0, N)).map((p) => p[1])) }; }), c = L.pop();
     if (!c || !L.length || d0 - c.t > 1.5 * DAY) return;                                  // nothing new since yesterday: no saying
     const pr = L.filter((x) => c.t - x.t < (STEER_EC_UP.days + 1.5) * DAY).slice(-STEER_EC_UP.days); if (!pr.length) return;
     const lo = pr.reduce((a, x) => x.v < a.v ? x : a);
@@ -400,21 +403,24 @@ const steerNight = (rd, rn, hOff, darkH, firstH) => rd * STEER_PART.pm * Math.ma
    P1 = the night's loss, in shots of 5% of the coco (225 ml) at most, 20 min apart. P2 = from the end of P1 to the last irrigation, spaced by
    the middle of the stage's target. Length = the ml ÷ the dripper's ml a minute (measured by hand, IRR.flow.avg).
    Drain wanted: Oz's choice on the card. 50% for now is a step down from the ~60% an average pot got, not the aim (Oz 26.12: down in steps, watching
-   the drain EC); the days so far had 27–65% and the drain EC did not follow it; under 27% was not tried with this feed. While the drain EC rises: no further apart and no less drain than the last days. */
+   the drain EC); the days so far had 27–65% and the drain EC did not follow it; under 27% was not tried with this feed. A rising drain EC is said
+   on the card and changes nothing in the plan: Oz decides (27.12). */
 /* P1 stops when the pots are full: only the spare a pot that gets 78% of the average needs to fill too (p1); the rest of the day's drain comes in P2 (Oz 26.12) */
 const STEER_PLAN = { gap: 20, p1: 22, max: 0.05, drain: 50, opts: [20, 30, 40, 50], flow: 70 };
 const steerDrainWant = () => STEER_PLAN.opts.includes(+IRR.drain) ? +IRR.drain : STEER_PLAN.drain;   // kept on the server with the irrigation settings: the same on every screen
+/* the full weight of the pots for the length: the middle of the last 3 days that ended, so it does not move within the day */
+const steerPot = (D, A) => { const f = (d) => { const u = (d.scales || []).filter((x) => x.used && x.full > 0); return u.length ? u.reduce((a, x) => a + x.full, 0) / u.length : null; }, k = A.now < D[0].L1 ? 1 : 0; return midOf(D.slice(k, k + 3).map(f)) || f(D[0]) || A.fc; };
 const steerFlow = () => IRR.flow && +IRR.flow.avg > 0 ? +IRR.flow.avg : STEER_PLAN.flow;   // ml a minute of a dripper
 /** { day, p1: {at, n, every, ml, min}, p2: {…, dry}, total (ml a pot), drain (%), night (%), ec } of the next whole day: today until its first shot, then tomorrow; null = not measured */
 function steerPlan(D, A, want) {
   const d = D && D[0]; if (!d || !A || A.none || A.rd == null || A.rn == null) return null;
-  const t = d.tgt, M = 60000, u = (d.scales || []).filter((x) => x.used && x.full > 0), F = u.length ? u.reduce((a, x) => a + x.full, 0) / u.length : A.fc, today = !d.shots.length && A.now < d.L1 - 6 * 3600000, sh = today ? 0 : DAY;
+  const t = d.tgt, M = 60000, F = steerPot(D, A), today = !d.shots.length && A.now < d.L1 - 6 * 3600000, sh = today ? 0 : DAY;
   const darkH = (d.N0 - d.L1) / 3600000, firstH = t.first / 60, at = Math.max(d.L0 + sh + t.first * M, today ? A.now : 0), last = d.L1 + sh - A.hOff * 3600000, lastNow = d.shots.length ? Math.max(d.shots[d.shots.length - 1], A.phase === 'P3' ? 0 : A.lastAt) : A.lastAt;
   // how dry the pots are at the first shot, % of full
   const lit = (a) => Math.max(0, (at - Math.max(a, d.L0)) / 3600000), def = today && A.wNow != null ? Math.max(0, (A.fc - A.wNow) / A.fc * 100) + A.rn * Math.max(0, (d.L0 - A.now) / 3600000) + A.rd * STEER_PART.am * lit(A.now) : steerNight(A.rd, A.rn, (d.L1 - lastNow) / 3600000, darkH, firstH);
-  const ec = !!(A.ecUp && A.ecUp.length), was = steerDrainSum([].concat(...D.slice(1, 4).map((x) => x.wat || []))), dr = Math.min(70, ec && was ? Math.max(want, was.avg) : want) / 100, flow = steerFlow(), g = F / 100;
+  const ec = !!(A.ecUp && A.ecUp.length), dr = want / 100, flow = steerFlow(), g = F / 100;
   const max = STEER_PLAN.max * STEER_SUB_ML, dr1 = Math.min(dr, STEER_PLAN.p1 / 100); let n1 = 0, k1, ml1; do { n1++; k1 = (def + A.rd * (n1 - 1) * STEER_PLAN.gap / 60) * g; ml1 = k1 / (1 - dr1) / n1; } while (ml1 > max && n1 < 15);
-  const end = at + (n1 - 1) * STEER_PLAN.gap * M, iv = ec && A.usual ? Math.min(A.interval, A.usual) : A.interval; if (last - end < 30 * M) return null;
+  const end = at + (n1 - 1) * STEER_PLAN.gap * M, iv = A.interval; if (last - end < 30 * M) return null;
   const n2 = Math.max(1, Math.round((last - end) / M / iv)), ev = Math.round((last - end) / M / n2 / 5) * 5, ml2 = ((k1 + n2 * A.rd * ev / 60 * g) / (1 - dr) - n1 * ml1) / n2, len = (ml) => Math.round(ml / flow * 12) / 12;   // to 5 seconds
   return { day: d.L0 + sh, p1: { at, n: n1, every: STEER_PLAN.gap, ml: ml1, min: len(ml1) }, p2: { at: end + ev * M, n: n2, every: ev, ml: ml2, min: len(ml2), dry: A.rd * Math.max(0, ev - STEER_SET) / 60 }, last: end + n2 * ev * M, total: n1 * ml1 + n2 * ml2, drain: dr * 100, night: steerNight(A.rd, A.rn, (d.L1 + sh - end - n2 * ev * M) / 3600000, darkH, firstH), flow, ec };
 }
@@ -437,7 +443,7 @@ function steerPlanCard(D, A) {
     '<div class="dr"><span>נקז רצוי</span><div class="seg">' + STEER_PLAN.opts.map((v) => '<button data-dr="' + v + '"' + (typeof isOwner === 'function' && !isOwner() ? ' disabled' : '') + ' class="' + (v === want ? 'on' : '') + '">' + v + '%</button>').join('') + '</div></div>' +
     '<table><thead><tr><th></th><th>התחלה</th><th>השקיות</th><th>כל (דק׳)</th><th>משך</th><th>מ״ק</th></tr></thead><tbody>' + part('בוקר · P1', P.p1, G && G.p1) + part('המשך היום · P2', P.p2, G && G.p2) + '</tbody></table>' +
     '<div class="sum">' + sum('מים לעציץ', fmt(P.total / 1000, 1) + ' ל׳', G && fmt(G.total / 1000, 1)) + sum('נקז', fmt(P.drain) + '%', G && G.drain != null && '~' + fmt(G.drain) + '%') + sum('ייבוש בלילה', '~' + fmt(P.night, 1) + '%') + '</div>' +
-    (P.ec ? '<div class="stw">⚠ EC בנקז עולה – הנקז והריווח נשמרים כמו בימים האחרונים</div>' : '') + '</div>';
+    (P.ec ? '<div class="stw">⚠ EC בנקז עולה – המספרים לא השתנו. להוסיף מים: לבחור נקז גבוה יותר</div>' : '') + '</div>';
 }
 /* ---------- the suggestion of the moment (Oz 26.12: one line, the most urgent first, the same on the chart, the monitor and the lock screen) ----------
    Only a suggestion: nothing is sent to Eldar. Eldar's irrigations arrive up to ~30 min late, so a missing one is said 40 min after its time.
@@ -456,26 +462,35 @@ function steerFull(D, A) {
   const d = D[0], M = 60000, S = d.shots, last = S[S.length - 1], quick = !!last && (A.phase === 'P1' || A.phase === 'P2') && A.now - last < 45 * M && S.every((t, i) => !i || t - S[i - 1] <= STEER_SAY.quick * M);
   return { quick, full: quick ? (d.wat || []).filter((x) => x.drain / x.ml * 100 >= STEER_SAY.full && midOf((d.pts || []).filter((p) => p.t >= x.t + STEER_SET * M && p.t <= x.t + 25 * M).map((p) => p.w)) >= A.fc * 0.98).pop() : null };
 }
-const steerDone = (D, A) => { const S = D[0].shots, last = S[S.length - 1]; return A.phase === 'P2' && !!last && (A.why === 'over' || A.now > A.lastAt + 15 * 60000 || last > A.lastAt - Math.max(30, (A.interval || 0) / 2) * 60000); };
+const steerDone = (D, A) => { const S = D[0].shots, last = S[S.length - 1]; return A.phase === 'P2' && !!last && (A.why === 'over' || A.now > A.lastAt + 15 * 60000 || last > A.lastAt - Math.max(30, (A.every || A.interval || 0) / 2) * 60000); };
+/* the spacing of today's P2 (Oz 27.12: set once when P1 ends, the same till the evening): from the last shot of the morning's quick series to the
+   last irrigation in equal parts, as close as it goes to the spacing of the target. Made only of what does not move in the day (the speeds of the
+   days that ended, the hours of the morning's shots), so every screen gets the same number at every hour. */
+function steerEvery(d, A) {
+  if (!A.interval) return null; const S = d.shots, M = 60000, r5 = (v) => Math.max(5, Math.round(v / 5) * 5); if (!S.length) return r5(A.interval);
+  let k = 0; while (k < S.length - 1 && S[k + 1] - S[k] <= STEER_SAY.quick * M) k++;
+  const left = (A.lastAt - S[k]) / M; return left < 30 ? r5(A.interval) : r5(left / Math.max(1, Math.round(left / A.interval)));
+}
 /* ---------- one set of numbers for every screen (Oz 26.12): when, how long, how many are left and how far apart ----------
    In the day: what is left of today, from the weight now. From the evening to the first shot: the plan of the next day (p2 = its second part).
    The length = what the pots lose between two irrigations ÷ (1 − the drain the plan gives P2), so it is the plan's own length for the same spacing.
-   Near the end of the day few are left and the spacing stretches to end at the last one: the length does not grow with it. */
+   The spacing (steerEvery) and the length stay the same all day; only the hour of the next one and how many are left change (Oz 27.12). */
 /** { part ('P1' | 'P2' | 'plan'), at, min, n, every, last, p2 } or null = nothing to suggest */
 function steerGo(D, A) {
   const d = D && D[0], M = 60000; if (!d || !A || A.none || A.now - A.nowT > 20 * M) return null;
   const P = steerPlan(D, A, steerDrainWant()); if (!P && A.phase !== 'P2') return null;   // (no plan yet, a new scale: in P2 the time and the spacing are known without it)
   if (A.phase !== 'P1' && A.phase !== 'P2') return { part: 'plan', at: P.p1.at, min: P.p1.min, n: P.p1.n, every: P.p1.every, last: P.last, p2: P.p2, day: P.day };
-  const S = d.shots, last = S[S.length - 1], q = steerFull(D, A), u = (d.scales || []).filter((x) => x.used && x.full > 0), F = u.length ? u.reduce((a, x) => a + x.full, 0) / u.length : A.fc;
+  const S = d.shots, last = S[S.length - 1], q = steerFull(D, A), F = steerPot(D, A);
   const dr1 = P && Math.min(P.drain, STEER_PLAN.p1) / 100, k1 = P && P.p1.n * P.p1.ml * (1 - dr1);
   if (!P && q.quick && !q.full) return null;
   if (q.quick && !q.full && !(S.length >= P.p1.n && d.lastPeak >= A.fc * 0.98)) {   // P1: until the pot is full. The time went by = Eldar's line may be late: no time
     const at = last + STEER_PLAN.gap * M, n = Math.max(1, Math.min(P.p1.n, Math.ceil(Math.max(0, (A.fc - (A.wNow || A.fc)) / A.fc) * F / (P.p1.ml * (1 - dr1)))));
     return at < A.now - 2 * M ? null : { part: 'P1', at, min: P.p1.min, n, every: STEER_PLAN.gap, last: at + (n - 1) * STEER_PLAN.gap * M, p2: null }; }
   if (steerDone(D, A) || !A.interval) return null;
-  const iv = A.ecUp.length && A.usual ? Math.min(A.interval, A.usual) : A.interval, held = A.hold ? Math.min(A.lastAt, last + iv * M) : 0, at = A.due ? A.now : A.nextAt || (held >= A.now ? held : null); if (!at) return null;
-  const left = Math.max(0, (A.lastAt - at) / M), k0 = Math.round(left / iv), k = k0 && left / k0 > iv * 1.25 ? k0 + 1 : k0, every = k ? Math.round(left / k / 5) * 5 : Math.round(iv / 5) * 5, dr = P && 1 - (P.total * (1 - P.drain / 100) - k1) / (P.p2.n * P.p2.ml);
-  return { part: 'P2', at, min: P ? Math.max(0.5, Math.round(A.rd * Math.min(every, iv) / 60 * F / 100 / (1 - dr) / P.flow * 12) / 12) : null, n: k + 1, every, last: at + k * every * M, p2: null };
+  const every = A.every || Math.round(A.interval / 5) * 5, at = A.due ? A.now : A.nextAt; if (!at) return null;
+  const left = Math.max(0, (A.lastAt - at) / M), k0 = Math.floor(left / every), k = k0 + (left - k0 * every >= Math.max(30, every / 2) ? 1 : 0),   // one more at the last hour, when the rest is long enough (steerDone)
+    dr = P && 1 - (P.total * (1 - P.drain / 100) - k1) / (P.p2.n * P.p2.ml);
+  return { part: 'P2', at, min: P ? Math.max(0.5, Math.round(A.rd * every / 60 * F / 100 / (1 - dr) / P.flow * 12) / 12) : null, n: k + 1, every, last: k ? Math.min(A.lastAt, at + k * every * M) : at, p2: null };
 }
 /** the same numbers as [label, value] pairs; time = with the hour (when the line does not say it already). min null = no plan yet to take a length from */
 function steerCells(A, time) {
@@ -508,7 +523,7 @@ function steerSuggest(D, A) {
     if (T.length === 2 && last - T[1].t < 20 * M && T.every((x) => pc(x) > STEER_SAY.drain)) {
       // said only when the suggested numbers give less water an hour than now
       const was = (T[0].raw + T[1].raw) / 2 / steerFlow(), gap = Math.round((gapOf(T[0]) + gapOf(T[1])) / 2); if (g.min && g.min / g.every < was / gap * 0.9) return say('drain', 'warn', 'נקז ' + fmt((pc(T[0]) + pc(T[1])) / 2) + '% פעמיים ברצף', steerCells(A, 1), 'עכשיו ' + minSec(was) + ', כל ' + gap + ' דק׳'); } }
-  if (up.length && day) return say('ec', 'warn', 'EC בנקז עולה. לא להפחית מים היום', steerCells(A, 1), up.map((x) => (x.k === 'S' ? 'דרום' : 'שולחן 1') + ' ' + fmt(x.to, 2)).join(' · '));
+  if (up.length && day) return say('ec', 'warn', 'EC בנקז עולה. להחליט אם להוסיף מים', steerCells(A, 1), up.map((x) => (x.k === 'S' ? 'דרום' : 'שולחן 1') + ' ' + fmt(x.to, 2)).join(' · '));
   if (day) return g ? say(g.n > 1 ? 'next' : 'last', 'info', 'השקיה הבאה ב-' + hm(g.at), steerCells(A), now > A.lastAt - STEER_SAY.eve * M ? night(g.last) : dryT, g.at) : null;
   if (!g) return null;                                                          // the evening, the night and the morning: the plan of the next day
   return say('plan', 'info', (dayKey(g.day) === dayKey(now) ? 'היום' : 'מחר') + ' מ-' + hm(g.at), steerCells(A), '', g.at);
@@ -530,8 +545,10 @@ function steerAdviceOf(D) {
   const fc = d.fc || prevFc; if (!fc) return null;
   // the measured drying speeds; null = not measured, and then nothing is calculated from them (no default number). The day speed is made of
   // slopes inside the gaps between shots, so a jump of the scale that day does not spoil it; the night one is end to end, so it does
-  const RD = D.slice(0, 5).filter((x) => !x.noScale && x.rateDay != null).map((x) => x.rateDay), RN = D.slice(1, 6).filter((x) => !x.jump && !x.noScale && x.rateNight != null).map((x) => x.rateNight), mN = med(RN),
-    // the day: half the newest day, half the median of 5; the night: the newest one, unless it is far (1.4×) from the median – what came closest on all the days so far
+  // the day's speed comes from the days that ended (today joins at the lights off), so the numbers do not move while the day is measured (Oz 27.12);
+  // today's own weight still decides the next hour. No such day yet: today's own speed
+  const rds = (L) => L.filter((x) => !x.noScale && x.rateDay != null).map((x) => x.rateDay), k0 = now < d.L1 ? 1 : 0, RD0 = rds(D.slice(k0, k0 + 5)), RD = RD0.length ? RD0 : rds(D.slice(0, 1)), RN = D.slice(1, 6).filter((x) => !x.jump && !x.noScale && x.rateNight != null).map((x) => x.rateNight), mN = med(RN),
+    // the day: half the newest of them, half the median of 5; the night: the newest one, unless it is far (1.4×) from the median – what came closest on all the days so far
     rd = RD.length ? (RD[0] + midOf(RD)) / 2 || null : null, rn = RN.length ? (RN[0] > mN * 1.4 || RN[0] < mN / 1.4 ? mN : RN[0]) || null : null, both = rd != null && rn != null;
   // where the pot is now: against the weight right after the last irrigation (today's, or yesterday's last one)
   const yd = D.find((x, i) => i > 0 && x.lastPeak), settling = d.shots.length && d.lastPeak === null, ref = d.shots.length ? (d.lastPeak || d.lastRaw || fc) : (yd ? inToday(yd, yd.lastPeak) : fc);
@@ -553,21 +570,19 @@ function steerAdviceOf(D) {
   else if (!sh.length) A.phase = now < d.L1 ? 'P0' : 'P3';
   else if (d.p1 && now - d.p1.to < 30 * 60000 && (d.lastPeak || 0) < fc * 0.98) A.phase = 'P1';
   else if (now < A.lastAt + 30 * 60000 && now < d.L1) A.phase = 'P2'; else A.phase = 'P3';
-  // the next irrigation: when the pot will have dried the P2 target since the last one (at the measured drying speed). Until a dryback
-  // is really seen (0.5%, under that it is the noise of the scale) the time is counted from the last shot, so it stays put instead of
-  // sliding with the clock. null = no time to suggest: no measured speed, no new weight for 20 min, the time went by, or nothing left before the last irrigation
-  A.nextAt = null; A.ecUp = t.ecFree ? [] : d.ecUp || []; A.hold = false; A.due = false; A.why = ''; A.usual = steerUsualGap(D);
+  // the next irrigation: the last one + the spacing of the day. The weight moves it only in steps of 15 min, when the pot will reach the P2 target
+  // 15 min or more away from what the drying speed said (Oz 27.12), and only once a dryback is really seen (0.5%, under that it is the noise of the
+  // scale); a pot that dried to the target, or a time that came while the weight agrees = now. null = no time to suggest: no measured speed, no new weight for 20 min, the time went by, or nothing left before the last irrigation
+  A.nextAt = null; A.ecUp = t.ecFree ? [] : d.ecUp || []; A.due = false; A.why = ''; A.usual = steerUsualGap(D); A.every = steerEvery(d, A);
   if (A.phase === 'P2' && lastShot && wNow != null) {
-    const dryNow = A.dry || 0, left = Math.max(0, p2mid - dryNow), stale = now - A.nowT > 20 * 60000, due = !stale && !left, seen = dryNow >= 0.5;
-    const est = due ? now : stale || rd == null ? null : seen ? now + left / rd * 3600000 : lastShot + A.interval * 60000, late = est != null && est < now, over = !due && est != null && !late && A.lastAt <= now;
-    A.nextAt = est == null || late || over ? null : due ? now : Math.min(A.lastAt, est);
-    // the drain EC rises: no time and no spacing that would be further apart than in the last days (a pot that already dried to the target is still "due")
-    const usual = A.ecUp.length ? A.usual : null; A.hold = A.ecUp.length > 0 && rd != null && !due && (usual == null || A.interval > usual * 1.1 || (A.nextAt && (A.nextAt - lastShot) / 60000 > usual * 1.1));
-    const shown = A.nextAt; if (A.hold) A.nextAt = null; A.due = due; A.why = stale ? 'stale' : due ? '' : est == null ? 'rate' : late ? 'late' : over ? 'over' : A.hold ? 'hold' : '';
-    const every = rd == null || A.hold ? '' : ' · ריווח ב-P2: כל <b>' + A.interval + ' דק׳</b> (לייבוש ' + fmt(p2mid, 1) + '% בקצב ' + fmt(rd, 2) + '%/ש׳)';
+    const dryNow = A.dry || 0, left = Math.max(0, p2mid - dryNow), stale = now - A.nowT > 20 * 60000, seen = dryNow >= 0.5, Q = 15 * 60000, base = A.every ? lastShot + A.every * 60000 : null;
+    const off = seen && rd != null ? Math.trunc((now + left / rd * 3600000 - lastShot - A.interval * 60000) / Q) * Q : 0, est0 = stale || base == null ? null : base + off, due = !stale && (!left || seen && est0 != null && est0 <= now && A.lastAt > now);
+    const est = due ? now : est0, late = est != null && est < now, over = !due && est != null && !late && A.lastAt <= now;
+    A.nextAt = est == null || late || over ? null : due ? now : Math.min(A.lastAt, est); A.due = due; A.why = stale ? 'stale' : due ? '' : est == null ? 'rate' : late ? 'late' : over ? 'over' : '';
+    const every = rd == null ? '' : ' · ריווח ב-P2: כל <b>' + A.every + ' דק׳</b> (לייבוש ' + fmt(p2mid, 1) + '% בקצב ' + fmt(rd, 2) + '%/ש׳)';
     A.tips.push((stale ? 'אין משקל חדש מאז ' + hm(A.nowT) + ' – אין הצעה לשעת ההשקיה הבאה' : due ? 'הגיע זמן להשקות – הייבוש כבר ' + fmt(dryNow, 1) + '%' : est == null ? 'אין מספיק נתונים למדידת קצב הייבוש ביום – אין הצעה לשעת ההשקיה הבאה ולריווח'
       : late ? 'השעה המשוערת להשקיה הבאה (' + hm(est) + ') עברה והמשקל עוד לא ירד – אולי הייתה השקיה שעוד לא הגיעה מאלדר; אין כרגע שעה מוצעת'
-      : over ? 'שעת ההשקיה האחרונה להיום (' + hm(A.lastAt) + ') עברה – אין הצעה להשקיה נוספת' : A.hold && shown ? 'אין הצעה לשעת ההשקיה הבאה: לפי המשקל הריווח היה גדל, וה-EC בנקז עולה' + (usual ? ' · בימים האחרונים ההשקיות היו כל <b>' + Math.round(usual) + ' דק׳</b>' : '') : 'השקיה הבאה בערך ב-<b>' + hm(A.nextAt) + '</b>') + every);
+      : over ? 'שעת ההשקיה האחרונה להיום (' + hm(A.lastAt) + ') עברה – אין הצעה להשקיה נוספת' : 'השקיה הבאה בערך ב-<b>' + hm(A.nextAt) + '</b>') + every);
   }
   if (A.phase === 'P0') A.tips.push(now < A.firstAt ? 'השקיה ראשונה: <b>' + hm(A.firstAt) + '</b> (' + t.first + ' דק׳ אחרי הדלקה) · ואז השקיות P1 כל 15–20 דק׳ עד שהמשקל מפסיק לעלות'
     : 'ההשקיה הראשונה תוכננה ל-' + hm(A.firstAt) + ' – <b>עוד לא הגיעה בנתונים מאלדר</b>. MyField מוריד את הנתונים מהבקר באיחור של עד כחצי שעה; אם עד ' + hm(A.firstAt + 40 * 60000) + ' לא תופיע – לבדוק בבקר שתוכנית 15 רצה');
@@ -762,7 +777,7 @@ function steerHero(D, A) {
   if (A.phase === 'P3') { const t = now < d.L0 ? A.firstAt : A.nextFirstAt; return ['השקיה ראשונה' + (now < d.L0 ? '' : ' מחר'), hm(t), inMin(t), 'violet']; }
   if (A.due) return ['השקיה הבאה', 'עכשיו', 'התייבש ' + fmt(A.dry, 1) + '%', 'amber'];
   if (A.nextAt) return ['השקיה הבאה', hm(A.nextAt), inMin(A.nextAt), 'green'];
-  return ['השקיה הבאה', '—', { none: 'אין משקל תקין', stale: 'אין משקל חדש מאז ' + hm(A.nowT), rate: 'אין מספיק נתונים', late: 'השעה עברה, המשקל לא ירד', over: 'אחרי האחרונה להיום', hold: 'לשמור על הריווח הרגיל' }[A.why] || '', A.why === 'over' ? 'violet' : 'amber'];
+  return ['השקיה הבאה', '—', { none: 'אין משקל תקין', stale: 'אין משקל חדש מאז ' + hm(A.nowT), rate: 'אין מספיק נתונים', late: 'השעה עברה, המשקל לא ירד', over: 'אחרי האחרונה להיום' }[A.why] || '', A.why === 'over' ? 'violet' : 'amber'];
 }
 function steerPanel(D, sel, A) {
   const d = D && D[sel || 0]; if (!d) return '';
@@ -777,7 +792,7 @@ function steerPanel(D, sel, A) {
     T.push(dryT('ייבוש עכשיו', A.settling ? null : A.dry, day ? tg.p2 : tg.p3));
     const g = A.go, two = (f) => g.p2 ? f(g) + ' / ' + f(g.p2) : f(g), p12 = g && g.p2 ? 'P1 / P2' : g ? g.part : '';
     if (g) { T.push(tile('משך השקיה', two((p) => p.min ? minSec(p.min) : '—'), p12)); T.push(tile(g.p2 ? 'מספר השקיות' : 'השקיות שנשארו', two((p) => p.n), p12)); T.push(tile('כל (דק׳)', two((p) => p.every), p12 + (A.usual ? ' · בימים האחרונים ' + Math.round(A.usual) : ''))); }
-    else T.push(tile('ריווח', A.hold && A.usual ? Math.round(A.usual) + ' דק׳' : A.interval ? A.interval + ' דק׳' : '—', A.usual ? 'בימים האחרונים ' + Math.round(A.usual) : ''));
+    else T.push(tile('ריווח', A.every || A.interval ? (A.every || A.interval) + ' דק׳' : '—', A.usual ? 'בימים האחרונים ' + Math.round(A.usual) : ''));
     T.push(tile(g && g.p2 && A.phase === 'P3' && A.now > d.L0 ? 'אחרונה מחר' : 'אחרונה להיום', hm(g && g.part !== 'P1' ? g.last : A.lastAt), 'יעד השלב ' + hm(A.lastTarget)));
   } else { T.push(dryT('בין השקיות', P.day[0] ? P.day[1] : null, tg.p2, 1)); T.push(tile('השקיות', String(d.shots.length), d.shots.length ? hm(d.shots[0]) + '–' + hm(d.shots[d.shots.length - 1]) : '')); }
   T.push(tile(A ? 'נקז היום' : 'נקז', dr ? '~' + fmt(dr.pct) + '%' : '—', dr ? 'עציץ ממוצע ~' + fmt(dr.avg) + '%' : '', dr ? STEER_WCOL : ''));
