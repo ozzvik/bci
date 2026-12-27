@@ -1329,18 +1329,9 @@ async function irrData(days) {
   if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
   return withNotes(await growNotes(), () => irrCalc(e.events, p.points, ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow'));
 }
-/** the first irrigation of the day after which the pot on the scale kept less than 85% of its water = the drain started then */
-const DRAIN_RET = 85;
-function drainStart(rows) {
-  const Lt = typeof lightsOf === 'function' ? lightsOf() : { on: '06:00' }, d0 = new Date(); d0.setHours(0, 0, 0, 0);
-  const L0 = d0.getTime() + (typeof hm2min === 'function' ? hm2min(Lt.on) : 360) * 60000;
-  const ok = (rows || []).filter((x) => x.t >= L0 - 2 * 3600000 && x.ret != null && !x.unsure).sort((a, b) => a.t - b.t);
-  const k = ok.findIndex((x) => x.ret < DRAIN_RET);
-  return k < 0 ? { n: ok.length } : { t: ok[k].t, ret: ok[k].ret, k, n: ok.length };
-}
 METRICS.irr_ret = { name: 'נשאר במצע אחרי השקיה (משקל ÷ אלדר)', unit: '%', color: COL.w, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null && !x.unsure).map((x) => [x.t, x.ret]) };
 METRICS.irr_drain = { name: 'נקז משוער (100% פחות מה שנשאר)', unit: '%', color: COL.rh, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null && !x.unsure).map((x) => [x.t, Math.max(0, 100 - x.ret)]) };
-METRICS.irr_first = Object.assign({}, METRICS.irr_ret || {}, { name: 'נשאר במצע בכל השקיה – כשיורד מתחת ל-' + DRAIN_RET + '% מתחיל נקז' });
+METRICS.irr_first = { name: 'נקז בכל השקיה, לפי המשקלים (חצי ומעלה = העציץ מלא)', unit: '%', color: COL.rh, d: 0, dots: true, load: async (d) => [].concat(...(await steerFetch()).map((x) => (x.wat || []).map((w) => [w.t, w.drain / w.ml * 100]))).filter((x) => x[0] >= Date.now() - d * DAY).sort((a, b) => a[0] - b[0]) };
 METRICS.irr_day = { name: 'מים לעציץ ביום (אלדר)', unit: 'ל׳', color: COL.rh, d: 2, dots: true, load: async (d) => { const D = {}; (await irrData(d)).forEach((x) => { const k = new Date(x.t).setHours(12, 0, 0, 0); D[k] = (D[k] || 0) + x.exp / 1000; }); return Object.keys(D).map(Number).sort().map((k) => [k, D[k]]); } };
 METRICS.noise = { name: 'רעש חשמלי במשקל (קפיצה בין קריאות)', unit: 'g', color: '#94a3b8', d: 1, load: (d) => plantW(((R.grow && R.grow.cycle) || {}).scale || 'M5-grow', d, 'j') };
 const inBand = (v, b, soft) => v == null ? '' : v >= b[0] && v <= b[1] ? 'good' : v >= b[0] - soft && v <= b[1] + soft ? 'warn' : 'bad';
@@ -1432,10 +1423,9 @@ function roomMetrics(room, all) {
     const I = R.irr, done = I ? I.rows.filter((x) => x.ret != null && !x.unsure) : [], last = done[done.length - 1], d0 = new Date().setHours(0, 0, 0, 0), today = I ? I.rows.filter((x) => x.t >= d0) : [];
     add('השקיה', 'irr_ret', 'נשאר במצע', last ? fmt(last.ret) : I ? '—' : '…', '%', last ? 'השקיה ' + hm(last.t) + ' · ' + fmt(Math.max(0, last.gain)) + ' מתוך ' + fmt(last.exp) + ' מ״ל' + (I.rows.length && I.rows[I.rows.length - 1].unsure ? ' · האחרונה לא נמדדה (טמפ׳ השתנתה)' : '') : I && I.rows.length ? 'השקיות היום לא נמדדו – הטמפ׳ השתנתה מהר' : 'השקיה אחרונה', last && last.ret < IRR_LOW ? 'bad' : '');
     add('השקיה', 'irr_drain', 'נקז משוער', last ? fmt(Math.max(0, 100 - last.ret)) : I ? '—' : '…', '%', 'מה שלא נשאר במצע · ' + (last ? hm(last.t) : ''), '');
-    { const dr = I ? drainStart(I.rows) : null, flowOk = IRR.flow && IRR.flow.scale > 0 && IRR.flow.avg > 0;
-      // without the measured flow of the pot on the scale the "expected" water is the average pot's – then no time is shown (it would mislead)
-      if (!flowOk) add('השקיה', 'irr_first', 'נקז ראשון היום (משוער)', '—', '', 'צריך להזין את הספיקה של העציץ שעל המשקל ושל עציץ רגיל (טבלת ההשקיות, למטה)', '');
-      else add('השקיה', 'irr_first', 'נקז ראשון היום (משוער)', !dr ? '…' : dr.t ? hm(dr.t) : dr.n ? 'עוד לא' : '—', '', !dr ? '' : dr.t ? 'נשאר ' + fmt(dr.ret) + '% בהשקיה הזו · ' + dr.k + ' השקיות קלטו כמעט הכול לפניה' : dr.n ? dr.n + ' השקיות היום – העציץ קלט כמעט הכול' : 'עוד לא היו השקיות היום', !dr || !dr.n ? '' : dr.t ? 'good' : 'warn'); }
+    { const dd = R.steer && steerDayDrain(R.steer[0]), L = dd ? dd.scales.filter((x) => x.fill) : [], F = L.filter((x) => x.fill.t);   // the same calculation as the daily summary on Telegram
+      add('השקיה', 'irr_first', 'העציצים התמלאו היום', !R.steer ? '…' : !L.length ? '—' : F.length === L.length ? hm(Math.max(...F.map((x) => x.fill.t))) : F.length ? F.length + '/' + L.length : 'עוד לא', '',
+        !R.steer ? '' : !dd ? 'עוד לא היו השקיות היום' : !L.length ? 'לא נמדד' : L.map((x) => x.name + ': ' + (x.fill.t ? hm(x.fill.t) : 'עוד לא')).join(' · '), !L.length ? '' : F.length === L.length ? 'good' : 'warn'); }
     steerRubrics(add);
     add('השקיה', 'irr_day', 'השקיות היום', I ? String(today.length) : '…', '', I ? fmt(today.reduce((a, x) => a + x.exp, 0) / 1000, 2) + ' ל׳ לעציץ · אלדר' : '', '');
     // electrical noise of the scale: the jitter between readings that follow each other (g) and the broken readings (spikes)

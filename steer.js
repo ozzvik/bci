@@ -284,6 +284,20 @@ function steerWatJoin(L) {
 /** the drain of a day (or of some of its shots): { ml, pct (of the water that came in), n, avg }; null = not measured.
     avg = the % of an average pot: the whole water of the line per pot (raw), less what the scale pots kept – as if it dries like them */
 function steerDrainSum(wat) { const L = wat || [], ml = L.reduce((a, x) => a + x.drain, 0), tot = L.reduce((a, x) => a + x.ml, 0); const raw = L.reduce((a, x) => a + (x.raw || x.ml), 0); return L.length && tot > 0 ? { ml, pct: ml / tot * 100, n: L.length, avg: Math.max(0, (raw - (tot - ml)) / raw * 100) } : null; }
+/* a pot is full when at least half of a shot runs out of it. Shots into a pot that was still filling read 0-31% (scale 2, 16-27.12.2026: 0-14, then 69-96 from
+   the shot that filled it), so half is well clear of the noise. Shots under 17 min apart are one, as in steerOne. */
+const STEER_FILL = 50;
+/** the shot that filled the pot: { t }, { none: true, n } = every shot was measured and none did, null = a shot before it was not measured, so the hour is not known */
+function steerFill(shots, wat) {
+  const W = new Map((wat || []).map((x) => [x.t, x])), H = (shots || []).filter((t, i) => (!i || t - shots[i - 1] >= (STEER_SET + 5) * 60000) && (W.has(t) || Date.now() - t > 25 * 60000)); if (!H.length) return null;
+  for (const t of H) { const x = W.get(t); if (!x) return null; if (x.drain / x.ml * 100 >= STEER_FILL) return { t }; }
+  return { none: true, n: H.length };
+}
+/** what drained on a day, for the daily summary, the drain alert and the room page: { pct, avg, n } of the pots in the numbers together, and each healthy scale on its own */
+function steerDayDrain(d) {
+  if (!d || !d.shots.length) return null; const s = steerDrainSum(d.wat), one = (x) => { const q = steerDrainSum(x.wat); return { dev: x.dev, name: x.name, used: x.used, pct: q && q.pct, n: q ? q.n : 0, max: q ? Math.max(...x.wat.map((w) => w.drain / w.ml * 100)) : null, fill: steerFill(d.shots, x.wat) }; };
+  return { L0: d.L0, pct: s && s.pct, avg: s && s.avg, n: s ? s.n : 0, shots: d.shots.length, scales: (d.scales || []).filter((x) => x.ok && x.wat.length).map(one) };
+}
 /** the irrigation days of one scale (its readings P from steerPrep): { days, steps, P }. mlAt(t) = the water of the shot at t, ml per pot */
 function steerOne(P, S, subs, nDays, c, mlAt) {
   const SM = subs || {};
