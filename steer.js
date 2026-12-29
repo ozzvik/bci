@@ -230,9 +230,10 @@ function steerDaysOf(events, points, nDays, subs) { const D = steerDaysReal(stee
    from = the first day left out; full = its weight when full, before that (g; 25-26.12: 3,641-3,650). Back = after `n` irrigations in a row, 45 min apart at least, it settled
    at `part` of that or more: a pot watered by hand whose dripper is still clogged dries about 3% between two irrigations and does not pass. It joins the numbers from the
    next day on, so they do not jump within a day. While it is out, a rise with no irrigation is water poured by hand, not a jump of the scale. To take a scale out: a line here */
-const STEER_OUT = { 'M5-grow': { from: '2026-12-28T00:00:00+02:00', skip: '2026-12-27T00:00:00+02:00', full: 3640, part: 0.97, n: 3, why: 'הטפטפת הייתה סתומה, יחזור כשהעציץ יתמלא' } };
+const STEER_OUT = { 'M5-grow': { from: '2026-12-28T00:00:00+02:00', skip: '2026-12-27T00:00:00+02:00', full: 3640, part: 0.97, n: 3, hold: true, why: 'בבדיקה אחרי כיול ב-28.12, לא בחישוב' } };
 /** when the pot was full again (the time of the shot), or null. P = its readings as they came */
 function steerBack(o, P, S) {
+  if (o.hold) return null;   // hold = never back by itself (Oz 29.12: calibrated 28.12, `full` is of the old scale): only by a change of this line
   const from = Date.parse(o.from); let k = 0, last = 0;
   for (const [i, t] of S.entries()) { if (t < from || t - last < 45 * 60000) continue;
     const w = midOf(P.filter((p) => p.t >= t + STEER_SET * 60000 && p.t <= Math.min(t + 25 * 60000, (S[i + 1] || Infinity) - 60000)).map((p) => p.w)); if (w == null) continue;
