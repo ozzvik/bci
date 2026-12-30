@@ -1,0 +1,26 @@
+{
+  "id": "/bci/farm.html",
+  "name": "תיעוד חווה",
+  "short_name": "תיעוד חווה",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./farm.html",
+  "scope": "./farm.html",
+  "display": "standalone",
+  "background_color": "#0a1a14",
+  "theme_color": "#0a1a14",
+  "icons": [
+    {
+      "src": "farm-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "farm-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

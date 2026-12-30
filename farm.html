@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1a14">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="תיעוד חווה">
+<title>תיעוד חווה</title>
+<link rel="manifest" href="farm.webmanifest">
+<link rel="icon" href="farm-192.png">
+<link rel="apple-touch-icon" href="farm-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  /* another app than BCI: green, so the two are not mixed up */
+  :root { --accent: #1f9e68 !important; --accent-d: #1b8a5b !important; }
+  .top img { width: 36px; height: 36px; border-radius: 10px; flex: none; }
+  input, select, textarea { font-size: 16px !important; } /* under 16px an iPhone zooms in on every field */
+  .btn { min-height: 42px; }
+  .gbox label { display: grid; gap: 4px; text-align: start; font-size: 13px; color: var(--muted); } .gbox #name { letter-spacing: 0; }
+  #prev td { white-space: normal; } #prev .tile { padding: 10px 8px; }
+  .me { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 22px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; } .me span { flex: 1 1 120px; }
+  .tabs { display: flex; gap: 4px; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 12px; }
+  .tabs button { flex: 1; font-size: calc(14px * var(--fs, 1)); font-weight: 700; padding: 9px 4px; border-radius: 9px; color: var(--muted); }
+  .tabs button.on { background: var(--accent); color: #fff; }
+  .flt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .flt input[type=search], .flt select, .lk select { font: inherit; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+  .flt input[type=search] { flex: 1 1 130px; }
+  .flt label { display: flex; gap: 5px; align-items: center; font-size: calc(13px * var(--fs, 1)); color: var(--muted); }
+  .cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); align-items: start; }
+  .bc { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .bc.off { opacity: .7; }
+  .bc h3 { margin: 0; font-size: calc(16px * var(--fs, 1)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tag { font-size: calc(12px * var(--fs, 1)); font-weight: 700; padding: 2px 9px; border-radius: 20px; background: var(--card2); border: 1px solid var(--line); color: var(--muted); }
+  .tag.room { color: var(--accent); border-color: var(--accent); margin-inline-start: auto; }
+  .chain { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin: 9px 0 7px; font-size: calc(12.5px * var(--fs, 1)); }
+  .chain button { direction: ltr; padding: 8px 9px; border-radius: 8px; background: var(--card2); border: 1px solid var(--line); font-size: inherit; font-weight: 600; } .chain button.me { border-color: var(--green); color: var(--green); } .chain button:disabled { opacity: .6; border-style: dashed; }
+  .ln { font-size: calc(12.5px * var(--fs, 1)); color: var(--muted); margin-top: 4px; } .ln b { color: var(--ink); font-weight: 600; }
+  .iso { unicode-bidi: isolate; }
+  .warn { color: var(--amber); }
+  textarea { width: 100%; min-height: 150px; font: 13px/1.5 ui-monospace, Consolas, monospace; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; white-space: pre; overflow: auto; resize: vertical; }
+  .lk { border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .lk:first-of-type { border-top: 0; } .lk .w { flex: 1 1 170px; min-width: 0; font-size: calc(13.5px * var(--fs, 1)); } .lk select { flex: 1 1 225px; padding-inline: 8px 4px; }
+  .moms { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; } .moms label { display: flex; gap: 5px; align-items: center; background: var(--card2); border: 1px solid var(--line); border-radius: 9px; padding: 5px 9px; font-size: calc(12.5px * var(--fs, 1)); }
+  .card + .card { margin-top: 14px; }
+  .rc { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; } .rc.ask { border-color: var(--amber); }
+  .orig { white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(15px * var(--fs, 1)); font-weight: 600; background: var(--card2); border-radius: 10px; padding: 9px 11px; } .orig + .orig { margin-top: 5px; font-weight: 500; }
+  .rc h3 { margin: 11px 0 5px; font-size: calc(15px * var(--fs, 1)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .fd { display: grid; grid-template-columns: 104px 1fr; gap: 3px 10px; align-items: center; padding: 5px 0; font-size: calc(14px * var(--fs, 1)); border-top: 1px solid var(--line); } .fd > span:first-child { color: var(--muted); font-size: calc(13px * var(--fs, 1)); }
+  .fd small { color: var(--muted); font-weight: 400; } .fd.miss { background: color-mix(in srgb, var(--amber) 13%, transparent); border-radius: 9px; padding: 8px; margin: 4px 0; border-top: 0; } .fd.miss > span:first-child { color: var(--amber); font-weight: 700; }
+  .fd input, .fd select { font: inherit; width: 100%; min-width: 0; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 9px; } .fd input[type=checkbox] { width: 22px; height: 22px; flex: none; } .fd label { display: flex; gap: 8px; align-items: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; } .chips button { padding: 9px 12px; border-radius: 9px; background: var(--card2); border: 1px solid var(--line); font: inherit; font-weight: 600; } .chips button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .rf { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; } .rf > b { font-size: calc(13.5px * var(--fs, 1)); } .rf details { margin-top: 5px; font-size: calc(12.5px * var(--fs, 1)); } .rf summary { color: var(--muted); cursor: pointer; padding: 5px 0; } .rf td { padding: 3px 6px; white-space: normal; overflow-wrap: anywhere; }
+ .mt { display: grid; grid-template-columns: 1fr 66px 84px; gap: 5px; margin-bottom: 5px; } .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .acts .btn { flex: 1 1 88px; justify-content: center; }
+</style>
+</head>
+<body>
+<form class="gate" id="gate" hidden><div class="gbox"><img src="farm-192.png" alt=""><h2>תיעוד חווה</h2>
+  <div class="gpin"><label>שם<input id="name" autocomplete="off" autocapitalize="off" maxlength="40"></label><label>קוד מנהל<input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="40"></label><button class="btn primary" id="go" style="justify-content:center">כניסה</button><div class="msg" id="gmsg" role="alert"></div></div></div></form>
+<div id="app" hidden>
+<header class="top">
+  <img src="farm-192.png" alt="">
+  <div class="t"><h1>תיעוד חווה</h1><div class="sub" id="sub"></div></div>
+  <button class="icon-btn" id="refresh" aria-label="רענון"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+</header>
+<main class="wrap">
+  <div class="tabs" id="tabs"></div>
+  <div class="msg" id="msg" role="status"></div>
+
+  <section id="t-ok"><div id="bot"></div><div class="cards" id="wait"></div><details id="donebox" hidden><summary class="muted small" style="padding:14px 0 10px;cursor:pointer">טופלו לאחרונה</summary><div class="cards" id="done"></div></details><details id="noisebox" hidden><summary class="muted small" style="padding:14px 0 10px;cursor:pointer">לא נרשם <span id="noisen"></span></summary><div class="cards" id="noise"></div></details></section>
+
+  <section id="t-stock" hidden><div class="links" style="margin:0 0 12px"><button class="btn" id="inew">➕ פריט חדש</button><button class="btn" id="stkre">רענון המלאי</button></div><div id="iform"></div><div class="cards" id="stock"></div>
+    <details class="card" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">📥 הדבקת חשבוניות ותעודות משלוח</summary><p class="small muted">שורת כותרות ואחריה שורה לכל פריט: ספק, סוג מסמך, מספר מסמך, תאריך, פריט, כמות, יחידה, גודל אריזה, אצוות מוצר, תוקף, סוג פריט (חומר הדברה או מתכלה), קובץ. מסמך עם שורה שגויה לא נשמר כלל.</p>
+      <textarea id="stxt" dir="auto" spellcheck="false" autocomplete="off" aria-label="הדבקת חשבוניות ותעודות משלוח"></textarea><div class="links"><button class="btn primary" id="scheck">בדיקה לפני שמירה</button><button class="btn" id="ssave" hidden>💾 שמירה</button></div><div id="sprev" style="margin-top:12px"></div></details></section>
+
+  <section id="t-list" hidden>
+    <div class="flt"><div class="seg" id="stage"><button data-s="G">גידול</button><button data-s="M">ריבוי</button><button data-s="P">אמהות</button></div>
+      <select id="strain" aria-label="זן"></select><input type="search" id="q" placeholder="חיפוש קוד או חדר" aria-label="חיפוש קוד או חדר"><label><input type="checkbox" id="old"> גם אצוות סגורות</label></div>
+    <div class="cards" id="list"></div>
+  </section>
+
+  <section id="t-link" hidden>
+    <div class="card"><h2>🌱 תאריכי נעיצה ← אצוות ריבוי</h2><p class="small muted" style="margin:0 0 6px">ב-BCI אצווה היא תאריך נעיצה, וב-Riosol לכל זן יש אצווה משלו. ההצעה היא לפי זן ותאריך פתיחה, ונשמרת רק אחרי אישור.</p><div id="cuts"></div></div>
+    <div class="card"><h2>🌿 אמהות ← אצוות אימהות</h2><p class="small muted" style="margin:0 0 6px">לסמן את האמהות, לבחור אצווה ולאשר.</p><div id="moms"></div></div>
+  </section>
+
+  <section id="t-imp" hidden>
+    <div class="card"><h2>📥 הדבקת טבלה מ-Riosol</h2>
+      <p class="small muted" style="margin:0 0 8px">להעתיק טבלה אחת בכל פעם, יחד עם שורת הכותרות: גידול, ריבוי, אימהות או ציר זמן. את ציר הזמן מדביקים אחרון. אצווה שלא נמצאת בהדבקה לא נמחקת.</p>
+      <textarea id="txt" dir="auto" spellcheck="false" autocomplete="off" aria-label="הדבקת טבלה מ-Riosol"></textarea>
+      <div class="links"><button class="btn primary" id="check">בדיקה לפני שמירה</button><button class="btn" id="save" hidden>💾 שמירה</button></div>
+      <div id="prev" style="margin-top:12px"></div></div>
+    <div class="card"><h2>🕓 הייבוא האחרון</h2><div id="meta" class="small"></div></div>
+  </section>
+  <div class="me"><span id="who"></span><button class="btn" id="out">יציאה</button><button class="btn" id="outall">ניתוק כל המכשירים</button></div>
+</main>
+</div>
+<script>
+/* The app of the farm manager. It shares the server and the look (style.css) with BCI, but not app.js: that file brings the menu of BCI.
+   The device keeps only the token of the login. The data is never kept: it is in the memory of the page, and gone at the logout. */
+const API = 'https://script.google.com/macros/s/AKfycbyOsuvirg1KZs6F2uKJ0KAy2tVHMiu-_iAiulwBLsbynybTMmjjiyhK_IptGJjPOESR/exec', KEY = 'farm.token';
+const $ = (id) => document.getElementById(id), esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'עכשיו' : m < 60 ? 'לפני ' + m + ' דק׳' : m < 48 * 60 ? 'לפני ' + Math.round(m / 60) + ' שע׳' : 'לפני ' + Math.round(m / 1440) + ' ימים'; };
+const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').className = 'msg' + (bad ? ' err' : ''); };
+let TOKEN = null;
+
+/* ---------- the login: once per device ---------- */
+const kept = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+/** every call is a POST with the token in its body, never in the address */
+async function post(action, o, tries) {
+  const mine = TOKEN; let j = null;
+  for (let a = tries || 1; a && !j; a--) {
+    let r = null; try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, o, { action, token: mine })), redirect: 'follow' }); } catch (e) { if (a === 1) throw new Error('אין חיבור לשרת'); }
+    try { j = r && JSON.parse(await r.text()); } catch (e) { if (a === 1) throw new Error('השרת החזיר שגיאה – נסה שוב'); }
+  }
+  if (mine !== TOKEN) throw new Error('');   // logged out, or another manager, while the answer was on its way
+  if (j.ok) return j; if (j.login) lockUp(j.error); throw new Error(j.login ? '' : j.error || 'הבקשה נכשלה');
+}
+/** out: the token and everything that was read go, and only the login is left */
+function lockUp(why) {
+  TOKEN = null; try { localStorage.removeItem(KEY); } catch (e) {} D = Q = CHECKED = STK = SCHK = null; SV++; OPEN = {}; VER++; QV++; $('donebox').hidden = true; $('app').hidden = true; $('gate').hidden = false;
+  ['stock', 'iform', 'sprev', 'bot', 'wait', 'done', 'list', 'cuts', 'moms', 'prev', 'meta', 'strain', 'sub', 'who'].forEach((k) => { $(k).textContent = ''; }); $('ssave').hidden = true; $('stxt').value = $('txt').value = $('q').value = $('pin').value = ''; $('save').hidden = true; say(''); $('gmsg').textContent = why || ''; $('gmsg').className = 'msg err';
+}
+function openUp(token) { TOKEN = token; $('gate').hidden = true; $('app').hidden = false; showTab('ok'); load(); loadQ(); }
+$('gate').onsubmit = async (e) => {
+  e.preventDefault(); const name = $('name').value.trim(), pin = $('pin').value; if (!name || !pin) { $('gmsg').textContent = 'צריך שם וקוד'; return; }
+  $('go').disabled = true; $('gmsg').textContent = ''; $('pin').value = '';
+  try { const j = await post('farmlogin', { name, pin }); try { localStorage.setItem(KEY, j.token); } catch (x) {} $('name').value = ''; openUp(j.token); } catch (x) { $('gmsg').textContent = x.message; }
+  $('go').disabled = false;
+};
+$('out').onclick = () => { post('farmlogout').catch(() => {}); lockUp(); };   // without a connection the token still leaves this device
+$('outall').onclick = async () => { if (!confirm('לנתק את כל המכשירים שלך, גם את זה?')) return; $('outall').disabled = true; try { await post('farmlogout', { all: true }); lockUp(); } catch (x) { if (TOKEN) say('לא נותקו – ' + x.message, true); } $('outall').disabled = false; };
+/** a logout or another login in a second window, also when this page comes back from the browser's memory */
+const same = () => { const t = kept(); if (t === TOKEN) return; if (TOKEN) lockUp(); if (t) openUp(t); };
+addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) same(); }); addEventListener('pageshow', (e) => { if (e.persisted) same(); });
+
+/* ---------- the parts of the app. The first one is the home. A later part is one more line here and its <section id="t-…"> ---------- */
+const PARTS = [['ok', 'לאישור'], ['stock', 'מלאי'], ['list', 'אצוות'], ['link', 'קישור לריבוי'], ['imp', 'ייבוא']];
+$('tabs').innerHTML = PARTS.map(([k, n]) => '<button data-t="' + k + '">' + n + '</button>').join('');
+function showTab(t) { $('tabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); PARTS.forEach(([k]) => { $('t-' + k).hidden = k !== t; }); }
+$('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { say(''); showTab(b.dataset.t); if (b.dataset.t === 'stock' && !STK) loadStock(); } };
+
+const day = (s) => s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(2, 4) : '', L = (s) => '<span class="ltr">' + esc(s) + '</span>';
+const KIND = { G: 'גידול', M: 'ריבוי', P: 'אמהות', T: 'ציר זמן' }, PLACE = { DryingRoom: 'חדר ייבוש', CuringRoom: 'חדר יישון', Safe: 'כספת', F1: 'F1 · אינדור', NU: 'NU · משתלה', SI: 'SI · אינדור קטן', F8: 'F8 · אמהות', MP: 'MP · אמהות' };
+const DATES = [['opened', 'פתיחה'], ['planted', 'שתילה'], ['flower', 'הפרחה'], ['harvest', 'קציר'], ['dry', 'ייבוש'], ['curing', 'יישון'], ['packed', 'אריזה'], ['closed', 'סגירה']];
+const FIELD = Object.assign({ strain: 'זן', parent: 'אצוות המקור', source: 'מקור', status: 'סטטוס', plants: 'מספר צמחים', veg: 'חממה', place: 'מקום נוכחי', stop: 'הפסקת הוספה', note: 'הערה', moves: 'מעבר חדר' }, Object.fromEntries(DATES));
+const WHY = { code: 'קוד חסר או לא תקין', stage: 'הקוד לא מתאים לטבלה הזאת', cols: 'יותר תאים מכותרות', strain: 'חסר זן', date: 'תאריך לא תקין', number: 'מספר לא תקין', twice: 'הקוד מופיע פעמיים', shape: 'השורה לא הועתקה שלמה, ולא ברור איזה תא שייך לאיזו עמודה', room: 'חסר חדר' };
+const ARROW = '←', place = (r) => PLACE[r] || r;
+let D = null, VER = 0, STAGE = 'G', CHECKED = null;
+
+/* ---------- the batches ---------- */
+const byCode = (c) => D.batches.find((b) => b.code === c);
+/** every way from the mothers to this batch: [[codes of P], [codes of M], [codes of G]] */
+function chainOf(b) {
+  const up = (x) => x ? x.parents : [], kids = (c) => D.batches.filter((x) => x.parents.includes(c)).map((x) => x.code), uniq = (A) => [...new Set(A)];
+  if (b.stage === 'G') return [uniq(b.parents.flatMap((m) => up(byCode(m)))), b.parents, [b.code]];
+  if (b.stage === 'M') return [b.parents, [b.code], kids(b.code)];
+  const m = kids(b.code); return [[b.code], m, uniq(m.flatMap(kids))];
+}
+function card(b) {
+  const now = b.rooms[b.rooms.length - 1], pr = b.prop, chip = (c) => '<button data-go="' + esc(c) + '" class="' + (c === b.code ? 'me' : '') + '"' + (byCode(c) ? '' : ' disabled title="לא יובאה"') + '>' + esc(c) + '</button>';
+  const chain = chainOf(b).map((A) => A.length ? A.slice(0, 6).map(chip).join('') + (A.length > 6 ? '<span class="muted">+' + (A.length - 6) + '</span>' : '') : '<span class="muted">?</span>').join('<span class="muted">' + ARROW + '</span>');
+  const unsure = now && now.src === 'seen', dates = DATES.filter(([k]) => b[k]).map(([k, n]) => n + ' <b>' + L(day(b[k])) + '</b>').join(' · ');
+  return '<div class="bc' + (b.closed ? ' off' : '') + '"><h3>' + L(b.code) + '<span class="tag">' + L(b.strain) + '</span>' + (b.status ? '<span class="tag">' + esc(b.status) + '</span>' : '') + (now ? '<span class="tag room">' + esc(place(now.room)) + '</span>' : '') + '</h3>' +
+    '<div class="chain">' + chain + '</div>' +
+    (b.plants != null ? '<div class="ln">מספר צמחים: <b>' + fmt(b.plants) + '</b></div>' : '') +
+    (pr ? '<div class="ln">ייחורים: <b>' + fmt(pr.cut) + '</b> · השרישו: <b>' + (pr.counted ? fmt(pr.rooted) + ' / ' + fmt(pr.counted) + ' (' + pr.pct + '%)' : 'עוד לא נספרו') + '</b></div><div class="ln">תאריכי נעיצה: <b>' + pr.dates.map((x) => L(day(x))).join(', ') + '</b></div>' : '') +
+    (dates ? '<div class="ln">' + dates + '</div>' : '') +
+    (b.rooms.length ? '<div class="ln">חדרים: ' + b.rooms.map((r) => '<span class="iso"><b><bdi>' + esc(place(r.room)) + '</bdi></b>' + (r.from && r.src !== 'seen' ? ' ' + L(day(r.from)) : '') + '</span>').join(' ' + ARROW + ' ') + '</div>' : '') +
+    (unsure ? '<div class="ln warn">תאריך המעבר לא ידוע. לייבא את ציר הזמן של האצווה.</div>' : '') + (b.note ? '<div class="ln">' + esc(b.note) + '</div>' : '') + '</div>';
+}
+function renderList() {
+  $('stage').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === STAGE));
+  const st = $('strain').value, S = [...new Set(D.batches.map((b) => b.strain))].sort(); $('strain').innerHTML = '<option value="">כל הזנים</option>' + S.map((s) => '<option value="' + esc(s) + '">' + esc(s) + '</option>').join(''); $('strain').value = S.includes(st) ? st : '';
+  const q = $('q').value.trim().toLowerCase(), A = D.batches.filter((b) => b.stage === STAGE && (!$('strain').value || b.strain === $('strain').value) && ($('old').checked || !b.closed || (q && b.code.toLowerCase() === q)) && (!q || b.code.toLowerCase().includes(q) || b.rooms.some((r, i) => i === b.rooms.length - 1 && place(r.room).toLowerCase().includes(q))));
+  const key = (b) => b.planted || b.opened || ''; A.sort((a, b) => key(b).localeCompare(key(a)) || a.code.localeCompare(b.code));
+  $('list').innerHTML = A.length ? A.map(card).join('') : '<p class="muted small">' + (D.batches.length ? 'אין אצוות שמתאימות לסינון' : 'עוד לא יובאו אצוות. מתחילים בלשונית הייבוא.') + '</p>';
+}
+$('stage').onclick = (e) => { const b = e.target.closest('button'); if (b && D) { STAGE = b.dataset.s; renderList(); } };
+$('strain').onchange = $('q').oninput = $('old').onchange = () => { if (D) renderList(); };
+$('list').onclick = (e) => { const b = e.target.closest('[data-go]'), x = b && byCode(b.dataset.go); if (!x) return; STAGE = x.stage; $('q').value = x.code; $('strain').value = ''; renderList(); scrollTo(0, 0); };
+
+/* ---------- the links to the propagation: suggested here, stored only by the button ---------- */
+function options(stage, strain, cand) {
+  const o = (c) => { const b = byCode(c); return '<option value="' + esc(c) + '">' + esc(c + (b && b.opened ? ' · ' + day(b.opened) : '')) + '</option>'; }, rest = D.batches.filter((b) => b.stage === stage && b.strain === strain && !cand.includes(b.code)).sort((a, b) => (b.opened || '').localeCompare(a.opened || '')).map((b) => b.code);
+  return (cand.length ? '<optgroup label="הצעות">' + cand.map(o).join('') + '</optgroup>' : '<option value="">בחירת אצווה</option>') + (rest.length ? '<optgroup label="אחרות באותו זן">' + rest.map(o).join('') + '</optgroup>' : '');
+}
+const can = (stage, strain) => !!strain && D.batches.some((b) => b.stage === stage && b.strain === strain);
+function renderLinks() {
+  // what was chosen and not saved yet stays when a fresh answer draws the page again
+  const rowId = (r) => r.dataset.kind + (r.dataset.key || r.dataset.strain || ''), kept = {}; $('t-link').querySelectorAll('.lk').forEach((r) => { const s = r.querySelector('select'); if (s) kept[rowId(r)] = { v: s.dataset.mine || r.querySelector('.moms input:checked') ? s.value : '', on: [...r.querySelectorAll('.moms input:checked')].map((i) => i.value) }; });
+  const cut = (c) => '<div class="lk" data-kind="m" data-key="' + esc(c.key) + '"><div class="w"><b>' + L(day(c.date)) + ' · ' + (c.strain ? L(c.strain) : 'לא צוינה אם') + '</b><div class="muted small"><bdi>' + esc(c.batch) + '</bdi> · ' + fmt(c.cut) + ' ייחורים' + (c.counted ? ' · ' + fmt(c.rooted / c.counted * 100) + '% השרשה' : '') + '</div></div>' +
+    (c.code ? '<span class="tag">' + L(c.code) + '</span><button class="btn" data-un="1">ביטול</button>' : !c.strain ? '<span class="muted small">אי אפשר לקשר בלי אם</span>' : can('M', c.strain) ? '<select aria-label="אצוות ריבוי">' + options('M', c.strain, c.cand) + '</select><button class="btn primary" data-ok="1" aria-label="אישור קישור">אישור</button>' : '<span class="muted small">אין אצווה מיובאת לזן הזה</span>') + '</div>';
+  const open = D.cuts.filter((c) => !c.code), done = D.cuts.filter((c) => c.code), more = (n, h) => n ? '<details><summary class="muted small" style="padding:8px 0;cursor:pointer">מקושרים (' + n + ')</summary>' + h + '</details>' : '';
+  $('cuts').innerHTML = (open.map(cut).join('') || '<p class="muted small">אין תאריכים שמחכים לקישור</p>') + more(done.length, done.map(cut).join(''));
+  // the mothers of one strain together: they mostly belong to one batch
+  const G = {}; D.moms.filter((m) => !m.code).forEach((m) => { (G[m.strain] = G[m.strain] || []).push(m); });
+  const mom = (s) => { const n = {}; G[s].forEach((m) => m.cand.forEach((c, i) => { n[c] = (n[c] || 0) + 1 / (i + 1); })); const cand = Object.keys(n).sort((a, b) => n[b] - n[a]);
+    return '<div class="lk" data-kind="p" data-strain="' + esc(s) + '"><div class="w"><b>' + L(s) + '</b> <span class="muted small">' + G[s].length + ' אמהות</span></div>' + (can('P', s) ? '<select aria-label="אצוות אימהות">' + options('P', s, cand) + '</select><button class="btn" data-all="1">סימון הכול</button><button class="btn primary" data-ok="1" aria-label="אישור קישור">אישור</button><div class="moms">' + G[s].map((m) => '<label><input type="checkbox" value="' + esc(m.key) + '">' + L(m.id) + '</label>').join('') + '</div>' : '<span class="muted small">אין אצווה מיובאת לזן הזה</span>') + '</div>'; };
+  const dm = D.moms.filter((m) => m.code); $('moms').innerHTML = (Object.keys(G).sort().map(mom).join('') || '<p class="muted small">אין אמהות שמחכות לקישור</p>') + more(dm.length, dm.map((m) => '<div class="lk" data-kind="p" data-key="' + esc(m.key) + '"><div class="w"><b>' + L(m.id) + '</b></div><span class="tag">' + L(m.code) + '</span><button class="btn" data-un="1">ביטול</button></div>').join(''));
+  $('t-link').querySelectorAll('.lk').forEach((r) => { const k = kept[rowId(r)], s = r.querySelector('select'); if (!k || !s) return; if (k.v && [...s.options].some((o) => o.value === k.v)) { s.value = k.v; s.dataset.mine = '1'; } r.querySelectorAll('.moms input').forEach((i) => { i.checked = k.on.includes(i.value); }); });
+}
+$('t-link').onchange = (e) => { if (e.target.matches('select')) e.target.dataset.mine = '1'; };
+$('t-link').onclick = async (e) => {
+  const b = e.target.closest('button'), row = b && b.closest('.lk'); if (!row) return;
+  if (b.dataset.all) { row.querySelectorAll('.moms input').forEach((i) => { i.checked = true; }); return; }
+  const keys = row.dataset.key ? [row.dataset.key] : [...row.querySelectorAll('.moms input:checked')].map((i) => i.value), sel = row.querySelector('select'), code = b.dataset.un ? '' : sel ? sel.value : '';
+  if (!keys.length) return say('לא סומנו אמהות', true); if (!b.dataset.un && !code) return say('צריך לבחור אצווה', true);
+  if (b.dataset.un && !confirm('לבטל את הקישור?')) return;
+  b.disabled = true; say('שומר…'); VER++;
+  try { const j = await post('riolink', { kind: row.dataset.kind, keys, code, confirm: true }); VER++; show(j); say(code ? 'הקישור נשמר ✓' : 'הקישור בוטל'); } catch (x) { b.disabled = false; if (TOKEN) say('לא נשמר – ' + x.message, true); }
+};
+
+/* ---------- the import: the server reads the paste and says what will happen, and only then it can be saved ---------- */
+function renderPreview(r) {
+  const n = (v, t, c) => '<div class="tile' + (v && c ? ' ' + c : '') + '" style="min-height:0"><div class="l">' + t + '</div><div class="v">' + fmt(v) + '</div></div>', miss = r.missing.length ? '<p class="small warn">עמודות שלא נמצאו בהדבקה (לא ישתנו): ' + '<span>' + r.missing.map(esc).join(', ') + '</span></p>' : '';
+  $('prev').innerHTML = '<p style="margin:0 0 8px"><b>' + (r.dry ? 'תצוגה מקדימה, עוד לא נשמר' : 'נשמר ✓') + '</b> · ' + KIND[r.kind] + ' · ' + fmt(r.rows) + ' שורות</p><div class="tiles" style="grid-template-columns:repeat(4,1fr)">' + n(r.added, 'חדשות', 'good') + n(r.changed, 'השתנו', 'good') + n(r.unchanged, 'בלי שינוי') + n(r.refusedN, 'נדחו', 'bad') + '</div>' + (r.skipped ? '<p class="small muted">' + fmt(r.skipped) + ' אירועים אחרים בציר הזמן, לא מעברי חדר</p>' : '') + (r.unknown ? '<p class="small muted">' + fmt(r.unknown) + ' אצוות בציר הזמן לא נמצאות ברשימה, והמעברים שלהן לא נשמרים.</p>' : '') + miss +
+    (r.refused.length ? '<div class="scroll"><table><tr><th>שורה</th><th>קוד</th><th>למה נדחתה</th></tr>' + r.refused.map((x) => '<tr><td>' + x.row + '</td><td>' + L(x.code) + '</td><td>' + esc(WHY[x.why] || x.why) + (x.col ? ' · <span>' + esc(x.col) + '</span>' : '') + (x.val && x.why !== 'code' ? ': ' + L(x.val) : '') + '</td></tr>').join('') + '</table></div>' : '') +
+    (r.list.length ? '<details' + (r.dry ? ' open' : '') + '><summary class="small muted" style="padding:8px 0;cursor:pointer">מה משתנה</summary><div class="scroll" style="max-height:320px;overflow:auto"><table>' + r.list.map((x) => '<tr><td>' + L(x.code) + '</td><td>' + (x.add ? 'חדשה' : x.fields.map((f) => FIELD[f] || f).join(', ')) + '</td></tr>').join('') + '</table></div></details>' : '');
+}
+async function send(text, dry, b) {
+  b.disabled = true; say(dry ? 'בודק…' : 'שומר…');
+  try { const r = await post('rioimport', { text, dry }); b.disabled = false; if ($('txt').value !== text) { say(dry ? '' : 'נשמר ✓'); if (!dry) load(); return; }   // the text was changed meanwhile: this answer is not about it
+    renderPreview(r); say(''); CHECKED = dry && r.added + r.changed + r.unchanged ? text : null; $('save').hidden = CHECKED == null; if (!dry) { $('txt').value = ''; load(); } } catch (x) { if (TOKEN) say((dry ? '' : 'לא נשמר – ') + x.message, true); }
+  b.disabled = false;
+}
+$('txt').oninput = () => { CHECKED = null; $('save').hidden = true; $('prev').innerHTML = ''; };
+$('check').onclick = () => { if (!$('txt').value.trim()) return say('לא הודבקו שורות', true); send($('txt').value, true, $('check')); };
+$('save').onclick = () => { if (CHECKED == null || CHECKED !== $('txt').value) return; send(CHECKED, false, $('save')); };
+function renderMeta() { $('meta').innerHTML = ['G', 'M', 'P', 'T'].map((k) => { const m = D.meta[k]; return '<div class="ln">' + KIND[k] + ': <b>' + (m ? ago(Date.parse(m.at)) + (m.by ? ' · ' + esc(m.by) : '') : 'עוד לא יובא') + '</b></div>'; }).join(''); }
+
+/* ---------- the approval list: a card for every record that waits. The original message is on top, and nothing is approved with something missing (the server refuses too) ---------- */
+let Q = null, QV = 0, OPEN = {};   // OPEN: the cards in editing
+const TYPE = { waste: 'פסולת', spray: 'ריסוס', bio: 'הדברה ביולוגית', treat: 'טיפול', sample: 'דגימת השקיה', clones: 'ייחורים חדשים', plant: 'שתילה', destroy: 'השמדה', stage: 'שינוי שלב', stock: 'מלאי', other: 'תיעוד אחר', unsure: 'לא ברור מה זה', none: 'לא רישום' };
+const FN = { type: 'סוג', date: 'תאריך', strain: 'זן', room: 'חדר', batch: 'אצווה', kg: 'משקל (ק״ג)', wet: 'רטוב / יבש', plants: 'מספר צמחים', count: 'כמות', what: 'מה', from: 'מתאריך', stage: 'שלב', mats: 'חומרים', litres: 'ליטרים', temp: 'טמפ׳ (°C)', tool: 'ציוד', target: 'על מה', why: 'סיבה', split: 'משקל לכל זן', about: 'פרטים', note: 'הערה', words: 'לא הובן', number: 'מספר לא ברור', mat: 'חומר לא מוכר', parts: 'שני חלקים של חומר', form: 'טופס', move: 'תנועה', items: 'פריטים', doc: 'מסמך', exp: 'תוקף', dup: 'אולי כבר נרשם', dose: 'מינון', sure: 'כמות חריגה', ecs: 'EC הזנה', phs: 'pH הזנה', ecd: 'EC נקז', phd: 'pH נקז' };
+const NUMS = ['kg', 'litres', 'temp', 'count', 'plants', 'ecs', 'phs', 'ecd', 'phd'], SAID = { chat: 'שיחה', names: 'שמות זנים', question: 'שאלה', request: 'בקשה', plan: 'תוכנית', need: 'צורך', negation: 'לא בוצע' };
+const VAL = { wet: { wet: 'רטוב', dry: 'יבש' }, what: { clones: 'ייחורים', mothers: 'אמהות', plants: 'צמחים' }, stage: { flower: 'הפרחה', harvest: 'קציר' }, target: { mothers: 'אמהות' }, move: { in: 'התקבל', use: 'שימוש', count: 'ספירה' }, dup: { new: 'משלוח אחר, להוסיף למלאי', dup: 'אותו משלוח, לא להוסיף' }, part: { trim: 'גזם', clones: 'ייחורים', mothers: 'אמהות', plants: 'צמחים' } }, UNIT = { pc: '%', g: 'גרם', ml: 'מ״ל', 'g/l': 'גרם לליטר', 'ml/l': 'מ״ל לליטר' };
+const IU = { l: 'ליטר', ml: 'מ״ל', kg: 'ק״ג', g: 'גרם', pc: 'יחידות', pack: 'אריזות' }, DOCK = { invoice: 'חשבונית', note: 'תעודת משלוח' }, NOT = { item: 'הפריט לא מוכר במלאי', several: 'השם מתאים ליותר מפריט אחד', start: 'אין עדיין ספירה או קבלה לפריט', unit: 'היחידה לא מתאימה לפריט', pack: 'לא הוגדר כמה יש באריזה', pct: 'באבקה צריך להגדיר בפריט מה אומר אחוז', amount: 'הכמות לא ברורה', broken: 'שורה בגיליון המלאי נפגמה' };
+const FROM = { shared: 'מאותו משפט', table: 'מהטבלה', rule: 'לפי כלל', joined: 'מהודעה נוספת', edited: 'תוקן', assumed: 'הצעה, לבדוק', calc: 'חישוב, לבדוק', setting: 'לפי ההגדרה', known: 'אושר בעבר', answered: 'תשובה בקבוצה', sent: 'יום השליחה' };
+const FLD = { waste: ['date', 'kg', 'wet', 'strain', 'room', 'batch', 'plants', 'why'], spray: ['date', 'mats', 'litres', 'room', 'strain', 'target', 'why', 'temp', 'tool'], clones: ['date', 'count', 'strain', 'batch'], plant: ['date', 'count', 'what', 'strain', 'room', 'batch', 'why'], destroy: ['date', 'count', 'what', 'strain', 'batch', 'from', 'why'], bio: ['date', 'count', 'room', 'strain', 'why'], treat: ['date', 'strain', 'room', 'batch'], sample: ['date', 'ecs', 'phs', 'ecd', 'phd', 'strain', 'room', 'batch'], stage: ['date', 'stage', 'kg', 'strain', 'room', 'batch'], stock: ['date', 'move', 'items', 'doc', 'exp', 'dup'], other: ['date', 'strain', 'room'], unsure: [], none: [] };
+const sName = (s) => { const x = Q.strains.find((k) => k[0] === s); return x ? s + ' ' + x[1] : s; }, when = (r) => day(r.sent) + ' ' + r.sent.slice(11, 16);
+/** the text of a value. h: as HTML, with the codes kept left to right */
+const vText = (f, v) => v == null || v === '' ? '' : f === 'date' || f === 'from' ? L(day(v)) : f === 'strain' ? L(sName(v)) : f === 'room' ? esc(place(v)) : f === 'exp' ? L(day(v)) : f === 'items' ? v.map((x) => '<span class="iso"><b>' + esc(x.n == null ? '?' : x.n) + '</b> ' + (IU[x.u] || '') + ' ' + esc(x.name) + '</span>').join('<br>') : f === 'doc' ? '<bdi>' + esc([v.supplier, DOCK[v.kind], v.no, v.date && day(v.date)].filter(Boolean).join(' · ')) + '</bdi>' : f === 'mats' ? v.map((m) => '<span class="iso">' + esc(m.name) + ' <b>' + esc(m.n == null ? '?' : m.n) + (UNIT[m.u] ? ' <span>' + UNIT[m.u] + '</span>' : '') + '</b></span>').join('<br>') : VAL[f] ? esc(VAL[f][v] || v) : f === 'why' || f === 'tool' || f === 'about' || f === 'note' ? '<bdi>' + esc(v) + '</bdi>' : L(v);
+const sel = (f, list, v) => '<select data-f="' + esc(f) + '"><option value="">בחירה</option>' + list.map(([k, n]) => '<option value="' + esc(k) + '"' + (k === v ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>';
+const matRow = (m) => '<div class="mt"><input data-m="name" maxlength="60" placeholder="חומר" aria-label="חומר" value="' + esc(m.name) + '"><input data-m="n" inputmode="decimal" placeholder="כמות" aria-label="כמות" value="' + esc(m.n) + '"><select data-m="u" aria-label="יחידה">' + Object.keys(UNIT).map((u) => '<option value="' + u + '"' + (u === m.u ? ' selected' : '') + '>' + UNIT[u] + '</option>').join('') + '</select></div>';
+/** the field of a form in Riosol that this key is about, and its label. "SprayType:<material>" = of one material */
+const ffield = (r, key) => { const k = key.split(':')[0]; for (const f of r.forms || []) { const d = Q.forms[f.form].fields.find((x) => x.k === k); if (d) return d; } return null; };
+const flabel = (d, v) => { const o = d.o && d.o.find((x) => x[0] === String(v)); return o ? o[1] : null; }, fname = (key, d) => d.he + (key.includes(':') ? ': ' + key.slice(key.indexOf(':') + 1) : '');
+const fval = (d, v) => { const l = flabel(d, v); return l != null ? '<bdi>' + esc(l) + '</bdi>' : d.own ? (vText(d.own, v) || L(v)) : '<bdi>' + esc(v) + '</bdi>'; };
+/** the forms this record becomes: what the manager has not seen above, by its Hebrew label, and all the exact fields one tap away */
+function formBox(r, F, edit) {
+  if (r.noform) return '<div class="ln">אין ב-Riosol טופס מתאים. נשמר כתיעוד בלבד.</div>' + moreBox(r);
+  const seen = new Set(); return (r.forms || []).map((f) => { const D = Q.forms[f.form], rows = D.fields.filter((d) => !(d.own && (F.includes(d.own) || d.own === 'remark'))).map((d) => { const key = d.mat && f.mat ? d.k + ':' + f.mat : d.k, v = f.fields[d.k], miss = r.missing.includes(key) && !seen.has(key), can = edit && !d.own && !seen.has(key); if (seen.has(key) || (!miss && !can && v == null)) return ''; seen.add(key);
+      return '<div class="fd' + (miss ? ' miss' : '') + '"><span>' + esc(d.mat ? fname(key, d) : d.he) + '</span><div>' + (miss || can ? control(r, d.own || key, v) : '<b>' + fval(d, v) + '</b>' + (FROM[f.src[d.k]] ? ' <small>' + FROM[f.src[d.k]] + '</small>' : '')) + '</div></div>'; }).join('');
+    const all = D.fields.filter((d) => f.fields[d.k] != null || f.missing.includes(d.k)).map((d) => '<tr><td>' + L(d.k) + '</td><td>' + (f.fields[d.k] == null ? '<span class="warn">חסר</span>' : L(f.fields[d.k])) + '</td></tr>').join('');
+    return '<div class="rf"><b>טופס: ' + esc(D.he) + (f.mat && f.link ? ' · <bdi>' + esc(f.mat) + '</bdi>' : '') + '</b>' + (f.link ? ' <small class="muted">' + f.link.n + ' מתוך ' + f.link.of + '</small>' : '') + rows + '<details><summary>הערכים המדויקים ל-Riosol</summary><table>' + all + '</table></details></div>'; }).join('') + moreBox(r);
+}
+const moreBox = (r) => (r.closed ? '<div class="ln warn">האצווה ' + L(r.closed) + ' סגורה. ב-Riosol אי אפשר לבחור בה בטופס הזה.</div>' : '') + (r.more || []).map((k) => '<div class="ln">אולי צריך גם טופס <b>' + esc(Q.forms[k].he) + '</b> <button class="btn" data-a="more" data-k="' + esc(k) + '">להוסיף</button></div>').join('') + (r.forms || []).filter((f) => (r.fx || {})['+' + f.form] === true).map((f) => '<div class="ln">הטופס <b>' + esc(Q.forms[f.form].he) + '</b> נוסף <button class="btn" data-a="less" data-k="' + esc(f.form) + '">להסיר</button></div>').join('');
+/** what the approval does to the stock, how it was computed, and why not */
+const stockBox = (r, done) => (r.twin ? '<div class="ln warn">דומה למשלוח שכבר נרשם: <bdi>' + esc([DOCK[r.twin.kind], r.twin.no, r.twin.supplier, day(r.twin.date)].filter(Boolean).join(' · ')) + '</bdi></div>' : '') + (r.dup === 'dup' ? '<div class="ln">לא נוסף למלאי: אותו משלוח.</div>' : (r.stock || []).map((s) => '<div class="ln' + (s.no || s.below ? ' warn' : '') + '">' + (s.no ? 'המלאי לא יעודכן' : r.move === 'count' ? 'ספירת מלאי' : r.move === 'in' ? 'נוסף למלאי' : done ? 'ירד מהמלאי' : 'ירד מהמלאי באישור') + ': <bdi>' + esc(s.name) + '</bdi> ' + (s.no ? '· ' + NOT[s.no] : '<b><bdi>' + esc(s.text) + '</bdi></b>' + (s.how ? ' (<bdi>' + esc(s.how) + '</bdi>)' : '')) + (s.below ? ' · יותר ממה שרשום במלאי, כדאי לספור' : '') + '</div>').join(''));
+/** the control of one field; the options that fit the day and the room are buttons above it */
+function control(r, f, now) {
+  const d = f in FN || f === 'type' ? null : ffield(r, f), v = d ? now : r[f], o = r.opts[f] || [], nm = (x) => f === 'strain' ? sName(x) : f === 'room' ? place(x) : f === 'date' || f === 'from' ? day(x) : String(x);
+  if (f === 'sure') return (r.odd || []).map((x) => '<div><b><bdi>' + esc(x.t) + '</bdi></b>, נכון?' + (x.why ? ' <small>' + esc(x.why) + '</small>' : '') + '</div>').join('') + '<button type="button" class="btn" data-a="sure">כן, נכון</button>';
+  if (f === 'items') return (v || []).concat({ name: '', n: '', u: '' }).map((x) => '<div class="mt"><input data-i="name" maxlength="60" placeholder="פריט" aria-label="פריט" value="' + esc(x.name) + '"><input data-i="n" inputmode="decimal" placeholder="כמות" aria-label="כמות" value="' + esc(x.n) + '"><select data-i="u" aria-label="יחידה"><option value="">—</option>' + Object.keys(IU).map((u) => '<option value="' + u + '"' + (u === x.u ? ' selected' : '') + '>' + IU[u] + '</option>').join('') + '</select></div>').join('');
+  if (f === 'doc') { const o = v || {}; return '<div style="display:grid;gap:5px"><input data-d="supplier" maxlength="60" placeholder="ספק" aria-label="ספק" value="' + esc(o.supplier) + '"><select data-d="kind" aria-label="סוג מסמך"><option value="">סוג מסמך</option>' + Object.keys(DOCK).map((k) => '<option value="' + k + '"' + (k === o.kind ? ' selected' : '') + '>' + DOCK[k] + '</option>').join('') + '</select><input data-d="no" maxlength="40" placeholder="מספר מסמך" aria-label="מספר מסמך" value="' + esc(o.no) + '"></div>'; }
+  if (f === 'form') return sel(f, [['none', 'בלי טופס, תיעוד בלבד']].concat(Object.keys(Q.forms).map((k) => [k, Q.forms[k].he])), r.noform ? 'none' : (r.forms[0] || {}).form); if (f === 'parts') return sel(f, [['one', 'טופס אחד לשני החלקים, עם הסכום'], ['two', 'טופס לכל חלק']], (r.fx || {}).parts);
+  if (d) return d.o ? (o.length && o.length < 9 ? '<div class="chips">' + o.map((x) => '<button type="button" data-v="' + esc(x) + '">' + esc(flabel(d, x)) + '</button>').join('') + '</div>' : '') + sel(f, d.o, v) : '<input data-f="' + esc(f) + '" maxlength="200"' + (d.num || d.staff ? ' inputmode="numeric"' : '') + ' value="' + esc(v) + '">' + (d.staff ? '<small>נשמר גם לרישומים הבאים' + (d.staff === 'by' ? ' של <bdi>' + esc(r.author) + '</bdi>' : '') + '</small>' : '');
+  const chips = o.length && !['words', 'number', 'mat'].includes(f) ? '<div class="chips">' + o.slice(0, 8).map((x) => '<button type="button" data-v="' + esc(x) + '">' + (VAL[f] ? esc(VAL[f][x] || x) : f === 'type' ? TYPE[x] : L(nm(x))) + '</button>').join('') + '</div>' : '';
+  if (f === 'type') return chips + sel(f, Object.keys(TYPE).filter((k) => k !== 'unsure' && k !== 'none').map((k) => [k, TYPE[k]]), r.type);
+  if (f === 'words' || f === 'number' || f === 'mat') { const t = f === 'words' ? r.unread.join(' · ') : f === 'number' ? o.join(' · ') : (r.mats || []).map((m) => m.name).join(' · '); return '<label><input type="checkbox" data-f="' + f + '"><span><b><bdi>' + esc(t) + '</bdi></b><br><small>ראיתי, והפרטים כאן נכונים</small></span></label>'; }
+  if (f === 'split') return r.strains.map((s) => '<div class="mt" style="grid-template-columns:1fr 90px"><span>' + L(sName(s)) + '</span><input data-s="' + esc(s) + '" inputmode="decimal" aria-label="משקל (ק״ג)"></div>').join('');
+  if (f === 'mats' || f === 'dose') return (r.mats || []).concat({ name: '', n: '', u: 'pc' }).map(matRow).join('');
+  if (f === 'strain') return chips + sel(f, Q.strains.map((s) => [s[0], s[0] + ' ' + s[1]]), v); if (f === 'room') return chips + sel(f, Q.rooms.map((x) => [x, place(x)]), v); if (VAL[f]) return chips + sel(f, Object.entries(VAL[f]), v);
+  if (f === 'batch') { const more = D ? D.batches.filter((b) => (!r.strain || b.strain === r.strain) && !o.includes(b.code) && (!b.closed || b.closed >= (r.date || ''))).map((b) => b.code) : []; return o.length || more.length || v ? chips + sel(f, [...new Set((v ? [v] : []).concat(o, more))].map((c) => [c, c]), v) : '<small>אין אצווה מתאימה ברשימה. לייבא את הטבלה מ-Riosol.</small>'; }
+  if (f === 'date' || f === 'from' || f === 'exp') return chips + '<input type="date" data-f="' + f + '"' + (f === 'exp' ? '' : ' max="' + Q.today + '"') + ' value="' + esc(v) + '">';
+  return chips + (NUMS.includes(f) ? '<input data-f="' + f + '" inputmode="decimal" value="' + esc(v) + '">' : '<input data-f="' + f + '" maxlength="300" value="' + esc(v) + '">');
+}
+function head(r) {
+  return '<div class="orig" dir="auto">' + (esc(r.text) || '<span class="muted">הודעה בלי טקסט</span>') + '</div>' + (r.joins || []).map((j) => '<div class="orig" dir="auto">' + ARROW + ' ' + (esc(j.text) || '📷') + '</div>').join('') +
+    '<div class="ln"><bdi>' + esc(r.author) + '</bdi> · ' + L(when(r)) + (r.photo || (r.joins || []).some((j) => j.photo) ? ' · <span>📷 יש תמונה או קובץ בקבוצה</span>' : '') + '</div>' + (r.texts || []).map((t) => '<div class="ln">הנוסח הקודם: <bdi>' + esc(t) + '</bdi></div>').join('');
+}
+const labelOf = (r, f) => r.type === 'waste' && f === 'plants' ? FN.plants : FN[f];
+function recCard(r) {
+  const edit = OPEN[r.id], ask = r.missing.length > 0, F = FLD[r.type].concat('note').filter((f) => !(r.strains && (f === 'batch' || (f === 'strain' && !edit)))), extra = r.missing.filter((f) => !F.includes(f) && f in FN && !(f === 'dose' && F.includes('mats')));
+  const row = (f) => { const m = r.missing.includes(f) || (f === 'mats' && r.missing.includes('dose')), v = vText(f, r[f]); if (!m && !edit && !v) return ''; return '<div class="fd' + (m ? ' miss' : '') + '"><span>' + labelOf(r, f) + '</span><div>' + (m || edit ? control(r, f) : '<b>' + v + '</b>' + (FROM[r.src[f]] ? ' <small>' + FROM[r.src[f]] + '</small>' : '')) + '</div></div>'; };
+  return '<div class="rc' + (ask ? ' ask' : '') + '" data-id="' + esc(r.id) + '">' + head(r) + '<h3>' + TYPE[r.type] + (r.type === 'waste' && r.part ? '<span class="tag">' + VAL.part[r.part] + '</span>' : '') + (r.strains ? r.strains.map((s) => '<span class="tag">' + L(s) + '</span>').join('') : '') + (ask ? '<span class="tag warn">' + (r.missing.join() === 'sure' ? 'לוודא כמות' : 'חסרים פרטים') + '</span>' : '') + '</h3>' +
+    (edit && r.type !== 'unsure' ? '<div class="fd"><span>' + FN.type + '</span><div>' + control(r, 'type') + '</div></div><div class="fd"><span>' + FN.form + '</span><div>' + control(r, 'form') + '</div></div>' : '') + extra.concat(F).map(row).join('') + (r.about ? '<div class="fd"><span>' + FN.about + '</span><div><bdi>' + esc(r.about) + '</bdi></div></div>' : '') + (r.old ? '<div class="ln warn">טבלת הגידול יובאה לפני יותר משבועיים, ולכן האצווה לא מולאה לבד.</div>' : '') + (r.type === 'unsure' ? '' : formBox(r, F.concat(extra), edit)) + stockBox(r) +
+    '<div class="acts">' + (ask || edit ? '<button class="btn primary" data-a="save">שמירה</button>' : '<button class="btn primary" data-a="ok">אישור</button>') + (r.type === 'unsure' ? '' : '<button class="btn" data-a="edit">' + (edit ? 'ביטול' : 'עריכה') + '</button>') + '<button class="btn" data-a="no">לא רישום</button></div></div>';
+}
+const doneCard = (r) => '<div class="rc" data-id="' + esc(r.id) + '" data-done="1">' + head(r) + '<h3>' + (r.status === 'ok' ? '✓ ' + TYPE[r.type] : 'לא רישום') + '</h3>' + (r.status === 'ok' ? FLD[r.type].concat('note').filter((f) => vText(f, r[f])).map((f) => '<div class="ln">' + labelOf(r, f) + ': <b>' + vText(f, r[f]) + '</b></div>').join('') + (r.about ? '<div class="ln"><bdi>' + esc(r.about) + '</bdi></div>' : '') + formBox(r, FLD[r.type], false).replace(/<button[^>]*data-a="(?:more|less)"[^>]*>[^<]*<\/button>/g, '') + stockBox(r, true) : '') +
+  '<div class="ln">' + (r.status === 'none' ? 'זוהה לבד' + (SAID[r.said] ? ': ' + SAID[r.said] : '') : (r.status === 'ok' ? 'אישור' : 'סימון') + ': <bdi>' + esc(r.by) + '</bdi>') + ' · ' + ago(Date.parse(r.at)) + '</div><div class="acts"><button class="btn" data-a="back">' + (r.status === 'ok' ? 'החזרה לאישור' : 'להפוך לרישום') + '</button></div></div>';
+function showQ(j) {
+  // what was filled in on a card and not saved stays when a fresh answer draws the list again
+  const typed = {}; $('wait').querySelectorAll('.rc').forEach((c) => { if (c.dataset.dirty) typed[c.dataset.id] = [...c.querySelectorAll('input,select')].map((i) => i.type === 'checkbox' ? i.checked : i.value); }); const was = Q ? Object.fromEntries(Q.wait.map((r) => [r.id, r.sig])) : {};
+  Q = j; const B = j.bot || {}; $('bot').innerHTML = (B.err ? '<p class="small warn">הבוט לא מצליח לקרוא מטלגרם: <bdi>' + esc(B.err) + '</bdi></p>' : '') + (B.chat ? '<p class="small warn">הבוט נמצא גם בקבוצה שלא הוגדרה: <bdi>' + esc(B.chat.name) + '</bdi> ' + L(B.chat.id) + '</p>' : '') + ((B.who || []).length ? '<p class="small warn">הודעות של שולחים שלא הוגדרו לא נרשמות: ' + B.who.map((w) => '<bdi>' + esc(w.name) + '</bdi> ' + L(w.id)).join(', ') + '</p>' : '');
+  $('who').textContent = 'מחובר: ' + j.me; $('wait').innerHTML = j.wait.map(recCard).join('') || '<p class="muted small">אין רישומים שמחכים לאישור</p>'; const ok = j.done.filter((r) => r.status === 'ok'), no = j.done.filter((r) => r.status !== 'ok'); $('done').innerHTML = ok.map(doneCard).join(''); $('donebox').hidden = !ok.length; $('noise').innerHTML = no.map(doneCard).join(''); $('noisebox').hidden = !no.length; $('noisen').textContent = '(' + no.length + ')'; $('tabs').querySelector('[data-t=ok]').textContent = 'לאישור' + (j.wait.length ? ' (' + j.wait.length + ')' : '');
+  $('wait').querySelectorAll('.rc').forEach((c) => { const T = typed[c.dataset.id], r = rec(c), I = c.querySelectorAll('input,select'); if (!T || was[r.id] !== r.sig || I.length !== T.length) return; I.forEach((i, n) => { if (i.type === 'checkbox') i.checked = T[n]; else i.value = T[n]; }); c.dataset.dirty = '1'; });
+}
+const rec = (c) => (c.dataset.done ? Q.done : Q.wait).find((r) => r.id === c.dataset.id), num = (s) => { const t = String(s).trim().replace(/^\d{1,3}(,\d{3})+(?=\.|$)/, (x) => x.replace(/,/g, '')).replace(',', '.'); return t === '' ? '' : Number(t); };
+/** what was changed on the card → the fields to save */
+function changes(c, r) {
+  const set = {}; c.querySelectorAll('[data-f]').forEach((i) => { const f = i.dataset.f; if (f === 'type') return; if (i.type === 'checkbox') { if (i.checked) set[f] = true; return; } if (i.dataset.f === 'form') { if (i.value && i.value !== (r.noform ? 'none' : (r.forms[0] || {}).form)) set.form = i.value; return; } if (i.dataset.f === 'parts') { if (i.value && i.value !== (r.fx || {}).parts) set.parts = i.value; return; } if (!(f in FN)) { const d = ffield(r, f), g = d && r.forms.find((x) => (!f.includes(':') || x.mat === f.slice(f.indexOf(':') + 1)) && Q.forms[x.form].fields.includes(d)), w = i.value.trim(); if (d && w && w !== String((g && g.fields[d.k]) == null ? '' : g.fields[d.k])) set[f] = w; return; }
+    const v = NUMS.includes(f) ? num(i.value) : i.value.trim(); if (String(v) === String(r[f] == null ? '' : r[f])) return; if (v === '' && !['why', 'tool', 'note', 'target', 'exp'].includes(f)) return; set[f] = v; });
+  if (c.querySelector('[data-i]')) { const I = [...c.querySelectorAll('.mt')].filter((x) => x.querySelector('[data-i=name]') && x.querySelector('[data-i=name]').value.trim()).map((x) => ({ name: x.querySelector('[data-i=name]').value.trim(), n: num(x.querySelector('[data-i=n]').value), u: x.querySelector('[data-i=u]').value })); if (I.length && JSON.stringify(I) !== JSON.stringify((r.items || []).map((x) => ({ name: x.name, n: x.n, u: x.u })))) set.items = I; }
+  if (c.querySelector('[data-d]')) { const g = (k) => c.querySelector('[data-d=' + k + ']').value.trim(), o = r.doc || {}; if (['supplier', 'kind', 'no'].some((k) => g(k) !== (o[k] || ''))) set.doc = { supplier: g('supplier'), kind: g('kind'), no: g('no'), date: o.date }; }
+  if (c.querySelector('.mt [data-m]')) { const M = [...c.querySelectorAll('.mt')].filter((x) => x.querySelector('[data-m=name]') && x.querySelector('[data-m=name]').value.trim()).map((x) => ({ name: x.querySelector('[data-m=name]').value.trim(), n: num(x.querySelector('[data-m=n]').value), u: x.querySelector('[data-m=u]').value })); const same = JSON.stringify(M) === JSON.stringify((r.mats || []).map((m) => ({ name: m.name, n: m.n, u: m.u }))); if (M.length && !same && (M.every((m) => m.n > 0) || c.dataset.mats)) set.mats = M; }
+  return set;
+}
+async function act(action, r, o, done, c) {
+  c.querySelectorAll('button').forEach((b) => { b.disabled = true; }); say('שומר…'); const v = ++QV;
+  try { const j = await post(action, Object.assign({ id: r.id, sig: r.sig }, o)); delete c.dataset.dirty; delete OPEN[r.id]; if (v === QV) showQ(j); if ($('t-stock').hidden) { STK = null; SV++; } else loadStock(); say(done); } catch (x) { c.querySelectorAll('button').forEach((b) => { b.disabled = false; }); if (TOKEN) say('לא נשמר – ' + x.message, true); }
+}
+$('t-ok').addEventListener('input', (e) => { const c = e.target.closest('.rc'); if (!c) return; c.dataset.dirty = '1'; if (e.target.dataset.m) c.dataset.mats = '1'; const h = e.target.closest('.fd'); if (h) h.querySelectorAll('.chips button').forEach((b) => b.classList.toggle('on', b.dataset.v === e.target.value)); });
+$('t-ok').onclick = (e) => {
+  const b = e.target.closest('button'), c = b && b.closest('.rc'), r = c && Q && rec(c); if (!r) return;
+  if (b.dataset.v !== undefined) { const i = b.closest('.fd').querySelector('[data-f]'); if (!i) return; i.value = b.dataset.v; b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); c.dataset.dirty = '1'; return; }
+  const a = b.dataset.a; if (a === 'edit') { if (OPEN[r.id]) delete OPEN[r.id]; else OPEN[r.id] = 1; c.outerHTML = recCard(r); return; }
+  if (a === 'more' || a === 'less') return act('farmedit', r, { set: Object.assign(changes(c, r), { ['+' + b.dataset.k]: a === 'more' }) }, 'נשמר ✓', c);
+  if (a === 'sure') return act('farmedit', r, { set: Object.assign(changes(c, r), { sure: r.odd.map((x) => x.v).join(' ') }) }, 'נשמר ✓', c);
+  if (a === 'ok') return act('farmok', r, {}, 'אושר ✓', c); if (a === 'no') return confirm('לסמן שזה לא רישום?') && act('farmno', r, {}, 'סומן', c); if (a === 'back') return act('farmback', r, {}, 'חזר לאישור', c);
+  if (a === 'save') {
+    const t = c.querySelector('[data-f=type]'); if (t && t.value && t.value !== r.type) return act('farmedit', r, { type: t.value }, 'נשמר ✓', c);
+    const S = [...c.querySelectorAll('[data-s]')].filter((i) => i.value.trim()); if (S.length) { if (S.length !== r.strains.length) return say('צריך משקל לכל זן', true); return act('farmedit', r, { split: S.map((i) => ({ strain: i.dataset.s, kg: num(i.value) })) }, 'נשמר ✓', c); }
+    const set = changes(c, r); if (!Object.keys(set).length) return say('אין מה לשמור', true); act('farmedit', r, { set }, 'נשמר ✓', c);
+  }
+};
+async function loadQ() { const v = ++QV; if (!Q) $('wait').innerHTML = '<p class="muted small">טוען…</p>'; try { const j = await post('farmlist', {}, 3); if (v === QV) showQ(j); } catch (e) { if (v === QV && TOKEN) { say((Q ? 'לא התעדכן – ' : 'לא נטען – ') + e.message, true); if (!Q) $('wait').textContent = ''; } } }
+
+/* ---------- the stock: the balance is computed by the server from the movements, never typed over ---------- */
+const EVN = { opening: 'פתיחה', received: 'התקבל', used: 'שימוש', count: 'ספירה', reverse: 'ביטול תנועה' }, KINDS = { pest: 'חומר הדברה', supply: 'מתכלה' }, UNITS = { ml: 'נוזל (מ״ל)', g: 'אבקה או מוצק (גרם)', pc: 'יחידות' }, IMPW = { same: 'המסמך כבר נרשם', alike: 'דומה למשלוח אחר', held: 'שורה אחרת במסמך לא תקינה', item: 'שם פריט לא תקין', number: 'כמות לא תקינה', date: 'תאריך לא תקין', exp: 'תוקף לא תקין', unit: 'היחידה לא מתאימה לפריט', pack: 'חסר גודל אריזה', sort: 'פריט חדש: חסר סוג פריט', several: 'השם מתאים ליותר מפריט אחד', shape: 'יותר תאים מכותרות' };
+let STK = null, SV = 0, SCHK = null; const opt = (o, v) => Object.keys(o).map((k) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + o[k] + '</option>').join(''), field = (n, h) => '<div class="fd"><span>' + n + '</span><div>' + h + '</div></div>', inp = (k, v, x) => '<input data-k="' + k + '" value="' + esc(v) + '" ' + (x || 'maxlength="200"') + '>';
+function itemCard(i) {
+  return '<div class="rc' + (i.low ? ' ask' : '') + '" data-id="' + esc(i.id) + '"><h3 style="margin-top:0"><bdi>' + esc(i.name) + '</bdi><span class="tag">' + KINDS[i.kind] + '</span>' + (i.low ? '<span class="tag warn">' + (i.low === 2 ? 'נגמר' : 'נמוך') + '</span>' : '') + '</h3>' + (i.bal == null ? '<div class="ln warn">אין עדיין ספירה או קבלה, ולכן אין יתרה.</div>' : '<div style="font-size:calc(22px * var(--fs, 1));font-weight:800"><bdi>' + esc(i.show) + '</bdi></div>' + (i.bal < 0 ? '<div class="ln warn">לפי הרישום יצא יותר ממה שנכנס. כדאי לספור.</div>' : '') + (i.counted ? '' : '<div class="ln">לפי מסמכים בלבד, עוד לא נספר</div>')) +
+    (i.at ? '<div class="ln">התראה מ: <b><bdi>' + esc(i.at) + '</bdi></b>' + (i.own ? ' (הצעה לפי השימוש)' : '') + '</div>' : '') + (i.exp ? '<div class="ln' + (i.exp <= new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10) ? ' warn' : '') + '">תוקף קרוב: <b>' + L(day(i.exp)) + '</b></div>' : '') +
+    (i.moves.length ? '<details class="ln"><summary style="cursor:pointer;padding:6px 0">תנועה אחרונה: ' + EVN[i.moves[0].ev] + ' ' + L(day(i.moves[0].date)) + '</summary>' + i.moves.map((m) => '<div class="ln">' + L(day(m.date)) + ' · ' + EVN[m.ev] + ' <b>' + L(m.show) + '</b> · <bdi>' + esc([m.by, m.doc && [DOCK[m.doc.kind], m.doc.no, m.doc.supplier].filter(Boolean).join(' '), m.note].filter(Boolean).join(' · ')) + '</bdi></div>').join('') + '</details>' : '') + '<div class="acts"><button class="btn" data-a="move">תנועה</button><button class="btn" data-a="item">עריכת פריט</button></div><div class="fm"></div></div>';
+}
+function showStock(j) { STK = j; $('iform').textContent = ''; $('stock').innerHTML = j.items.map(itemCard).join('') || '<p class="muted small">אין עדיין פריטים. אפשר להוסיף פריט או להדביק חשבוניות.</p>'; const n = j.items.filter((i) => i.low).length; $('tabs').querySelector('[data-t=stock]').textContent = 'מלאי' + (n ? ' (' + n + ')' : ''); }
+async function loadStock() { const v = ++SV; if (!STK) $('stock').innerHTML = '<p class="muted small">טוען…</p>'; try { const j = await post('farmstock', {}, 3); if (v === SV) showStock(j); } catch (e) { if (v === SV && TOKEN) { say('לא נטען – ' + e.message, true); if (!STK) $('stock').textContent = ''; } } }
+const itemForm = (i) => '<div class="rf" data-form="item">' + field('שם', inp('name', i.name, 'maxlength="60"')) + field('שמות נוספים', inp('aka', (i.aka || []).join(', '), 'maxlength="300" placeholder="מופרדים בפסיק"')) + field('סוג', '<select data-k="kind">' + opt(KINDS, i.kind) + '</select>') + field('יחידה', '<select data-k="unit">' + opt(UNITS, i.unit) + '</select>') + field('כמה באריזה', inp('pack', i.pack, 'inputmode="decimal" placeholder="במ״ל, בגרם או ביחידות"')) + field('אחוז באבקה', '<select data-k="pct"><option value="">לא הוגדר, לשאול</option><option value="wv"' + (i.pct === 'wv' ? ' selected' : '') + '>1% = 10 גרם לליטר</option></select>') + field('התראה מ', inp('level', i.level, 'inputmode="decimal" placeholder="ריק = הצעה לפי השימוש"')) + '<div class="acts"><button class="btn primary" data-a="isave">שמירה</button><button class="btn" data-a="close">ביטול</button></div></div>';
+const moveForm = (i) => '<div class="rf" data-form="move">' + field('תנועה', '<select data-k="move">' + opt(VAL.move, 'in') + '</select>') + field('כמות', inp('n', '', 'inputmode="decimal"')) + field('יחידה', '<select data-k="u">' + opt(Object.fromEntries((i.unit === 'pc' ? ['pc'] : i.unit === 'ml' ? ['l', 'ml'] : ['kg', 'g']).concat(i.pack ? ['pack'] : []).map((k) => [k, IU[k]]))) + '</select>') + field('תאריך', inp('date', STK.today, 'type="date" max="' + STK.today + '"')) + field('ספק', inp('supplier', '', 'maxlength="60"')) + field('סוג מסמך', '<select data-k="kind"><option value="">—</option>' + opt(DOCK) + '</select>') + field('מספר מסמך', inp('no', '', 'maxlength="40"')) + field('אצוות מוצר', inp('lot', '', 'maxlength="40"')) + field('תוקף', inp('exp', '', 'type="date"')) + field('הערה', inp('note', '')) + '<div class="acts"><button class="btn primary" data-a="msave">שמירה</button><button class="btn" data-a="close">ביטול</button></div></div>';
+async function stockAct(action, o, b) {
+  b.disabled = true; say('שומר…'); SV++; try { let j = await post(action, o); if (j.twin) { if (!confirm('דומה למשלוח שכבר נרשם (' + [DOCK[j.twin.kind], j.twin.no, day(j.twin.date)].filter(Boolean).join(' ') + '). זה משלוח אחר, ולהוסיף?')) { b.disabled = false; return say('לא נשמר'); } j = await post(action, Object.assign({ twin: true }, o)); } showStock(j); say('נשמר ✓'); loadQ(); } catch (x) { b.disabled = false; if (TOKEN) say('לא נשמר – ' + x.message, true); } }
+$('inew').onclick = () => { $('iform').innerHTML = itemForm({ kind: 'pest', unit: 'ml' }); }; $('stkre').onclick = loadStock;
+$('t-stock').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a]'); if (!b || !STK) return; const c = b.closest('.rc'), i = c && STK.items.find((x) => x.id === c.dataset.id), f = b.closest('[data-form]'), o = {}, a = b.dataset.a; if (f) f.querySelectorAll('[data-k]').forEach((x) => { o[x.dataset.k] = x.value.trim(); });
+  if (a === 'close') { f.remove(); return; } if (a === 'move' || a === 'item') { c.querySelector('.fm').innerHTML = a === 'move' ? moveForm(i) : itemForm(i); return; }
+  if (a === 'isave') { ['pack', 'level'].forEach((k) => { const n = num(o[k]); o[k] = Number.isNaN(n) ? o[k] : n; }); return stockAct('farmstockitem', Object.assign(o, i ? { id: i.id } : {}), b); }
+  if (a === 'msave') return stockAct('farmstockmove', { item: i.id, move: o.move, n: num(o.n), u: o.u, date: o.date, doc: { supplier: o.supplier, kind: o.kind, no: o.no }, lot: o.lot, exp: o.exp, note: o.note }, b);
+});
+async function stockIn(dry, b) {
+  const text = $('stxt').value, keep = [...$('sprev').querySelectorAll('[data-keep]:checked')].map((x) => x.dataset.keep); if (!text.trim()) return say('לא הודבקו שורות', true); b.disabled = true; say(dry ? 'בודק…' : 'שומר…');
+  try { const j = await post('farmstockin', { text, dry, keep }); if ($('stxt').value !== text) { b.disabled = false; if (j.stock) showStock(j.stock); return say(dry ? '' : 'נשמר ✓'); }
+    $('sprev').innerHTML = '<p><b>' + (dry ? 'תצוגה מקדימה, עוד לא נשמר' : 'נשמר ✓') + '</b> · ' + j.saved + ' / ' + j.lines.length + ' שורות</p>' + (j.items.length ? '<p class="small">פריטים חדשים: <bdi>' + esc(j.items.join(', ')) + '</bdi></p>' : '') + j.twins.map((t) => '<div class="ln warn"><bdi>' + esc([t.supplier, t.no].filter(Boolean).join(' ')) + '</bdi> · ' + (t.of.same ? 'המסמך כבר נרשם' : 'דומה למשלוח אחר') + ': <bdi>' + esc([DOCK[t.of.kind], t.of.no, day(t.of.date)].filter(Boolean).join(' ')) + '</bdi></div>' + (t.of.same || !dry ? '' : '<label class="small"><input type="checkbox" data-keep="' + esc(t.key) + '"> זה משלוח אחר, להוסיף גם אותו</label>')).join('') +
+      '<div class="scroll"><table>' + j.lines.map((l) => '<tr><td>' + l.row + '</td><td><bdi>' + esc(l.name) + '</bdi></td><td><bdi>' + esc(l.text) + '</bdi></td><td' + (l.why ? ' class="warn"' : '') + '>' + (l.why ? IMPW[l.why] || esc(l.why) : '✓') + '</td></tr>').join('') + '</table></div>';
+    SCHK = dry && j.saved ? text + JSON.stringify(keep) : null; $('ssave').hidden = !SCHK; if (j.stock) { showStock(j.stock); $('stxt').value = ''; } say(''); } catch (x) { if (TOKEN) say((dry ? '' : 'לא נשמר – ') + x.message, true); } b.disabled = false;
+}
+$('stxt').oninput = () => { SCHK = null; $('ssave').hidden = true; $('sprev').textContent = ''; }; $('sprev').onchange = () => stockIn(true, $('scheck')); $('scheck').onclick = () => stockIn(true, $('scheck')); $('ssave').onclick = () => { if (SCHK) stockIn(false, $('ssave')); };
+
+/* ---------- start ---------- */
+function show(j) { D = j; $('who').textContent = 'מחובר: ' + j.me; const n = (s) => D.batches.filter((b) => b.stage === s && !b.closed).length; $('sub').textContent = 'גידול ' + n('G') + ' · ריבוי ' + n('M') + ' · אמהות ' + n('P'); renderList(); renderLinks(); renderMeta(); }
+async function load() {
+  $('refresh').classList.add('spin'); if (!D) $('sub').textContent = 'טוען…'; const v = ++VER;
+  // an answer that was asked for before a save, or before a newer question, is not shown
+  try { const j = await post('rio', {}, 3); if (v === VER) show(j); } catch (e) { if (v === VER && TOKEN) { say((D ? 'לא התעדכן – ' : 'לא נטען – ') + e.message, true); if (!D) $('sub').textContent = ''; } }
+  $('refresh').classList.remove('spin');
+}
+$('refresh').onclick = () => { load(); loadQ(); if (STK) loadStock(); }; if (kept()) openUp(kept()); else lockUp();
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) =
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;   // the server data is never cached here
+  if (/\/farm[^/]*$/.test(u.pathname)) return;   // the app of the farm manager is another app: not served and not kept by this one
   // network first (new versions show up at once), the kept copy when there is no connection
   // no-cache = always ask the server whether the file changed (a short answer when it did not), never the browser's 10-minute copy
   e.respondWith(fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((r) => { const c = r.clone(); caches.open(V).then((x) => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
