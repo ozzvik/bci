@@ -395,7 +395,7 @@ const PF = {};
 async function frame(id, w) { const k = w + id; if (!PF[k]) { const j = await apiPost({ action: 'tlframes', w, items: [{ id }] }); const f = (j.frames || [])[0]; PF[k] = f && f.b64 ? 'data:image/jpeg;base64,' + f.b64 : null; } return PF[k]; }
 let PH_REQ = 0;
 async function photos(P) {
-  if (!GP || LIVE.on) return; const req = ++PH_REQ, cams = (GP.cams || []).slice(0, 2);
+  if (!GP || LIVE.on) return; const req = ++PH_REQ, cams = (PICK ? camsUntil(PICK) : []).concat(GP.cams || []).slice(0, 2);   // a moment of the past: also a camera that worked then
   const show = (i, src, at, id, cam) => { const el = $('ph' + i); if (!src) { el.innerHTML = '<div class="empty">' + (cam ? esc(cam) + ' · ' : '') + 'אין תמונה' + (PICK ? ' סמוך לזמן הזה' : '') + '</div>'; return; }
     el.innerHTML = '<img src="' + src + '" alt=""><div class="cap"><span>📷 ' + esc(cam || '') + '</span><span class="r">' + dm(at) + ' ' + hm(at) + '</span></div>';
     el.querySelector('img').onclick = () => lightbox(src, (cam || '') + ' · ' + dm(at) + ' ' + hm(at), id ? () => hdSrc(id) : null); };
@@ -426,7 +426,7 @@ async function photos(P) {
 /* ---------- live: through the server (from anywhere – a small photo every few seconds, kept one minute, never saved),
    or straight from the cameras on the farm's WiFi (a page of the camera itself) ---------- */
 const LIVE = { on: false, until: 0, tm: null, at: {}, start: 0 };
-const liveCams = () => ((GP && GP.cams) || ['growcam1', 'growcam2']).slice(0, 2);
+const liveCams = () => ((GP && GP.cams) || ['growcam1', 'growcam2'].filter((c) => !camOut(c))).slice(0, 2);
 // the live through the server is off in the cameras (it took the memory the photo uploads need) – only the video on the farm's WiFi
 const liveBtns = () => '<button class="btn" id="lvLan" title="רק כשהטלפון מחובר ל-WiFi של החווה">📶 וידאו חי (WiFi החווה)</button>';
 function liveWire() {
@@ -617,7 +617,7 @@ async function loadAll() {
       BID = T.id; render(); cfRender(); syncTasks();
     }, () => {}),
     cached('fertsrv', 'action=fert', (j) => { F = j; render(); }, () => {}),
-    cached('growphotos', 'action=growphotos&days=7', (j) => { GP = j; render(); }, () => {}),
+    cached('growphotos', 'action=growphotos&days=7', (j) => { GP = gpLive(j); render(); }, () => {}),
   ]);
   $('refresh').classList.remove('spin');
 }

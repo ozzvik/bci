@@ -514,9 +514,9 @@ async function camLoad() {
   try {
     const pl = await api('action=photolist&from=' + today + '&to=' + today);
     const c = (R.grow && R.grow.cycle) || {}, st = (R.gp && R.gp.stitch) || null;
-    let devs = (pl.devices || []).filter((d) => /cam/i.test(d) && !/test/i.test(d)).sort();
+    let devs = (pl.devices || []).filter((d) => /cam/i.test(d) && !/test/i.test(d) && !camOut(d)).sort();
     if (st) devs = [st.a, st.b].concat(devs.filter((d) => d !== st.a && d !== st.b)).filter(Boolean);
-    CAM.list = devs.length ? devs : [c.cam].filter(Boolean);
+    CAM.list = devs.length ? devs : [c.cam].filter((d) => d && !camOut(d));
     await Promise.all(CAM.list.map(async (d) => { const j = await api('action=photolist&device=' + encodeURIComponent(d) + '&from=' + y + '&to=' + today); const L = j.photos || []; CAM.last[d] = L.length ? L[L.length - 1] : null; }));
   } catch (e) { CAM.at = 0; }
   cams();
@@ -678,8 +678,8 @@ async function loadAll() {
       Promise.allSettled(L).then(() => { const d = $('dSteer'); if (!moved && d && d.open) d.scrollIntoView(); });
     }
     const sc = store.get('stitchAt');                       // the cameras' alignment changes rarely – asked once a day (that answer carries photos, it is slow)
-    if (sc && Date.now() - sc.t < DAY) { R.gp = { stitch: sc.stitch }; camLoad(); }
-    else api('action=growphotos&days=1').then((j) => { R.gp = { stitch: j.stitch || null }; store.set('stitchAt', { t: Date.now(), stitch: j.stitch || null }); camLoad(); }).catch(() => camLoad());
+    if (sc && Date.now() - sc.t < DAY) { R.gp = { stitch: gpLive({ stitch: sc.stitch }).stitch }; camLoad(); }
+    else api('action=growphotos&days=1').then((j) => { const st = gpLive(j).stitch; R.gp = { stitch: st }; store.set('stitchAt', { t: Date.now(), stitch: st }); camLoad(); }).catch(() => camLoad());
   }
   $('refresh').classList.remove('spin');
 }

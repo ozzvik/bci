@@ -216,6 +216,16 @@ function joinImages(A, B, st, W) {
   return cv.toDataURL('image/jpeg', .9);
 }
 const loadImg = (src) => new Promise((ok) => { if (!src) return ok(null); const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+/* Cameras out of use: the time of the last photo of each. They are not on the live screens; their photos stay in Drive and in the photos page
+   (photos.html), and a moment up to that time still shows them. A camera that works again: take its line out. */
+const CAM_OUT = { growcam1: '2026-12-25T14:58:00+02:00' };
+const camOut = (c) => !!CAM_OUT[c], camsUntil = (t) => Object.keys(CAM_OUT).filter((c) => t <= Date.parse(CAM_OUT[c]));
+const camName = (c) => camOut(c) ? c + ' (עד ' + dm(Date.parse(CAM_OUT[c])) + ')' : c;
+/** the server's answer to growphotos with only the cameras in use */
+function gpLive(j) {
+  const on = (j.cams || []).map((c, i) => [c, (j.latest || [])[i] || null]).filter((x) => !camOut(x[0])), lists = {}; Object.keys(j.lists || {}).filter((c) => !camOut(c)).forEach((c) => { lists[c] = j.lists[c]; });
+  return Object.assign({}, j, { cams: on.map((x) => x[0]), latest: on.map((x) => x[1]), lists, stitch: j.stitch && !camOut(j.stitch.a) && !camOut(j.stitch.b) ? j.stitch : null });
+}
 /** the newest photo (both cameras joined when set so) as an image URL */
 async function newestPhoto(gp) {
   const L = gp.latest || [];
@@ -436,7 +446,7 @@ function hpLists(t) {
   const days = Math.min(30, Math.max(7, Math.ceil((Date.now() - t) / DAY) + 1));
   if (!HP.p || Date.now() - HP.at > 5 * 60000 || days > HP.days) {
     HP.at = Date.now(); HP.days = days;
-    HP.p = api('action=growphotos&days=' + days + '&w=320').then((j) => {
+    HP.p = api('action=growphotos&days=' + days + '&w=320').then((j0) => { const j = gpLive(j0);
       Object.keys(j.lists || {}).forEach((d) => { j.lists[d] = j.lists[d].map((x) => ({ id: x.id, t: Date.parse(x.at) })); });
       return j;
     }).catch((e) => { HP.p = null; throw e; });

@@ -840,9 +840,11 @@ function steerChart(el, d, adv, o) {
     if (adv.say && adv.say.k === 'miss') marks.push([adv.say.at, '#ff5d6c', 'חסרה ' + hm(adv.say.at)]);
     if (o.plain) marks.length = 0;
     marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = H - B - 6 - mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (T + 18) + '" y2="' + (yb - 11) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
+    // the colour of now: green inside the target drawn on the chart, amber above it, red 3 points above it; no colour while the pot fills up or after an irrigation
+    const p2 = adv.phase === 'P2', v0 = p2 ? vn : adv.dry, col = adv.phase === 'P1' || adv.settling || v0 == null ? '#e8eef7' : { good: '#3ddc97', warn: '#f5b942', bad: '#ff5d6c' }[steerCls(v0, p2 ? tg.p2 : tg.p3)];
     const right = xn < W * 0.6;
-    s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="#ff5d6c" stroke="#0b1220" stroke-width="2"/>' +
-      '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:#ff5d6c;font-size:11.5px;font-weight:800;stroke:#0b1220;stroke-width:4px;paint-order:stroke">עכשיו ' + f1(Math.max(0, vn)) + '% מהמלא</text>';
+    s += '<circle cx="' + xn.toFixed(1) + '" cy="' + yn.toFixed(1) + '" r="5" fill="' + col + '" stroke="#0b1220" stroke-width="2"/>' +
+      '<text x="' + (xn + (right ? 8 : -8)).toFixed(1) + '" y="' + (yn + 16).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" style="fill:' + col + ';font-size:11.5px;font-weight:800;stroke:#0b1220;stroke-width:4px;paint-order:stroke">עכשיו ' + f1(Math.max(0, vn)) + '% מהמלא</text>';
   }
   // the scales: one out of the numbers, none healthy, or the two disagree – written on the chart (the monitor shows no tips)
   const outS = (d.scales || []).filter((x) => !x.used && x.pts.length), warnS = d.noScale ? '⚠ אין משקל תקין' : d.disagree ? '⚠ המשקלים לא מסכימים – לפי ' + d.disagree.keepName : outS.length ? '⚠ ' + outS.map((x) => x.name).join(', ') + ' לא בחישוב' : '';   /* two pots far apart: said by the control line above the chart, not here again */
@@ -971,6 +973,8 @@ function steerMatch(D) {
   return out;
 }
 
+/** a dryback against its target: red only when it is 3 points or more drier */
+const steerCls = (v, b) => v > b[1] + 3 ? 'bad' : v > b[1] ? 'warn' : 'good';
 /** the dryback to irrigate by – the same number on every screen: from the weight right after the last irrigation (Eldar's
     irrigations, the scale's jumps taken out), the target of the phase now, and how far below today's full weight the pot is */
 function steerNow(D) {
@@ -978,7 +982,7 @@ function steerNow(D) {
   const tg = d.tgt, b = A.phase === 'P3' || A.phase === 'P0' ? tg.p3 : tg.p2, prev = D.find((x, i) => i && x.shots.length);
   const last = d.shots.length ? d.shots[d.shots.length - 1] : prev ? prev.shots[prev.shots.length - 1] : null;
   return { A, dry: A.dry, full: d.fc ? Math.max(0, (d.fc - A.wNow) / d.fc * 100) : null, phase: A.phase, band: b, last,
-    cls: A.dry > b[1] + 3 ? 'bad' : A.dry > b[1] ? 'warn' : 'good', steps: (d.steps || []).filter((x) => !x.water).length };
+    cls: steerCls(A.dry, b), steps: (d.steps || []).filter((x) => !x.water).length };
 }
 
 /* the scales drawn on their own next to the line of the numbers: when there are two, or the one with readings is out */

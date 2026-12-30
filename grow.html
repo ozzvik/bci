@@ -375,7 +375,7 @@ async function loadAll() {
   const err = (e, had) => { $('msg').textContent = (had ? 'מוצגים הנתונים האחרונים שנשמרו · ' : '') + e.message; $('msg').className = 'msg err'; };
   await Promise.all([
     cached('grow' + days, 'action=grow&days=' + days, (j) => { G.grow = j; store.set('cycle', j.cycle); render(); }, err),
-    cached('growphotos', 'action=growphotos&days=' + Math.max(G.range, 7), (j) => renderPhotos(j), err),
+    cached('growphotos', 'action=growphotos&days=' + Math.max(G.range, 7), (j) => renderPhotos(gpLive(j)), err),
   ]);
   $('refresh').classList.remove('spin');
 }

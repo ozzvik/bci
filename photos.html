@@ -757,7 +757,7 @@ $('gCsv').onclick = () => { if (GI.res) giCsv(); };
 const CV = { s: 1, x: 0, y: 0, cut: 0.5, mode: 'side', A: null, B: null, srcA: null, srcB: null, hd: 0, ar: 4 / 3, tok: 0 };
 function cmpInit() {
   const f = store.get('cmpForm') || {}, has = (v) => [...$('cCam').options].some((o) => o.value === v);
-  $('cCam').value = f.cam && has(f.cam) ? f.cam : has('growcam1') ? 'growcam1' : S.cams[0] || '';
+  $('cCam').value = f.cam && has(f.cam) && !camLast(f.cam) ? f.cam : S.cams.find((c) => !camOut(c)) || S.cams[0] || '';
   const h = String(new Date().getHours()).padStart(2, '0') + ':00';
   $('cDateA').value = today; $('cTimeA').value = h; $('cDateB').value = dayKey(Date.now() - DAY); $('cTimeB').value = h;
   if (f.mode === 'cut') CV.mode = 'cut';
@@ -881,6 +881,13 @@ $('cMode').querySelectorAll('button').forEach((b) => b.onclick = () => {
 });
 window.addEventListener('resize', () => { if (!$('secCmp').hidden) cmpApply(); });
 
+/* a camera that is out of use has photos up to its last day only: choosing it moves the dates back to that day */
+const camLast = (v) => (v === 'join' || v === 'alt' ? S.cams.slice(0, 2) : [v]).filter(camOut).map((c) => CAM_OUT[c]).sort()[0] || null;
+document.addEventListener('change', (e) => {
+  const at = e.target.matches && e.target.matches('select.cam') && camLast(e.target.value); if (!at) return; const day = dayKey(Date.parse(at));
+  ({ aCam: ['aDate'], tCam: ['tFrom', 'tTo'], gCam: ['gFrom', 'gTo'], cCam: ['cDateA', 'cDateB'] }[e.target.id] || []).forEach((id) => { if ($(id).value > day) $(id).value = day; });
+}, true);
+
 /* ---------- live: today's photo follows the newest one, and the readings are read again (every minute) ---------- */
 async function live() {
   if (document.hidden || $('secAt').hidden || !$('aLive').checked || $('aDate').value !== dayKey(Date.now())) return;
@@ -909,14 +916,16 @@ async function init() {
     const devs = (pl.devices || []).filter((d) => /cam/i.test(d)).sort();
     S.st = gp.stitch || (devs.length > 1 ? { a: devs[0], b: devs[1], dx: 0, dy: 0.75, s: 1, r: 0 } : null);
     S.cams = S.st ? [S.st.a, S.st.b].concat(devs.filter((d) => d !== S.st.a && d !== S.st.b)) : (devs.length ? devs : gp.cams || []);
-    const opts = (S.st && S.cams[1] ? '<option value="join">שתי המצלמות מחוברות</option>' : '') + S.cams.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+    // the cameras in use first; one that is out of use, and the two joined when one of them is, at the end (their old photos)
+    const joinO = S.st && S.cams[1] ? '<option value="join">שתי המצלמות מחוברות</option>' : '', old = !!camLast('join'), opt = (c) => '<option value="' + esc(c) + '">' + esc(camName(c)) + '</option>';
+    const opts = (old ? '' : joinO) + S.cams.filter((c) => !camOut(c)).concat(S.cams.filter(camOut)).map(opt).join('') + (old ? joinO : '');
     document.querySelectorAll('select.cam').forEach((s) => { s.innerHTML = opts; });
     cmpInit();
     // the time-lapse only: the two cameras one after the other (every few frames the picture switches camera)
     if (S.cams[1]) $('tCam').insertAdjacentHTML('beforeend', '<option value="alt">שתי המצלמות לסירוגין</option>');
     $('tCam').onchange = () => { $('tAltL').style.display = $('tCam').value === 'alt' ? '' : 'none'; store.set('tlAlt', { cam: $('tCam').value, n: $('tAltN').value }); };
     $('tAltN').onchange = $('tCam').onchange;
-    (() => { const a = store.get('tlAlt'); if (a && [...$('tCam').options].some((o) => o.value === a.cam)) { $('tCam').value = a.cam; $('tAltN').value = a.n || '5'; } $('tCam').onchange(); })();
+    (() => { const a = store.get('tlAlt'); if (a && !camLast(a.cam) && [...$('tCam').options].some((o) => o.value === a.cam)) { $('tCam').value = a.cam; $('tAltN').value = a.n || '5'; } $('tCam').onchange(); })();
     // opened from a room page: photos.html?tl=1&cam=&from=&to=&h0=&h1= → straight to the time-lapse of that range
     const q = new URLSearchParams(location.search);
     if (q.get('tl')) {

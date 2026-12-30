@@ -24,6 +24,7 @@
   .ph { display: grid; grid-template-columns: 1fr 1fr; gap: 1vw; min-height: 0; }
   .ph .p { position: relative; background: #000; border-radius: 1.2vh; overflow: hidden; min-height: 0; border: 1px solid #1c2636; }
   .ph .p img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ph:has(#c1[hidden]) { grid-template-columns: 1fr !important; } .ph:has(#c1[hidden]) .p img { object-fit: contain; }   /* one camera: the whole width, nothing cut */
   .ph .p .cap { position: absolute; inset-inline: 0; bottom: 0; padding: 3vh 1vw .8vh; background: linear-gradient(transparent, rgba(0,0,0,.8)); font-size: 1.9vh; display: flex; gap: 1vw; }
   .ph .p .cap .old { color: #ffb020; font-weight: 700; }
   .ph .p .em { position: absolute; inset: 0; display: grid; place-items: center; color: #6f819c; font-size: 2.2vh; }
@@ -325,7 +326,7 @@ function pvData() {
   box.scrollTop = top;
 }
 async function photos() {
-  try { const j = await api('action=growphotos&days=1&w=1280'); M.gp = j; PV.sm = {}; showPhotos(j); Object.keys(j.lists || {}).forEach((c) => pvList(c, j.lists[c].map((x) => ({ id: x.id, t: Date.parse(x.at) })))); if (PV.el) PV.cams.forEach(pvPack); try { store.set('monPhotos', { at: Date.now(), j: { cams: j.cams, latest: (j.latest || []).slice(0, 2) } }); } catch (e) {} } catch (e) {}
+  try { const j = gpLive(await api('action=growphotos&days=1&w=1280')); M.gp = j; PV.sm = {}; showPhotos(j); Object.keys(j.lists || {}).forEach((c) => pvList(c, j.lists[c].map((x) => ({ id: x.id, t: Date.parse(x.at) })))); if (PV.el) PV.cams.forEach(pvPack); try { store.set('monPhotos', { at: Date.now(), j: { cams: j.cams, latest: (j.latest || []).slice(0, 2) } }); } catch (e) {} } catch (e) {}
 }
 /* the screen opens at once with the numbers it showed last time (kept in this screen, up to 12 h old), then everything comes in
    together and each part is drawn as soon as it arrives – nothing waits for anything else */
@@ -338,7 +339,7 @@ function lightPick() {
 }
 function snapSave() { try { store.set('monSnap', { at: Date.now(), IRR, SD: { pw: SD.pw, subs: SD.subs }, M: { st: M.st, grow: M.grow, ev: M.ev, fills: M.fills, sey: M.sey, hb: M.hb, sw: M.sw, lour: M.lour, lsey: M.lsey, co2: M.co2 } }); } catch (e) {} }
 function snapRestore() {
-  try { const p = store.get('monPhotos'); if (p && Date.now() - p.at < 12 * 3600000) showPhotos(p.j); } catch (e) {}
+  try { const p = store.get('monPhotos'); if (p && Date.now() - p.at < 12 * 3600000) showPhotos(gpLive(p.j)); } catch (e) {}
   try { const s = store.get('monSnap'); if (!s || Date.now() - s.at > 12 * 3600000) return; Object.assign(M, s.M); if (s.IRR) IRR = s.IRR; SD.pw = s.SD.pw; SD.subs = s.SD.subs;
     lightPick(); steer(); draw(); drawSteer(); $('up').textContent = 'נתונים מ-' + hm(s.at) + ' · מתעדכן…'; } catch (e) {}
 }
