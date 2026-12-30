@@ -601,6 +601,24 @@ function steerGo(D, A) {
     min = Math.round(Math.max(min, Math.min(min * 1.5, (rd * every / 60 + sink.to / (k + 1)) * F / 100 / e / P.flow)) * 12) / 12; }
   return { part: 'P2', at, min: min, n: k + 1, every, last: k ? Math.min(A.lastAt, at + k * every * M) : at, p2: null };
 }
+/* ---------- when the drain starts, by the weight (Oz 30.12) ----------
+   Water starts to run out of the pot in the shot that brings it back to full. Known: the first shot of today after which the pot was within `near` % of full.
+   Not yet: from how dry it was after the last shot that settled (before the first one: now), each shot adds the part of its water that a dry pot really kept on
+   the last days (steerUptake), less the drying in between. Its water: as the last shot of today, before it the plan's. It is the pot on the scale, not the room.
+   { t, done } or null = no weight, or it does not get full in the irrigations that are left */
+const STEER_RUN = { near: 1, more: 2 };
+function steerRunoff(D, A) {
+  const d = D && D[0], M = 60000; if (!d || !A || A.none || d.noScale || !(A.fc > 0) || A.now > d.L1) return null;
+  const S = d.shots, aft = steerAfter(d, A.fc), hit = aft.find((x) => x[1] <= STEER_RUN.near); if (hit) return { t: hit[0], done: true };
+  if (A.rd == null || A.now - A.nowT > 20 * M) return null;
+  const b = aft[aft.length - 1], w0 = !b && S.length ? midOf((d.pts || []).filter((p) => p.t >= S[0] - 20 * M && p.t < S[0] - M).map((p) => p.w)) : A.wNow; if (!b && w0 == null) return null;
+  let dry = b ? b[1] : Math.max(0, (A.fc - w0) / A.fc * 100), t = b ? b[0] : S.length ? S[0] : A.now;
+  const g = A.go, L = S.map((x, i) => [x, (d.ml || [])[i]]).filter((x) => !b || x[0] > b[0]), last = S[S.length - 1], ml = S.length && (d.ml || [])[S.length - 1] || (g && g.min ? g.min * steerFlow() : 0), run = (p, more) => { for (let i = 0; i < p.n + (more || 0); i++) L.push([p.at + i * p.every * M, ml || p.min * steerFlow()]); };
+  if (g && g.part === 'plan') { if (g.day === d.L0) { run(g); run(g.p2); } } else if (g) run(g, g.part === 'P1' ? STEER_RUN.more : 0); else if (A.phase === 'P1' && last) run({ at: Math.max(A.now, last + STEER_PLAN.gap * M), n: 1, every: STEER_PLAN.gap }, STEER_RUN.more);
+  const F = steerPot(D, A), e = steerUptake(D, A).p1;
+  for (const [at, m] of L) { if (!(m > 0)) return null; dry += A.rd * Math.max(0, at - t) / 3600000 - m * e / F * 100; t = at; if (dry <= STEER_RUN.near) return { t, done: false }; }
+  return null;
+}
 /** the same numbers as [label, value] pairs; time = with the hour (when the line does not say it already). min null = no plan yet to take a length from */
 function steerCells(A, time) {
   const g = A && A.go; if (!g) return [];
@@ -650,6 +668,7 @@ function steerAdvice(D) { const A = steerAdviceOf(D); if (!A) return A;
   if (A.apart) A.tips.unshift('<span style="color:var(--amber)"><b>⚠ העציצים רחוקים זה מזה</b>: ' + esc(steerApartText(A.apart)) + '. לבדוק טפטפת ומשקל</span>');
   A.go = steerGo(D, A); A.check = steerCheck(D, A);
   if (A.go && A.check.block.length) { A.go = null; A.nextAt = null; A.due = false; }   // wrong numbers are not shown on any screen
+  A.run = steerRunoff(D, A);
   A.say = steerSuggest(D, A); if (A.check.block.length && !(A.say && A.say.k === 'miss')) A.say = { k: 'block', lvl: 'warn', text: 'ההמלצה נחסמה, להשקות לפי שיקול דעתך', cells: [], num: '', why: A.check.block.join(' · '), at: null };
   const d = D[0], c = (d.off || []).slice(-1)[0];
   if (A.say && A.say.k !== 'plan' && c && !(d.shots[d.shots.length - 1] > c)) A.say.why += (A.say.why ? ' · ' : '') + hm(c) + ' בוטלה';   // until the next real one
@@ -839,7 +858,9 @@ function steerChart(el, d, adv, o) {
     if (adv.phase !== 'P3' && !(adv.say && adv.say.k === 'end')) marks.push([end, '#e879f9', 'אחרונה ' + hm(end)]);
     if (adv.say && adv.say.k === 'miss') marks.push([adv.say.at, '#ff5d6c', 'חסרה ' + hm(adv.say.at)]);
     if (o.plain) marks.length = 0;
-    marks.forEach(([t, col, lab], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = H - B - 6 - mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (T + 18) + '" y2="' + (yb - 11) + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="6 3"/><rect x="' + (x - 34).toFixed(1) + '" y="' + (yb - 11) + '" width="68" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
+    // when the drain starts by the weight (Oz 30.12), on the monitor too: measured or expected, not a suggestion. Dashed = expected, whole = the pot got full
+    const ro = adv.run; if (ro) marks.push([ro.t, STEER_WCOL, (ro.done ? 'נקז מ-' : 'נקז צפוי ') + hm(ro.t), ro.done]);
+    marks.forEach(([t, col, lab, whole], mi) => { if (t < t0 || t > t1) return; const x = X(t), yb = H - B - 6 - mi * 19; s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (T + 18) + '" y2="' + (yb - 11) + '" stroke="' + col + '" stroke-width="1.5"' + (whole ? '' : ' stroke-dasharray="6 3"') + '/><rect x="' + (x - (lab.length > 12 ? 41 : 34)).toFixed(1) + '" y="' + (yb - 11) + '" width="' + (lab.length > 12 ? 82 : 68) + '" height="15" rx="4" fill="' + col + '"/><text x="' + x.toFixed(1) + '" y="' + yb + '" text-anchor="middle" style="fill:#0b1220;font-size:10px;font-weight:800">' + lab + '</text>'; });
     // the colour of now: green inside the target drawn on the chart, amber above it, red 3 points above it; no colour while the pot fills up or after an irrigation
     const p2 = adv.phase === 'P2', v0 = p2 ? vn : adv.dry, col = adv.phase === 'P1' || adv.settling || v0 == null ? '#e8eef7' : { good: '#3ddc97', warn: '#f5b942', bad: '#ff5d6c' }[steerCls(v0, p2 ? tg.p2 : tg.p3)];
     const right = xn < W * 0.6;
