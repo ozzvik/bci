@@ -99,7 +99,12 @@ const midOf = (a) => { a = a.filter((v) => v != null && isFinite(v)).sort((x, y)
    · temperature: no air temperature at all (neither the station's nor the room's Seymour) – named: no compensation.
    · the scales disagree: both healthy, and the day (or night) drying speed of one is 2× the other's or more – not averaged (Oz
      19.12): the quieter scale of that day (the lower noise) alone; the warning names the one left out, both speeds and both noises. */
-const STEER_OK = { stale: 15, noise: 0.6, noiseWarn: 0.25, steps: 3, rise: 0.4, cover: 0.6, ratio: 2 };
+const STEER_OK = { stale: 15, noise: 0.6, noiseWarn: 0.25, steps: 3, rise: 0.4, cover: 0.6, ratio: 3 };
+/* how much of the room each scale stands for (Oz 30.12). Pot 1: table 4, the west end by the standing dehumidifiers. Pot 2: table 10, the east end; the ceiling dehumidifiers
+   are over all of the room, and the air in the middle is nearer to the east (VPD 1.08-1.32 there, 1.51 at pot 1). A third for the west is an estimate, not measured */
+const STEER_ROOM = { 'M5-grow': 1, 'M5-scale2': 2 };
+/** the mean of L by how much each scale stands for; dev(x) = its scale, a scale that is not in the list = 1 */
+const steerMean = (L, val, dev) => { let a = 0, n = 0; L.forEach((x) => { const w = STEER_ROOM[dev(x)] || 1; a += w * val(x); n += w; }); return a / n; };
 const steerScaleName = (dev) => (typeof SCALES !== 'undefined' && (SCALES.find((x) => x[0] === dev) || [])[1]) || dev;
 /* the room's air temperature (Seymour) for the readings of a scale that has none of its own: the nearest reading 10 min away at most,
    moved by the usual difference between the station's own sensor and Seymour (when the scale has its own sensor at other times) */
@@ -179,8 +184,8 @@ function steerJoin(runs, sets, days, S) {
   const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   keys.forEach((b) => {
     const now = runs.map((r, i) => { const p = bins[i].get(b); if (p) seen[i] = p; return p; }), t0 = Math.round(mean(now.filter(Boolean).map((p) => p.t))), k = dayOf(t0), lev = [];
-    let any = false; runs.forEach((r, i) => { if (!sets[k].includes(r)) return; const p = now[i] || (seen[i] && t0 - seen[i].t <= 15 * 60000 ? seen[i] : null); if (!p) return; if (now[i]) any = true; lev.push(part[i](p.w, k)); });
-    if (any) out.push({ t: t0, w: Kv * mean(lev), hasT: true });
+    let any = false; runs.forEach((r, i) => { if (!sets[k].includes(r)) return; const p = now[i] || (seen[i] && t0 - seen[i].t <= 15 * 60000 ? seen[i] : null); if (!p) return; if (now[i]) any = true; lev.push([part[i](p.w, k), r.dev]); });
+    if (any) out.push({ t: t0, w: Kv * steerMean(lev, (x) => x[0], (x) => x[1]), hasT: true });
   });
   return out;
 }
@@ -230,7 +235,9 @@ function steerDaysOf(events, points, nDays, subs) { const D = steerDaysReal(stee
    from = the first day left out; full = its weight when full, before that (g; 25-26.12: 3,641-3,650). Back = after `n` irrigations in a row, 45 min apart at least, it settled
    at `part` of that or more: a pot watered by hand whose dripper is still clogged dries about 3% between two irrigations and does not pass. It joins the numbers from the
    next day on, so they do not jump within a day. While it is out, a rise with no irrigation is water poured by hand, not a jump of the scale. To take a scale out: a line here */
-const STEER_OUT = { 'M5-grow': { from: '2026-12-28T00:00:00+02:00', skip: '2026-12-27T00:00:00+02:00', full: 3640, part: 0.97, n: 3, hold: true, why: 'בבדיקה אחרי כיול ב-28.12, לא בחישוב' } };
+const STEER_OUT = {};
+/* a scale that was moved or calibrated: its older readings are of another scale, and are not read at all (Oz 29.12: pot 1 lifted, the bolts tightened; back in the numbers 30.12) */
+const STEER_SINCE = { 'M5-grow': '2026-12-29T13:20:00+02:00' };
 /** when the pot was full again (the time of the shot), or null. P = its readings as they came */
 function steerBack(o, P, S) {
   if (o.hold) return null;   // hold = never back by itself (Oz 29.12: calibrated 28.12, `full` is of the old scale): only by a change of this line
@@ -244,7 +251,7 @@ function steerDaysReal(events, points, nDays, subs) {
   const c = (R.grow && R.grow.cycle) || store.get('cycle') || {}, dev = c.scale || 'M5-grow', dev2 = c.scale2 || (dev === STEER_EC.dev ? '' : STEER_EC.dev);
   const S = (events || []).filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => Date.parse(e.at)).sort((a, b) => a - b);
   const ml = steerMl(events), fl = IRR.flow || {}, fac = fl.scale > 0 && fl.avg > 0 ? fl.scale / fl.avg : 1;   // fac: the drippers of the main scale's pot against a regular pot's
-  const runs = [dev, dev2].filter(Boolean).map((d) => { const pr = steerPrep(d, points, c, subs); const o = STEER_OUT[d], back = o ? steerBack(o, pr.P, S) : null; return pr.P.length ? Object.assign(steerOne(pr.P, S, subs, nDays, c, (t) => (ml.get(t) || 0) * (d === dev ? fac : 1), o ? [Date.parse(o.from), back || Infinity] : null), { out: o ? { why: o.why, from: Date.parse(o.skip || o.from), back } : null, dev: d, fac: d === dev ? fac : 1, name: steerScaleName(d), tc: pr.tc, air: pr.air }) : null; }).filter(Boolean);
+  const runs = [dev, dev2].filter(Boolean).map((d) => { const pr = steerPrep(d, STEER_SINCE[d] ? (points || []).filter((p) => p.device !== d || Date.parse(p.at) >= Date.parse(STEER_SINCE[d])) : points, c, subs); const o = STEER_OUT[d], back = o ? steerBack(o, pr.P, S) : null; return pr.P.length ? Object.assign(steerOne(pr.P, S, subs, nDays, c, (t) => (ml.get(t) || 0) * (d === dev ? fac : 1), o ? [Date.parse(o.from), back || Infinity] : null), { out: o ? { why: o.why, from: Date.parse(o.skip || o.from), back } : null, dev: d, fac: d === dev ? fac : 1, name: steerScaleName(d), tc: pr.tc, air: pr.air }) : null; }).filter(Boolean);
   if (!runs.length) return steerOne([], S, subs, nDays, c).days;
   runs.forEach((r) => { steerDrains(r); r.health = steerHealth(r, S);
     if (r.out) r.days.forEach((d, k) => { if (d.N0 > r.out.from && !(r.out.back && d.L0 > r.out.back)) { r.health[k].ok = false; r.health[k].why.unshift(r.out.why); } }); });
@@ -252,7 +259,7 @@ function steerDaysReal(events, points, nDays, subs) {
   const fresh = runs.filter((r) => !r.health[0].stale);
   if (fresh.length) runs.forEach((r) => { const h = r.health[0]; if (h.stale && h.ok) { h.ok = false; h.why.push('אין קריאה מאז ' + (h.last ? hm(h.last) : '—')); } });
   const days0 = runs[0].days, has = (r, k) => (r.days[k].pts || []).length > 0, okOf = (k) => runs.filter((r) => r.health[k].ok && has(r, k));
-  // the scales disagree: both healthy, and one dries 2× as fast as the other or more (the day, else the night). Then they are not
+  // the scales disagree: both healthy, and one dries 3× as fast as the other or more (it was 2×; Oz 30.12: pot 1 stands on the west side by the row of dehumidifiers, pot 2 at the east wall: 2.2× there is real) (the day, else the night). Then they are not
   // averaged (Oz 19.12): the quieter scale that day (the lower noise) carries the numbers alone; the other one is named
   const noiseOf = (r, k) => r.health[k].noise == null ? Infinity : r.health[k].noise;
   const dis = days0.map((d, k) => { const ok = okOf(k); if (ok.length < 2) return null;
@@ -270,7 +277,7 @@ function steerDaysReal(events, points, nDays, subs) {
     D.scales = runs.map((r) => { const x = r.days[k], f = x.fc || midOf(r.days.map((y) => y.fc)), h = r.health[k];
       return { dev: r.dev, name: r.name, out: r.out, ok: h.ok, why: h.why, warn: h.warn, noise: h.noise, used: D.used.includes(r.dev), full: f, rateDay: x.rateDay, rateNight: x.rateNight, p2: x.p2, p3: x.p3, steps: x.steps || [], tc: r.tc, wat: x.wat || [], share: r.share,
         pts: f ? (x.pts || []).map((p) => [p.t, (f - p.w) / f * 100, p.w]) : [] }; });
-    D.wat = steerWatJoin(runs.filter((r) => D.used.includes(r.dev)).map((r) => r.days[k].wat || []));
+    D.wat = steerWatJoin(runs.filter((r) => D.used.includes(r.dev)).map((r) => (r.days[k].wat || []).map((x) => Object.assign({ dev: r.dev }, x))));
     if (!base) D.steps = [].concat(...D.scales.filter((s) => s.used).map((s) => s.steps.map((x) => Object.assign({ dev: s.dev }, x))));
     if (dis[k]) D.disagree = dis[k];
   });
@@ -294,7 +301,7 @@ function steerDrains(r) {
 /** the same shot on the scales in the numbers: their mean */
 function steerWatJoin(L) {
   const m = new Map(); L.forEach((a) => a.forEach((x) => m.set(x.t, (m.get(x.t) || []).concat(x))));
-  return [...m].sort((a, b) => a[0] - b[0]).map(([t, v]) => { const f = (k) => v.reduce((a, x) => a + x[k], 0) / v.length; return { t, ml: f('ml'), kept: f('kept'), drain: f('drain'), raw: f('raw'), dry: f('dry') }; });
+  return [...m].sort((a, b) => a[0] - b[0]).map(([t, v]) => { const f = (k) => steerMean(v, (x) => x[k], (x) => x.dev); return { t, ml: f('ml'), kept: f('kept'), drain: f('drain'), raw: f('raw'), dry: f('dry') }; });
 }
 /** the drain of a day (or of some of its shots): { ml, pct (of the water that came in), n, avg }; null = not measured.
     avg = the % of an average pot: the whole water of the line per pot (raw), less what the scale pots kept – as if it dries like them */
@@ -510,7 +517,7 @@ function steerGuard(D) {
 }
 const steerDrainWant = () => STEER_PLAN.opts.includes(+IRR.drain) ? +IRR.drain : STEER_PLAN.drain;   // kept on the server with the irrigation settings: the same on every screen
 /* the full weight of the pots for the length: the middle of the last 3 days that ended, so it does not move within the day */
-const steerPot = (D, A) => { const f = (d) => { const u = (d.scales || []).filter((x) => x.used && x.full > 0); return u.length ? u.reduce((a, x) => a + x.full, 0) / u.length : null; }, k = A.now < D[0].L1 ? 1 : 0; return midOf(D.slice(k, k + 3).map(f)) || f(D[0]) || A.fc; };
+const steerPot = (D, A) => { const f = (d) => { const u = (d.scales || []).filter((x) => x.used && x.full > 0); return u.length ? steerMean(u, (x) => x.full, (x) => x.dev) : null; }, k = A.now < D[0].L1 ? 1 : 0; return midOf(D.slice(k, k + 3).map(f)) || f(D[0]) || A.fc; };
 const steerFlow = () => IRR.flow && +IRR.flow.avg > 0 ? +IRR.flow.avg : STEER_PLAN.flow;   // ml a minute of a dripper
 /** { day, p1: {at, n, every, ml, min}, p2: {…, dry}, total (ml a pot), drain (%), night (%), ec } of the next whole day: today until its first shot, then tomorrow; null = not measured.
     keep = the part of the water of P1 / P2 that stays. now = true: the numbers of today itself while it runs, from how dry the pots were before its first shot */
@@ -664,7 +671,7 @@ function steerSayHtml(A) {
     '<div class="w"><span>' + (s.why ? s.why + ' · ' : '') + 'עודכן ' + hm(A.nowT) + '</span></div>' + (s.k === 'block' ? '' : steerCheckHtml(A)) + '</div>';
 }
 function steerAdvice(D) { const A = steerAdviceOf(D); if (!A) return A;
-  A.sink = A.none ? null : steerSink(D, A); A.apart = A.none || A.phase === 'P1' ? null : steerApart(D[0]);
+  A.sink = A.none ? null : steerSink(D, A); A.apart = A.none || A.phase !== 'P2' ? null : steerApart(D[0]);
   if (A.apart) A.tips.unshift('<span style="color:var(--amber)"><b>⚠ העציצים רחוקים זה מזה</b>: ' + esc(steerApartText(A.apart)) + '. לבדוק טפטפת ומשקל</span>');
   A.go = steerGo(D, A); A.check = steerCheck(D, A);
   if (A.go && A.check.block.length) { A.go = null; A.nextAt = null; A.due = false; }   // wrong numbers are not shown on any screen
@@ -884,7 +891,7 @@ function steerChart(el, d, adv, o) {
 const STEER_SUB_ML = 4500;
 /** { ml, pt } of a dryback of pct % on the day d; null when there is no full weight */
 function steerWater(d, pct) {
-  const u = ((d && d.scales) || []).filter((x) => x.used && x.full > 0), full = u.length ? u.reduce((a, x) => a + x.full, 0) / u.length : d && d.fc;
+  const u = ((d && d.scales) || []).filter((x) => x.used && x.full > 0), full = u.length ? steerMean(u, (x) => x.full, (x) => x.dev) : d && d.fc;
   if (pct == null || !isFinite(pct) || !(full > 0)) return null;
   const ml = pct / 100 * full; return { ml, pt: ml / STEER_SUB_ML * 100 };
 }
@@ -1010,7 +1017,7 @@ function steerNow(D) {
 const STEER_SCOL = ['#93c5fd', '#fdba74'];
 function steerEach(d) { const L = d.scales || []; return L.length > 1 || L.some((x) => !x.used) ? L.map((x, i) => Object.assign({ col: STEER_SCOL[i % 2] }, x)).filter((x) => x.pts.length) : []; }
 /* the name of the thick line: the scale it is, or the mean of the scales in the numbers */
-function steerMainName(d) { const u = (d.scales || []).filter((x) => x.used); return u.length > 1 ? 'ממוצע ' + u.map((x) => x.name).join(' + ') : u.length ? u[0].name : (d.scales || []).length ? 'משקל (לא תקין)' : 'משקל 1'; }
+function steerMainName(d) { const u = (d.scales || []).filter((x) => x.used); return u.length > 1 ? 'ממוצע ' + u.map((x) => x.name + (STEER_ROOM[x.dev] ? ' ' + Math.round(100 * STEER_ROOM[x.dev] / u.reduce((a, y) => a + (STEER_ROOM[y.dev] || 1), 0)) + '%' : '')).join(' + ') : u.length ? u[0].name : (d.scales || []).length ? 'משקל (לא תקין)' : 'משקל 1'; }
 /* the drain EC inside the hours of the chart, a line for each side that has any */
 const STEER_WCOL = '#38bdf8';   /* the drain of each shot, from the scale */
 const STEER_DCOL = { S: '#fb923c', N: '#22d3ee' };
