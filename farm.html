@@ -55,6 +55,13 @@
   .rf { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; } .rf > b { font-size: calc(13.5px * var(--fs, 1)); } .rf details { margin-top: 5px; font-size: calc(12.5px * var(--fs, 1)); } .rf summary { color: var(--muted); cursor: pointer; padding: 5px 0; } .rf td { padding: 3px 6px; white-space: normal; overflow-wrap: anywhere; }
  .mt { display: grid; grid-template-columns: 1fr 66px 84px; gap: 5px; margin-bottom: 5px; } .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .acts .btn { flex: 1 1 88px; justify-content: center; }
   .bulk { position: sticky; top: calc(62px + env(safe-area-inset-top)); z-index: 8; background: var(--card); border: 1px solid var(--accent); border-radius: 12px; padding: 9px 12px; margin-bottom: 10px; font-size: calc(14px * var(--fs, 1)); } .bulk .acts { margin-top: 8px; } .bulk label, .pick { display: flex; gap: 8px; align-items: center; } .bulk input[type=checkbox], .pick input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); } .pick { padding: 0 0 9px; font-size: calc(13px * var(--fs, 1)); color: var(--muted); } .rc.on { outline: 2px solid var(--accent); } .bulk .fd { grid-template-columns: 1fr 1fr; }
+  .ck .res { font-weight: 700; font-size: calc(15px * var(--fs, 1)); margin-top: 8px; } .ck .res.match { color: var(--green); } .ck .res.gap { color: var(--red); } .ck .res.unknown, .ck .res.unchecked { color: var(--muted); } .ck.bad { border-color: var(--red); }
+  .cnt { display: flex; gap: 8px; align-items: center; margin-top: 9px; } .cnt input { width: 110px; font-size: 20px !important; font-weight: 700; text-align: center; } .ck input, .ck select { font: inherit; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; min-width: 0; } .ck .wide { width: 100%; margin-top: 8px; } .ck .btn.on { background: var(--accent); border-color: var(--accent); color: #fff; } .ck .chips { margin: 8px 0 0; }
+  .ck details { margin-top: 9px; } .ck summary { cursor: pointer; padding: 8px 0; font-weight: 600; font-size: calc(14px * var(--fs, 1)); } .mom { display: flex; gap: 6px; align-items: center; border-top: 1px solid var(--line); padding: 6px 0; } .mom span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: calc(14px * var(--fs, 1)); } .mom small { display: block; color: var(--muted); } .mom button { min-width: 74px; padding: 9px 6px; border-radius: 9px; border: 1px solid var(--line); background: var(--card2); font: inherit; font-size: calc(13px * var(--fs, 1)); font-weight: 600; } .mom .y { background: var(--green); border-color: var(--green); color: #fff; } .mom .x { background: var(--red); border-color: var(--red); color: #fff; }
+  .pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .pics div { position: relative; } .pics img { width: 84px; height: 84px; object-fit: cover; border-radius: 9px; display: block; } .pics button { position: absolute; top: 2px; inset-inline-end: 2px; width: 32px; height: 32px; border-radius: 50%; background: #000a; color: #fff; font-size: 16px; }
+  #t-chk b { unicode-bidi: isolate; } #rep td, #rep th { white-space: normal; vertical-align: top; } #rep img { max-width: 220px; max-height: 220px; border-radius: 8px; margin: 4px; } #rep h2 { margin-top: 18px; }
+  @media print { :root { --bg: #fff !important; --card: #fff !important; --card2: #fff !important; --ink: #000 !important; --muted: #333 !important; --line: #999 !important; --red: #b00 !important; --green: #060 !important; --amber: #850 !important; }
+    body.rep .top, body.rep .tabs, body.rep .msg, body.rep .me, body.rep main > section:not(#t-chk), body.rep .noprint { display: none !important; } body.rep .scroll { overflow: visible; } body.rep #rep { font-size: 11pt; } body.rep #rep .card { border: 0; padding: 0; box-shadow: none; } #rep tr, #rep figure { break-inside: avoid; } }
 </style>
 </head>
 <body>
@@ -99,20 +106,28 @@
       <div id="prev" style="margin-top:12px"></div></div>
     <div class="card"><h2>🕓 הייבוא האחרון</h2><div id="meta" class="small"></div></div>
   </section>
+  <section id="t-chk" hidden>
+    <div id="ckhome"><div id="ckdraft"></div><div class="card" id="ckplaces"></div><div class="card"><h2>🗂️ בקרות שנשמרו</h2><div id="cklist"></div></div></div>
+    <div id="ckwork" hidden><div id="cktop"></div><div class="cards" id="ckcards"></div><h2 style="margin:22px 0 6px;font-size:calc(17px * var(--fs, 1))">צמחים בלי אצווה</h2><p class="small muted" style="margin:0 0 8px">צמחים שנמצאים במקום, ולא ברור לאיזו אצווה הם שייכים.</p><div class="cards" id="ckstray"></div><button class="btn" id="ckadd" style="margin-top:10px">➕ הוספת שורה</button><div class="card" id="ckend" style="margin-top:18px"></div></div>
+    <div id="rep" hidden></div>
+    <input type="file" id="ckfile" accept="image/*" hidden>
+  </section>
+
   <div class="me"><span id="who"></span><button class="btn" id="out">יציאה</button><button class="btn" id="outall">ניתוק כל המכשירים</button></div>
 </main>
 </div>
 <script>
 /* The app of the farm manager. It shares the server and the look (style.css) with BCI, but not app.js: that file brings the menu of BCI.
-   The device keeps only the token of the login. The data is never kept: it is in the memory of the page, and gone at the logout. */
+   The device keeps the token and the name of the login, and a field check that is not saved yet. The rest of the data is never kept: it is in the memory of the page, and gone at the logout. */
 const API = 'https://script.google.com/macros/s/AKfycbyOsuvirg1KZs6F2uKJ0KAy2tVHMiu-_iAiulwBLsbynybTMmjjiyhK_IptGJjPOESR/exec', KEY = 'farm.token';
 const $ = (id) => document.getElementById(id), esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'עכשיו' : m < 60 ? 'לפני ' + m + ' דק׳' : m < 48 * 60 ? 'לפני ' + Math.round(m / 60) + ' שע׳' : 'לפני ' + Math.round(m / 1440) + ' ימים'; };
 const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').className = 'msg' + (bad ? ' err' : ''); };
-let TOKEN = null;
+let TOKEN = null, ME = '';
 
 /* ---------- the login: once per device ---------- */
+const setMe = (n) => { ME = n || ''; try { localStorage.setItem('farm.me', ME); } catch (e) {} }, meKept = () => { try { return localStorage.getItem('farm.me') || ''; } catch (e) { return ''; } };
 const kept = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
 /** every call is a POST with the token in its body, never in the address */
 async function post(action, o, tries) {
@@ -122,31 +137,33 @@ async function post(action, o, tries) {
     try { j = r && JSON.parse(await r.text()); } catch (e) { if (a === 1) throw new Error('השרת החזיר שגיאה – נסה שוב'); }
   }
   if (mine !== TOKEN) throw new Error('');   // logged out, or another manager, while the answer was on its way
-  if (j.ok) return j; if (j.login) lockUp(j.error); throw new Error(j.login ? '' : j.error || 'הבקשה נכשלה');
+  if (j.ok) return j; if (j.login) lockUp(j.error); throw Object.assign(new Error(j.login ? '' : j.error || 'הבקשה נכשלה'), { j });
 }
 /** out: the token and everything that was read go, and only the login is left */
 function lockUp(why) {
-  TOKEN = null; try { localStorage.removeItem(KEY); } catch (e) {} D = Q = CHECKED = STK = SCHK = null; SV++; OPEN = {}; SEL = {}; PF = {}; PD = {}; PEND = ASK = null; ['bulk', 'bulk2', 'bulk3'].forEach((k) => { $(k).hidden = true; $(k).textContent = ''; }); $('delbox').hidden = true; VER++; QV++; $('donebox').hidden = $('noisebox').hidden = $('riobox').hidden = true; $('app').hidden = true; $('gate').hidden = false;
+  clearCk(); ME = ''; TOKEN = null; try { localStorage.removeItem(KEY); localStorage.removeItem('farm.me'); } catch (e) {} D = Q = CHECKED = STK = SCHK = null; SV++; OPEN = {}; SEL = {}; PF = {}; PD = {}; PEND = ASK = null; ['bulk', 'bulk2', 'bulk3'].forEach((k) => { $(k).hidden = true; $(k).textContent = ''; }); $('delbox').hidden = true; VER++; QV++; $('donebox').hidden = $('noisebox').hidden = $('riobox').hidden = true; $('app').hidden = true; $('gate').hidden = false;
   ['stock', 'iform', 'sprev', 'bot', 'wait', 'enter', 'entern', 'done', 'del', 'deln', 'noise', 'list', 'cuts', 'moms', 'prev', 'meta', 'strain', 'sub', 'who'].forEach((k) => { $(k).textContent = ''; }); $('ssave').hidden = true; $('stxt').value = $('txt').value = $('q').value = $('pin').value = ''; $('save').hidden = true; say(''); $('gmsg').textContent = why || ''; $('gmsg').className = 'msg err';
 }
-function openUp(token) { TOKEN = token; $('gate').hidden = true; $('app').hidden = false; showTab('ok'); load(); loadQ(); }
+function openUp(token, name) { TOKEN = token; if (name) setMe(name); else ME = meKept(); $('gate').hidden = true; $('app').hidden = false; showTab('ok'); load(); loadQ(); }
 $('gate').onsubmit = async (e) => {
   e.preventDefault(); const name = $('name').value.trim(), pin = $('pin').value; if (!name || !pin) { $('gmsg').textContent = 'צריך שם וקוד'; return; }
   $('go').disabled = true; $('gmsg').textContent = ''; $('pin').value = '';
-  try { const j = await post('farmlogin', { name, pin }); try { localStorage.setItem(KEY, j.token); } catch (x) {} $('name').value = ''; openUp(j.token); } catch (x) { $('gmsg').textContent = x.message; }
+  try { const j = await post('farmlogin', { name, pin }); try { localStorage.setItem(KEY, j.token); } catch (x) {} $('name').value = ''; openUp(j.token, j.name); } catch (x) { $('gmsg').textContent = x.message; }
   $('go').disabled = false;
 };
-$('out').onclick = () => { post('farmlogout').catch(() => {}); lockUp(); };   // without a connection the token still leaves this device
-$('outall').onclick = async () => { if (!confirm('לנתק את כל המכשירים שלך, גם את זה?')) return; $('outall').disabled = true; try { await post('farmlogout', { all: true }); lockUp(); } catch (x) { if (TOKEN) say('לא נותקו – ' + x.message, true); } $('outall').disabled = false; };
+/** going out on purpose takes a field check that was not saved off this device, so it is asked first */
+const leave = () => { const c = CK || (ME && readCk()); if (c && !confirm('יש בקרת שטח שלא נשמרה. יציאה תמחק אותה מהמכשיר. לצאת?')) return false; return true; };
+$('out').onclick = () => { if (!leave()) return; dropCk(); post('farmlogout').catch(() => {}); lockUp(); };   // without a connection the token still leaves this device
+$('outall').onclick = async () => { if (!confirm('לנתק את כל המכשירים שלך, גם את זה?') || !leave()) return; $('outall').disabled = true; try { await post('farmlogout', { all: true }); dropCk(); lockUp(); } catch (x) { if (TOKEN) say('לא נותקו – ' + x.message, true); } $('outall').disabled = false; };
 /** a logout or another login in a second window, also when this page comes back from the browser's memory */
 const same = () => { const t = kept(); if (t === TOKEN) return; if (TOKEN) lockUp(); if (t) openUp(t); };
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) same(); }); addEventListener('pageshow', (e) => { if (e.persisted) same(); });
 
 /* ---------- the parts of the app. The first one is the home. A later part is one more line here and its <section id="t-…"> ---------- */
-const PARTS = [['ok', 'לאישור'], ['stock', 'מלאי'], ['list', 'אצוות'], ['link', 'קישור לריבוי'], ['imp', 'ייבוא']];
+const PARTS = [['ok', 'לאישור'], ['stock', 'מלאי'], ['chk', 'בקרת שטח'], ['list', 'אצוות'], ['link', 'קישור לריבוי'], ['imp', 'ייבוא']];
 $('tabs').innerHTML = PARTS.map(([k, n]) => '<button data-t="' + k + '">' + n + '</button>').join('');
 function showTab(t) { $('tabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); PARTS.forEach(([k]) => { $('t-' + k).hidden = k !== t; }); }
-$('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { say(''); showTab(b.dataset.t); if (b.dataset.t === 'stock' && !STK) loadStock(); } };
+$('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { say(''); showTab(b.dataset.t); if (b.dataset.t === 'stock' && !STK) loadStock(); if (b.dataset.t === 'chk' && !$('ckhome').hidden) loadChk(); } };
 
 const day = (s) => s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(2, 4) : '', L = (s) => '<span class="ltr">' + esc(s) + '</span>';
 const KIND = { G: 'גידול', M: 'ריבוי', P: 'אמהות', T: 'ציר זמן' }, PLACE = { DryingRoom: 'חדר ייבוש', CuringRoom: 'חדר יישון', Safe: 'כספת', F1: 'F1 · אינדור', NU: 'NU · משתלה', SI: 'SI · אינדור קטן', F8: 'F8 · אמהות', MP: 'MP · אמהות' };
@@ -535,15 +552,155 @@ async function stockIn(dry, b) {
 }
 $('stxt').oninput = () => { SCHK = null; $('ssave').hidden = true; $('sprev').textContent = ''; }; $('sprev').onchange = () => stockIn(true, $('scheck')); $('scheck').onclick = () => stockIn(true, $('scheck')); $('ssave').onclick = () => { if (SCHK) stockIn(false, $('ssave')); };
 
+/* ---------- the field check: counting what is really there against the numbers of Riosol. It never changes a batch, a link or the stock ----------
+   CK = the check in work: {key, by, place, began, items, free, meta, strains, v: {batch: {n, skip, why, text, note, moms, pics}}, fv: {strain: {name: 1 | 0}}, stray: [{id, strain, name, n, note, pics}], up: {photo: 1 = it is in Drive}, gone}.
+   Until it is saved it is kept in this device, for this manager only: the text in localStorage after every touch, the photos in IndexedDB. The key makes a repeated saving one report. */
+const CWHY = { destroyed: 'הושמד', dead: 'מת', moved: 'הועבר', record: 'טעות ברישום', missing: 'לא נמצא', other: 'אחר' }, CPICS = 3;
+let CK = null, CH = null, CR = null, CV = 0, CPIC = null, CURL = {};
+const newId = (a) => a + [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join(''), ckKey = () => 'farm.check.' + ME, cplace = (k) => KIND[k] || (k === '?' ? 'בלי חדר ידוע' : place(k));
+const localDay = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }, stamp = (t) => { const d = new Date(t); return day(localDay(t)) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+/** kept after every touch, at once: the page may be closed the next second */
+function keepCk() { if (!CK) return; try { localStorage.setItem(ckKey(), JSON.stringify(CK)); } catch (e) { say('אין מקום במכשיר: העבודה לא נשמרת אם הדף ייסגר', true); } }
+function readCk() { try { const o = JSON.parse(localStorage.getItem(ckKey())); return o && o.key && o.by === ME ? o : null; } catch (e) { return null; } }
+function idb(mode, fn) { return new Promise((ok, no) => { const q = indexedDB.open('farm-check', 1); q.onupgradeneeded = () => q.result.createObjectStore('pics'); q.onerror = () => no(q.error); q.onsuccess = () => { const t = q.result.transaction('pics', mode), r = fn(t.objectStore('pics')); t.oncomplete = () => { q.result.close(); ok(r && r.result); }; t.onerror = t.onabort = () => { q.result.close(); no(t.error); }; }; }); }
+const ckPics = (c) => Object.values(c.v).concat(c.stray).flatMap((x) => x.pics || []);
+function dropCk() { const c = CK || (ME && readCk()); if (c) ckPics(c).forEach((p) => { idb('readwrite', (s) => s.delete(p)).catch(() => {}); }); try { localStorage.removeItem(ckKey()); } catch (e) {} CK = null; }
+/** out of the page's memory. What is not saved yet stays in the device when the login has ended by itself */
+function clearCk() { CK = CH = CR = CPIC = null; CV++; Object.values(CURL).forEach((u) => URL.revokeObjectURL(u)); CURL = {}; document.body.classList.remove('rep'); ['ckdraft', 'ckplaces', 'cklist', 'cktop', 'ckcards', 'ckstray', 'ckend', 'rep'].forEach((k) => { $(k).textContent = ''; }); view('home'); }
+function view(v) { $('ckhome').hidden = v !== 'home'; $('ckwork').hidden = v !== 'work'; $('rep').hidden = v !== 'rep'; document.body.classList.toggle('rep', v === 'rep'); }
+const count = (v) => v && v.n !== '' && v.n != null ? Number(v.n) : null, whole0 = (n) => Number.isInteger(n) && n >= 0 && n <= 100000;
+const result = (x, v) => { const n = count(v); return n === null || !whole0(n) ? 'unchecked' : x.reg === null ? 'unknown' : n === x.reg ? 'match' : 'gap'; }, sign = (n) => '<bdi dir="ltr">' + (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n)) + '</bdi>';
+const RES = { match: 'תואם ✓', gap: 'פער', unknown: 'נספר, אין מספר ב-Riosol', unchecked: 'לא נבדק' };
+/** the day of the import of every table that is used here, with a warning when it is not of that day */
+const imports = (meta, on) => Object.keys(meta).map((s) => { const m = meta[s], t = m.at, old = !t || localDay(t) !== on, part = t && m.rows < m.open; return '<div class="ln' + (old ? ' warn' : '') + '">ייבוא ' + KIND[s] + ' מ-Riosol: <b>' + (t ? L(stamp(t)) : 'עוד לא היה') + '</b>' + (t && old ? ' <span>⚠ לא מיום הבקרה</span>' : '') + '</div>' + (part ? '<div class="ln warn">⚠ <span>שורות בייבוא האחרון:</span> <b>' + m.rows + '</b>, <span>אצוות פתוחות:</span> <b>' + m.open + '</b>. <span>חלק מהמספרים הם מייבוא ישן יותר.</span></div>' : ''); }).join('');
+
+function drawHome() {
+  const c = CK; $('ckdraft').innerHTML = c ? '<div class="card" style="border-color:var(--accent);margin-bottom:14px"><h2>בקרה שלא נשמרה</h2><p class="small">' + '<b>' + esc(cplace(c.place)) + '</b> · <span>התחילה ב-</span>' + L(stamp(c.began)) + '</p><div class="acts"><button class="btn primary" data-c="go">המשך</button><button class="btn" data-c="drop">מחיקה</button></div></div>' : '';
+  const b = (p) => '<button class="btn" data-place="' + esc(p.k) + '">' + esc(cplace(p.k)) + ' <span class="muted">' + p.n + '</span></button>', P = CH ? CH.places : [], group = (t, A) => '<p class="small muted" style="margin:10px 0 6px">' + t + '</p><div class="links">' + A.map(b).join('') + '</div>';
+  $('ckplaces').hidden = !!c; $('ckplaces').innerHTML = '<h2>🔎 בקרת שטח חדשה</h2><p class="small muted" style="margin:0">סופרים את הצמחים במקום, ומשווים למה שרשום ב-Riosol. המספר ליד כל מקום הוא מספר האצוות הפתוחות.</p>' + (CH ? group('לפי שלב', P.filter((p) => p.stage)) + group('לפי חדר', P.filter((p) => !p.stage)) : '<p class="muted small">טוען…</p>');
+  $('cklist').innerHTML = !CH ? '<p class="muted small">טוען…</p>' : CH.list.map((h) => '<div class="lk"><div class="w"><b>' + L(h.id) + '</b> · ' + esc(cplace(h.place)) + '<div class="muted small">' + L(stamp(h.at)) + ' · <bdi>' + esc(h.by) + '</bdi></div><div class="small">' + sumLine(h.sum) + '</div></div><button class="btn" data-rep="' + esc(h.id) + '">דוח</button></div>').join('') || '<p class="muted small">עוד לא נשמרה בקרה</p>';
+}
+const sumLine = (s) => [[s.match, 'תואמות'], [s.gap, 'פערים'], [s.unknown, 'בלי מספר ב-Riosol'], [s.unchecked, 'לא נבדקו'], [s.stray, 'שורות בלי אצווה']].filter((x) => x[0]).map((x) => '<span>' + x[1] + '</span> <b>' + x[0] + '</b>').join(' · ');
+async function loadChk() { const v = ++CV; if (!CK && ME) CK = readCk(); drawHome(); try { const j = await post('farmchecks', {}, 3); if (v !== CV) return; CH = j; if (ME !== j.me) setMe(j.me); if (!CK) CK = readCk(); drawHome(); } catch (e) { if (v === CV && TOKEN) { say('לא נטען – ' + e.message, true); if (!CH) $('ckplaces').innerHTML = $('cklist').innerHTML = '<p class="muted small">לא נטען</p>'; } } }
+
+/* ---------- the work ---------- */
+const picBox = (o) => '<div class="pics">' + (o.pics || []).map((p) => '<div><img data-pic="' + p + '" alt="תמונה"><button data-c="unpic" data-p="' + p + '" aria-label="הסרת התמונה">✕</button></div>').join('') + '</div>' + ((o.pics || []).length < CPICS ? '<button class="btn" data-c="pic" style="margin-top:8px">📷 תמונה</button>' : '');
+const momRows = (A, m) => A.map((x) => { const v = m && m[x.k]; return '<div class="mom" data-m="' + esc(x.k) + '"><span>' + L(x.name) + (x.cut ? '<small>' + fmt(x.cut) + ' ייחורים · ' + L(day(x.last)) + '</small>' : '') + '</span><button data-v="1" class="' + (v === 1 ? 'y' : '') + '" aria-pressed="' + (v === 1) + '">נמצא</button><button data-v="0" class="' + (v === 0 ? 'x' : '') + '" aria-pressed="' + (v === 0) + '">לא נמצא</button></div>'; }).join('');
+const momSum = (A, m) => { const n = (v) => A.filter((x) => m && m[x.k] === v).length; return '<span>' + n(1) + ' נמצאו</span> · <span>' + n(0) + ' לא נמצאו</span> · <span>' + (A.length - n(1) - n(0)) + ' לא סומנו</span>'; };
+/** the part of a card that changes while a number is typed: the input itself is never drawn again under the finger */
+function resBox(x) {
+  const v = CK.v[x.code] || {}, r = result(x, v), n = count(v), bad = n !== null && !whole0(n);
+  return '<div class="res ' + (bad ? 'gap' : v.skip || n !== null ? r : '') + '" role="status">' + (bad ? 'המספר לא תקין' : r === 'gap' ? 'פער: ' + sign(n - x.reg) : v.skip || n !== null ? RES[r] : '') + '</div>' + (r === 'gap' ? '<div class="chips" role="group" aria-label="סיבה">' + Object.keys(CWHY).map((k) => '<button data-why="' + k + '" class="' + (v.why === k ? 'on' : '') + '" aria-pressed="' + (v.why === k) + '">' + CWHY[k] + '</button>').join('') + '</div>' + (v.why === 'other' ? '<input class="wide" data-f="text" maxlength="200" placeholder="מה הסיבה?" aria-label="מה הסיבה?" value="' + esc(v.text || '') + '">' : '') : '');
+}
+function ckCard(x) {
+  const v = CK.v[x.code] || {}; return '<div class="rc ck" data-code="' + esc(x.code) + '"><h3 style="margin-top:0">' + L(x.code) + '<span class="tag">' + L(x.strain) + (x.name ? ' <bdi>' + esc(x.name) + '</bdi>' : '') + '</span>' + (x.room && x.room !== CK.place ? '<span class="tag room">' + esc(place(x.room)) + '</span>' : '') + '</h3><div class="ln">' + (x.reg === null ? 'מספר הצמחים <b>לא ידוע ב-Riosol</b>' : 'רשומים ב-Riosol: <b style="font-size:calc(17px * var(--fs, 1))">' + fmt(x.reg) + '</b>') + '</div>' +
+    '<div class="cnt"><label for="n-' + esc(x.code) + '">נספרו</label><input id="n-' + esc(x.code) + '" data-f="n" inputmode="numeric" autocomplete="off" maxlength="6" value="' + esc(v.n == null ? '' : v.n) + '"' + (v.skip ? ' disabled' : '') + '><button class="btn' + (v.skip ? ' on' : '') + '" data-c="skip" aria-pressed="' + !!v.skip + '">לא נבדק</button></div><div class="rb">' + resBox(x) + '</div>' +
+    (x.moms ? x.moms.length ? '<details data-d="' + esc(x.code) + '"><summary>אמהות מקושרות (' + x.moms.length + ') <div class="ln msum">' + momSum(x.moms, v.moms) + '</div></summary>' + momRows(x.moms, v.moms) + '</details>' : '<div class="ln">אין אמהות מקושרות לאצווה הזאת</div>' : '') +
+    '<input class="wide" data-f="note" maxlength="500" placeholder="הערה" aria-label="הערה" value="' + esc(v.note || '') + '">' + picBox(v) + '</div>';
+}
+const freeCard = (f) => '<div class="rc ck" data-free="' + esc(f.strain) + '"><h3 style="margin-top:0">' + L(f.strain) + (f.name ? ' <bdi>' + esc(f.name) + '</bdi>' : '') + '</h3><details data-d="free-' + esc(f.strain) + '"><summary>אמהות בלי קישור לאצווה (' + f.moms.length + ') <div class="ln msum">' + momSum(f.moms, CK.fv[f.strain]) + '</div></summary><p class="small muted" style="margin:0 0 6px">אלה כל השמות של הזן ב-BCI בלי קישור. חלקם יכולים להיות ייחורים ולא אמהות.</p>' + momRows(f.moms, CK.fv[f.strain]) + '</details></div>';
+const strayCard = (o) => '<div class="rc ck" data-stray="' + o.id + '"><div class="cnt" style="margin-top:0"><select data-f="strain" aria-label="זן" style="flex:1"><option value="">זן לא ידוע</option>' + CK.strains.map(([k, n]) => '<option value="' + k + '"' + (o.strain === k ? ' selected' : '') + '>' + k + ' ' + esc(n) + '</option>').join('') + '</select><button class="btn" data-c="unstray" aria-label="מחיקת השורה">✕</button></div><input class="wide" data-f="name" maxlength="80" placeholder="השם על העציץ" aria-label="השם על העציץ" value="' + esc(o.name) + '"><div class="cnt"><label for="s-' + o.id + '">כמה צמחים</label><input id="s-' + o.id + '" data-f="n" inputmode="numeric" autocomplete="off" maxlength="6" value="' + esc(o.n) + '"></div><input class="wide" data-f="note" maxlength="500" placeholder="הערה" aria-label="הערה" value="' + esc(o.note) + '">' + picBox(o) + '</div>';
+function tally() { const t = { match: 0, gap: 0, unknown: 0, unchecked: 0, stray: CK.stray.length }; CK.items.forEach((x) => { t[result(x, CK.v[x.code])]++; }); return t; }
+function drawTop() {
+  const n = CK.items.length, t = tally(); $('cktop').innerHTML = '<div class="card" style="margin-bottom:12px"><h2>🔎 ' + esc(cplace(CK.place)) + '</h2>' + imports(CK.meta, localDay(Date.now())) + (n ? '<div class="ln">נספרו <b>' + (n - t.unchecked) + ' / ' + n + '</b> אצוות</div>' : '<p class="small muted" style="margin:6px 0 0">אין כאן אצוות פתוחות ב-Riosol. אם יש כאן צמחים, מוסיפים אותם כצמחים בלי אצווה.</p>') + CK.gone.map((g) => '<div class="ln warn">' + L(g.code) + ' <span>כבר לא ברשימה של המקום הזה.</span>' + (g.n ? ' <span>נספרו:</span> <b>' + esc(g.n) + '</b>' : '') + (g.note ? ' <span>הערה:</span> <bdi>' + esc(g.note) + '</bdi>' : '') + (g.mark != null ? ' <span>סומנה:</span> ' + (g.mark ? 'נמצא' : 'לא נמצא') : '') + (g.pics ? ' <span>תמונות שהוסרו:</span> <b>' + g.pics + '</b>' : '') + '</div>').join('') + '<div class="acts"><button class="btn" data-c="home">יציאה, להמשיך אחר כך</button></div></div>';
+}
+function drawEnd(ask) {
+  const t = tally(); $('ckend').innerHTML = ask ? '<h2>לשמור את הבקרה?</h2><p class="small">' + (sumLine(t) || '') + '</p>' + (t.unchecked ? '<p class="small warn">אצווה בלי ספירה תישמר כ"לא נבדק", ולא כתואמת.</p>' : '') + '<p class="small muted">אחרי השמירה אי אפשר לשנות. תיקון הוא בקרה חדשה.</p><div class="acts"><button class="btn primary" data-c="save">שמירה</button><button class="btn" data-c="noend">חזרה לספירה</button></div>' : '<div class="acts" style="margin:0"><button class="btn primary" data-c="end">סיום הבקרה</button></div>';
+}
+function drawStray() { $('ckstray').innerHTML = CK.stray.map(strayCard).join(''); showPics(); }
+function drawWork() {
+  const open = [...$('ckcards').querySelectorAll('details[open]')].map((d) => d.dataset.d), last = {}; CK.items.forEach((x) => { if (x.stage === 'P') last[x.strain] = x.code; });
+  $('ckcards').innerHTML = CK.items.map((x) => ckCard(x) + (last[x.strain] === x.code ? CK.free.filter((f) => f.strain === x.strain).map(freeCard).join('') : '')).join(''); $('ckcards').querySelectorAll('details').forEach((d) => { d.open = open.includes(d.dataset.d); }); drawTop(); drawStray(); drawEnd(); view('work');
+}
+const redraw = (x) => { const c = $('ckcards').querySelector('[data-code="' + CSS.escape(x.code) + '"]'), d = c.querySelector('details'), o = d && d.open; c.outerHTML = ckCard(x); if (o) $('ckcards').querySelector('[data-code="' + CSS.escape(x.code) + '"] details').open = true; showPics(); };
+/** the photos of this device, from its own store */
+function showPics() { $('ckwork').querySelectorAll('img[data-pic]').forEach(async (i) => { const p = i.dataset.pic; try { if (!CURL[p]) { const b = await idb('readonly', (s) => s.get(p)); if (!CURL[p] && b) CURL[p] = URL.createObjectURL(new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })); } if (CURL[p]) i.src = CURL[p]; } catch (e) {} }); }
+async function startCk(k, b) {
+  b.disabled = true; say('טוען…'); const v = ++CV;
+  try { const j = await post('farmcheckopen', { place: k }, 3); if (v !== CV) return; setMe(j.me); if ((CK = readCk())) { drawHome(); b.disabled = false; return say('יש כבר בקרה שלא נשמרה. לסיים או למחוק אותה קודם', true); }   /* begun in another window */
+    CK = { key: newId('c'), by: j.me, place: j.place, began: new Date().toISOString(), items: j.items, free: j.free, meta: j.meta, strains: j.strains, v: {}, fv: {}, stray: [], up: {}, gone: [] }; say(''); keepCk(); $('ckcards').textContent = ''; drawWork(); scrollTo(0, 0); } catch (e) { if (TOKEN) say('לא נטען – ' + e.message, true); }
+  b.disabled = false;
+}
+/** Riosol was imported, or a mother was linked, in the middle: the new list comes in, and what was done stays. A mark goes with its mother to where she is now. What has no place any more is told, not dropped in silence */
+async function freshCk() {
+  const c = CK, j = await post('farmcheckopen', { place: c.place }, 3); if (CK !== c) return; const in_ = {}, M = {}, put = (A) => { const o = {}; A.forEach((m) => { if (m.k in M) { o[m.k] = M[m.k]; used[m.k] = 1; } }); return Object.keys(o).length ? o : null; }, used = {}, name = {};
+  c.items.forEach((x) => (x.moms || []).forEach((m) => { name[m.k] = m.name; })); c.free.forEach((f) => f.moms.forEach((m) => { name[m.k] = m.name; })); Object.values(c.v).forEach((v) => { Object.assign(M, v.moms); delete v.moms; }); Object.values(c.fv).forEach((o) => Object.assign(M, o));
+  c.items = j.items; c.free = j.free; c.meta = j.meta; c.strains = j.strains; c.fv = {}; j.items.forEach((x) => { in_[x.code] = x; const o = put(x.moms || []); if (o) (c.v[x.code] = c.v[x.code] || {}).moms = o; }); j.free.forEach((f) => { const o = put(f.moms); if (o) c.fv[f.strain] = o; });
+  Object.keys(c.v).forEach((k) => { const v = c.v[k], x = in_[k], P = v.pics || []; if (x) { if (result(x, v) !== 'gap') { delete v.why; delete v.text; } return; } if (count(v) !== null || v.note || P.length) c.gone.push({ code: k, n: v.n, note: v.note, pics: P.length }); P.forEach((p) => { idb('readwrite', (s) => s.delete(p)).catch(() => {}); }); delete c.v[k]; });
+  Object.keys(M).forEach((k) => { if (!used[k]) c.gone.push({ code: name[k] || k, mark: M[k] }); }); keepCk(); drawWork();
+}
+/** what is missing before it can be saved: the card that is wrong, or null */
+function wrong() {
+  for (const x of CK.items) { const v = CK.v[x.code] || {}, n = count(v), c = $('ckcards').querySelector('[data-code="' + CSS.escape(x.code) + '"]'); if (n !== null && !whole0(n)) return [c, 'המספר לא תקין']; if (result(x, v) === 'gap' && (!v.why || (v.why === 'other' && !String(v.text || '').trim()))) return [c, 'צריך סיבה לפער']; }
+  for (const o of CK.stray) { const n = count(o); if (n === null || !whole0(n) || !n) return [$('ckstray').querySelector('[data-stray="' + o.id + '"]'), 'צריך לכתוב כמה צמחים']; }
+  return tally().unchecked === CK.items.length && !CK.stray.length && !Object.values(CK.v).some((v) => v.moms && Object.keys(v.moms).length) && !Object.keys(CK.fv).length ? [$('ckend'), 'עוד לא נבדק כלום'] : null;
+}
+async function saveCk() {
+  const c = CK, B = [...$('ckwork').querySelectorAll('button, input, select')].filter((x) => !x.disabled), free = () => B.forEach((x) => { x.disabled = false; }); B.forEach((x) => { x.disabled = true; });   // nothing changes while it is on its way
+  try {
+    const P = ckPics(c).filter((p) => !c.up[p]); for (let i = 0; i < P.length; i++) { say('שולח תמונה ' + (i + 1) + ' מתוך ' + P.length + '…'); const img = await idb('readonly', (s) => s.get(P[i])); if (!img) { free(); return say('תמונה אחת לא נמצאה במכשיר. להסיר אותה ולצלם שוב', true); } await post('farmcheckpic', { key: c.key, pid: P[i], img }, 2); c.up[P[i]] = 1; keepCk(); }
+    say('שומר…'); const rows = {}; Object.keys(c.v).forEach((k) => { const v = c.v[k]; rows[k] = { n: count(v), skip: !!v.skip, why: v.why, text: v.text, note: v.note, moms: v.moms, pics: v.pics }; });
+    const j = await post('farmchecksave', { key: c.key, place: c.place, began: c.began, seen: Object.fromEntries(c.items.map((x) => [x.code, x.reg])), rows, free: c.fv, stray: c.stray.map((o) => ({ strain: o.strain, name: o.name, n: count(o), note: o.note, pics: o.pics })) }, 2); if (CK !== c) return; free();
+    if (j.differs) { c.key = newId('c'); c.up = {}; keepCk(); drawEnd(); return say('הבקרה כבר נשמרה קודם כ-' + j.head.id + ', בלי השינויים שנעשו אחר כך. כדי לשמור אותם, לסיים שוב: זו תהיה בקרה חדשה', true); }
+    dropCk(); CH = null; say('הבקרה נשמרה ✓'); report(j); loadChk();
+  } catch (e) {
+    if (CK !== c) return; free(); const j = e.j || {}; if (j.pics) { j.pics.forEach((p) => { delete c.up[p]; }); keepCk(); }
+    if (j.stale) { try { await freshCk(); say('הנתונים מ-Riosol התעדכנו באמצע הבקרה: ' + j.changed.join(', ') + '. לעבור על המספרים ולסיים שוב', true); scrollTo(0, 0); } catch (x) { if (TOKEN) say('לא נשמר – ' + x.message, true); } return; }
+    if (TOKEN) say('לא נשמר, העבודה שמורה במכשיר – ' + e.message, true);
+  }
+}
+/** what a touch belongs to: a batch, or a line without a batch */
+const target = (e) => { const c = e.target.closest('.ck'); if (!c || !CK) return null; const o = c.dataset.stray ? CK.stray.find((x) => x.id === c.dataset.stray) : null, x = c.dataset.code ? CK.items.find((i) => i.code === c.dataset.code) : null; return { c, x, o: o || (x ? CK.v[x.code] || (CK.v[x.code] = {}) : null) }; };
+$('ckwork').oninput = (e) => {
+  const f = e.target.dataset.f, t = f && target(e); if (!t || !t.o) return; t.c.classList.remove('bad'); t.o[f] = f === 'n' ? e.target.value.trim() : e.target.value;
+  if (f === 'n' && t.x) { if (result(t.x, t.o) !== 'gap') { delete t.o.why; delete t.o.text; } t.c.querySelector('.rb').innerHTML = resBox(t.x); drawTop(); } if (f === 'n') drawEnd(); keepCk();
+};
+$('ckwork').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b || !CK) return; const a = b.dataset.c, t = target(e);
+  if (a === 'home') { say(''); view('home'); drawHome(); return; } if (a === 'noend') return drawEnd(); if (a === 'save') return saveCk();
+  if (a === 'end') { const w = wrong(); if (!w) { say(''); return drawEnd(true); } say(w[1], true); w[0].classList.add('bad'); w[0].scrollIntoView({ block: 'center' }); return; }
+  if (b.id === 'ckadd') { const o = { id: newId('s'), strain: '', name: '', n: '', note: '' }; CK.stray.push(o); keepCk(); $('ckstray').insertAdjacentHTML('beforeend', strayCard(o)); return drawEnd(); }
+  const m = b.closest('.mom'); if (m) { const s = t.c.dataset.free, M = s ? CK.fv[s] || (CK.fv[s] = {}) : t.o.moms || (t.o.moms = {}), k = m.dataset.m, v = Number(b.dataset.v), A = s ? CK.free.find((f) => f.strain === s).moms : t.x.moms; if (M[k] === v) delete M[k]; else M[k] = v; if (s && !Object.keys(M).length) delete CK.fv[s]; keepCk(); m.outerHTML = momRows([A.find((x) => x.k === k)], M); t.c.querySelector('.msum').innerHTML = momSum(A, M); return; }
+  if (!t || !t.o) return; if (b.dataset.why) { t.o.why = t.o.why === b.dataset.why ? '' : b.dataset.why; if (t.o.why !== 'other') delete t.o.text; t.c.classList.remove('bad'); t.c.querySelector('.rb').innerHTML = resBox(t.x); return keepCk(); }
+  if (a === 'skip') { if (!t.o.skip && count(t.o) !== null && !confirm('למחוק את הספירה ולסמן שלא נבדק?')) return; t.o.skip = !t.o.skip; if (t.o.skip) { t.o.n = ''; delete t.o.why; delete t.o.text; } keepCk(); redraw(t.x); drawTop(); return drawEnd(); }
+  if (a === 'unstray') { if ((t.o.n || t.o.name || t.o.note || (t.o.pics || []).length) && !confirm('למחוק את השורה?')) return; (t.o.pics || []).forEach((p) => { idb('readwrite', (s) => s.delete(p)).catch(() => {}); }); CK.stray = CK.stray.filter((x) => x !== t.o); keepCk(); drawStray(); return drawEnd(); }
+  if (a === 'pic') { CPIC = { c: CK, t }; $('ckfile').value = ''; return $('ckfile').click(); }
+  if (a === 'unpic') { if (!confirm('להסיר את התמונה?')) return; const p = b.dataset.p; t.o.pics = t.o.pics.filter((x) => x !== p); keepCk(); idb('readwrite', (s) => s.delete(p)).catch(() => {}); if (t.x) redraw(t.x); else drawStray(); }
+};
+/** a photo is made smaller, kept in the device, and only then written in its line */
+$('ckfile').onchange = async () => {
+  const f = $('ckfile').files[0], w = CPIC; CPIC = null; if (!f || !w || CK !== w.c) return; const u = URL.createObjectURL(f);
+  try {
+    const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error('הקובץ הוא לא תמונה')); im.src = u; }); const s = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const p = newId('p'), b64 = c.toDataURL('image/jpeg', 0.78).split(',')[1]; await idb('readwrite', (st) => st.put(b64, p)); const o = w.t.x ? CK === w.c && CK.v[w.t.x.code] : w.t.o; if (CK !== w.c || !o || (o.pics || []).length >= CPICS) return; (o.pics = o.pics || []).push(p); keepCk(); if (w.t.x) redraw(w.t.x); else drawStray();
+  } catch (e) { say('התמונה לא נשמרה – ' + (e && e.message || ''), true); } finally { URL.revokeObjectURL(u); }
+};
+$('ckhome').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.place) return startCk(b.dataset.place, b); if (b.dataset.rep) return openRep(b.dataset.rep, b); if (b.dataset.c === 'go') { say(''); $('ckcards').textContent = ''; drawWork(); scrollTo(0, 0); } if (b.dataset.c === 'drop' && confirm('למחוק את הבקרה שלא נשמרה, עם התמונות שלה?')) { dropCk(); drawHome(); } };
+
+/* ---------- the report: on the screen, and on paper by the printing of the browser ---------- */
+async function openRep(id, b) { b.disabled = true; say('טוען…'); const v = ++CV; try { const j = await post('farmcheckget', { id }, 3); if (v === CV) { say(''); report(j); } } catch (e) { if (TOKEN) say('לא נטען – ' + e.message, true); } b.disabled = false; }
+function report(j) {
+  const h = j.head, s = h.sum, of = (k) => j.lines.filter((x) => x.kind === k), B = of('batch'), un = B.filter((x) => x.res === 'unchecked'), did = B.filter((x) => x.res !== 'unchecked'), kv = (k, v) => '<div class="ln">' + k + ': <b>' + v + '</b></div>', str = (x) => (x.strain ? L(x.strain) + (x.name ? ' <bdi>' + esc(x.name) + '</bdi>' : '') : 'זן לא ידוע'), table = (H, R) => '<div class="scroll"><table><tr>' + H.map((x) => '<th>' + x + '</th>').join('') + '</tr>' + R.map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</table></div>', names = (A, v) => A.filter((m) => m[1] === v).map((m) => L(m[0])).join(', ');
+  const mom = (x, t) => '<h3 style="margin:12px 0 4px">' + t + '</h3>' + [[1, 'נמצאו'], [0, 'לא נמצאו'], [null, 'לא סומנו']].map(([v, n]) => { const A = x.moms.filter((m) => m[1] === v); return A.length ? '<div class="ln">' + n + ' (' + A.length + '): <b>' + names(x.moms, v) + '</b></div>' : ''; }).join(''), M = B.filter((x) => (x.moms || []).length), F = of('mothers'), pics = j.lines.filter((x) => (x.pics || []).length), note = (x) => '<bdi>' + esc(x.note || '') + '</bdi>';
+  CR = h.id; $('rep').innerHTML = '<div class="acts noprint" style="margin:0 0 12px"><button class="btn primary" data-r="print">🖨 הדפסה / PDF</button><button class="btn" data-r="back">חזרה</button></div><div class="card"><h2 style="margin-top:0">דוח בקרת שטח ' + L(h.id) + '</h2><p class="small muted" style="margin:0 0 6px">צמחים במקום מול הרישום ב-Riosol. ראיה למבדק פנימי לפי נוהל 151.</p>' + kv('תאריך', L(stamp(h.at))) + (h.began ? kv('הבקרה התחילה', L(stamp(h.began))) : '') + kv('מי בדק', '<bdi>' + esc(h.by) + '</bdi>') + kv('מקום', esc(cplace(h.place))) + imports(h.meta, h.day) +
+    '<h2>סיכום</h2>' + kv('אצוות פתוחות במקום', s.batches) + kv('תואמות', s.match) + kv('עם פער', s.gap) + kv('נספרו, ואין להן מספר ב-Riosol', s.unknown) + kv('לא נבדקו', s.unchecked) + (s.match + s.gap ? '<div class="ln">באצוות שהושוו: <span>רשומים</span> <b>' + fmt(s.reg) + '</b>, <span>נספרו</span> <b>' + fmt(s.counted) + '</b></div>' : '') + kv('צמחים בלי אצווה', fmt(s.plants)) + (s.found + s.lost ? '<div class="ln">שמות אמהות מקושרות: <b>' + s.found + '</b> <span>נמצאו</span>, <b>' + s.lost + '</b> <span>לא נמצאו</span>, <b>' + s.unmarked + '</b> <span>לא סומנו</span></div>' : '') +
+    (did.length ? '<h2>אצוות שנספרו</h2>' + table(['אצווה', 'זן', 'רשומים', 'נספרו', 'פער', 'תוצאה', 'הערה'], did.map((x) => [L(x.code), str(x), x.reg === null ? 'לא ידוע' : fmt(x.reg), fmt(x.n), x.res === 'gap' ? '<b>' + sign(x.gap) + '</b>' : x.res === 'match' ? '0' : '—', x.res === 'gap' ? CWHY[x.why] + (x.text ? ': <bdi>' + esc(x.text) + '</bdi>' : '') : RES[x.res], note(x)])) : '') + (un.length ? '<h2>אצוות שלא נבדקו</h2>' + table(['אצווה', 'זן', 'רשומים', 'הערה'], un.map((x) => [L(x.code), str(x), x.reg === null ? 'לא ידוע' : fmt(x.reg), note(x)])) : '') +
+    (of('stray').length ? '<h2>צמחים בלי אצווה</h2>' + table(['זן', 'השם על העציץ', 'כמה', 'הערה'], of('stray').map((x) => [str(x), '<bdi>' + esc(x.pot || '') + '</bdi>', fmt(x.n), note(x)])) : '') + (M.length || F.length ? '<h2>שמות האמהות</h2>' + M.map((x) => mom(x, L(x.code))).join('') + F.map((x) => mom(x, str(x) + ' · <span>בלי קישור לאצווה</span>')).join('') : '') +
+    (pics.length ? '<h2>תמונות</h2><p class="small muted noprint" id="reppic">התמונות נטענות. להדפיס אחרי שכולן מופיעות.</p>' + pics.map((x) => '<figure style="margin:0 0 10px"><figcaption class="small">' + (x.code ? L(x.code) : '<span>בלי אצווה</span> · ' + str(x) + ' <bdi>' + esc(x.pot || '') + '</bdi>') + '</figcaption>' + x.pics.map((p) => '<img data-rp="' + p + '" alt="תמונה">').join('') + '</figure>').join('') : '') + '</div>';
+  view('rep'); scrollTo(0, 0); repPics(h.id);
+}
+async function repPics(id) { let bad = 0; for (const i of $('rep').querySelectorAll('img[data-rp]')) { try { const j = await post('farmcheckphoto', { id, pid: i.dataset.rp }, 2); if (CR !== id) return; i.src = 'data:image/jpeg;base64,' + j.b64; } catch (e) { if (CR !== id) return; bad++; } } const m = $('reppic'); if (m) { m.hidden = !bad; if (bad) m.textContent = 'חלק מהתמונות לא נטענו. לפתוח את הדוח שוב'; } }
+$('rep').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.r === 'print') return print(); CR = null; $('rep').textContent = ''; say(''); view('home'); drawHome(); };
+
 /* ---------- start ---------- */
-function show(j) { D = j; $('who').textContent = 'מחובר: ' + j.me; const n = (s) => D.batches.filter((b) => b.stage === s && !b.closed).length; $('sub').textContent = 'גידול ' + n('G') + ' · ריבוי ' + n('M') + ' · אמהות ' + n('P'); renderList(); renderLinks(); renderMeta(); }
+function show(j) { D = j; if (ME !== j.me) setMe(j.me); $('who').textContent = 'מחובר: ' + j.me; const n = (s) => D.batches.filter((b) => b.stage === s && !b.closed).length; $('sub').textContent = 'גידול ' + n('G') + ' · ריבוי ' + n('M') + ' · אמהות ' + n('P'); renderList(); renderLinks(); renderMeta(); }
 async function load() {
   $('refresh').classList.add('spin'); if (!D) $('sub').textContent = 'טוען…'; const v = ++VER;
   // an answer that was asked for before a save, or before a newer question, is not shown
   try { const j = await post('rio', {}, 3); if (v === VER) show(j); } catch (e) { if (v === VER && TOKEN) { say((D ? 'לא התעדכן – ' : 'לא נטען – ') + e.message, true); if (!D) $('sub').textContent = ''; } }
   $('refresh').classList.remove('spin');
 }
-$('refresh').onclick = () => { load(); loadQ(); if (STK) loadStock(); }; if (kept()) openUp(kept()); else lockUp();
+$('refresh').onclick = () => { load(); loadQ(); if (STK) loadStock(); if (CH && !$('t-chk').hidden && !$('ckhome').hidden) loadChk(); }; if (kept()) openUp(kept()); else lockUp();
 </script>
 </body>
 </html>
