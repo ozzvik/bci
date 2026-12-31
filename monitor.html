@@ -125,8 +125,17 @@ document.addEventListener('click', (e) => { const k = e.target.closest && e.targ
 /* which tiles are shown: one choice for all the screens, kept on the server like the rubrics' order of a user, under the id of the screen.
    Nothing kept = all of them */
 const TILES = [['air', 'אוויר', COL.vpd, [['vpd', 'VPD'], ['temp', 'טמפרטורה'], ['rh', 'לחות'], ['co2', 'CO₂']]], ['irr', 'השקיה וייבוש', COL.irr, [['dry', 'ייבוש'], ['irr', 'השקיה אחרונה']]],
-  ['fert', 'דישון', '#9d8cff', [['ec', 'EC מילוי'], ['ph', 'pH מילוי'], ['fe', 'Fe מילוי'], ['cl', 'Cl מילוי']]], ['light', 'קרינה', '#f5c400', [['dli', 'DLI'], ['ppfd', 'PPFD']]]].map(([g, name, col, L]) => ({ g, name, col, items: L.map(([key, html]) => ({ key, html })) }));
-const SCR = { id: 'screen.monitor', p: store.get('uip.screen.monitor') || {}, n: 0, tm: null, box: null };
+  ['fert', 'דישון', '#9d8cff', [['ec', 'EC מיכל'], ['ph', 'pH מיכל'], ['fe', 'Fe מילוי'], ['cl', 'Cl מילוי']]], ['light', 'קרינה', '#f5c400', [['dli', 'DLI'], ['ppfd', 'PPFD']]]].map(([g, name, col, L]) => ({ g, name, col, items: L.map(([key, html]) => ({ key, html })) }));
+/* the tank's EC and pH were in the list of 🧩 before they became the first tiles: a screen that ticked them there has the tile on, once.
+   The same for the values over a photo */
+function tankPick(p) {
+  const K = TILES.find((x) => x.g === 'fert').items.map((i) => i.key), has = (o) => ['ec', 'ph'].filter((k, i) => ((o || {}).on || {})['st|' + TANK.dev + '|' + TANK.id + '|' + i]);
+  const off = (o) => { const on = Object.assign({}, o.on); [0, 1].forEach((i) => { delete on['st|' + TANK.dev + '|' + TANK.id + '|' + i]; }); return Object.assign({}, o, { on }); }, a = has(p), b = has(p.photo);
+  if (a.length) { p = off(p); p.hide = a.reduce((H, k) => VIS.item(H, 'fert', K, k, true), p.hide || {}); }
+  if (b.length) { const q = off(p.photo); b.forEach((k) => { q.on[k] = true; }); p = Object.assign({}, p, { photo: q }); }
+  return p;
+}
+const SCR = { id: 'screen.monitor', p: tankPick(store.get('uip.screen.monitor') || {}), n: 0, tm: null, box: null };
 const tileG = {}; TILES.forEach((x) => x.items.forEach((i) => { tileG[i.key] = x.g; }));
 /* the same tiles at the moment of a photo, and where each one comes from. The air = the average of the sensors that reported then, as on the tile */
 const airM = (k, d, unit) => ({ unit, d, load: async () => { if (!M.grow) return null; const j = await seyKeys(SEY_CLIM, SEY_REQ.air, 2), H = new Map(j.airHumidity || []), dev = mainScale();
@@ -137,9 +146,12 @@ const airM = (k, d, unit) => ({ unit, d, load: async () => { if (!M.grow) return
 const lightM = (k, d, unit) => ({ unit, d, load: async () => { if (!M.st) return null; const s = roomSt().find((x) => x.sensors && x.sensors[1] && x.last && Date.now() - Date.parse(x.last) < DAY), j = await seyKeys(SEY_CLIM, SEY_REQ.par, 2);
   return { own: s ? await stSensor(s.id, 1, 0, 2).catch(() => []) : [], sey: j.PAR || [] }; }, at: (L, t, near) => { const f = k === 'dli' ? dliAt : (P, x, n) => valueAt({}, P, x, n); return f(L.own, t, near) || f(L.sey, t, near); } });
 const fillM = (k) => Object.assign({}, METRICS[k], { lim: 4 * DAY, unit: METRICS[k].unit.replace('mS/cm', 'mS').replace('pH', '') });
+/* the tank at the time of the photo. A photo from before the tank reported has the last Eldar fill before it, under its own name; a gap later on stays empty */
+const tankM = (i, k, name) => ({ unit: i ? '' : 'mS', d: 2, load: () => stSensor(TANK.dev, TANK.id, i, 2), at: (P, t, near) => {
+  if (t >= TANK.from) return valueAt({}, P, t, near); const r = valueAt({ dots: true, lim: 4 * DAY }, (M.fills || []).map((b) => [b.t, b[k]]), t); return r && Object.assign(r, { name, src: 'אלדר' }); } });
 const FIRST = { vpd: ['ממוצע התחנה ו-Seymour', airM('vpd', 2, 'kPa')], temp: ['ממוצע התחנה ו-Seymour', airM('temp', 1, '°C')], rh: ['ממוצע התחנה ו-Seymour', airM('rh', 0, '%')], co2: ['Seymour', metricOf('sr|C|CO2')],
   dry: ['משקל 1', { unit: '%', d: 1, held: 1, load: async () => SD.D || null, at: dryAt }], irr: ['אלדר', { unit: '', d: 0, dots: true, hour: 1, held: 1, load: async () => !M.ev.length ? null : M.ev.filter((e) => IRR.progs.includes(+e.prog) && e.water > 0).map((e) => [Date.parse(e.at), 1]) }],
-  ec: ['אלדר', fillM('ec_fill'), 4], ph: ['אלדר', fillM('ph_fill'), 4], fe: ['אלדר, מהמינונים', fillM('ppm_Fe'), 4], cl: ['אלדר, מהמינונים', fillM('ppm_Cl'), 4], dli: ['החיישן שלנו, ובלעדיו Seymour', lightM('dli', 1, 'mol')], ppfd: ['החיישן שלנו, ובלעדיו Seymour', lightM('ppfd', 0, 'µmol')] };
+  ec: ['PHEC-B2', tankM(0, 'ec', 'EC מילוי')], ph: ['PHEC-B2', tankM(1, 'ph', 'pH מילוי')], fe: ['אלדר, מהמינונים', fillM('ppm_Fe'), 4], cl: ['אלדר, מהמינונים', fillM('ppm_Cl'), 4], dli: ['החיישן שלנו, ובלעדיו Seymour', lightM('dli', 1, 'mol')], ppfd: ['החיישן שלנו, ובלעדיו Seymour', lightM('ppfd', 0, 'µmol')] };
 const roomSt = () => ((M.st && M.st.stations) || []).filter((s) => !s.hidden && (!ROOM || String(s.room || '') === ROOM));
 /* the full list: the first tiles and everything else there is. first = they are on until taken off (the tiles); over a photo everything starts off */
 const pickHtml = (i) => esc(i.name) + ' <small class="muted">· ' + esc(i.src) + '</small>', photoP = () => SCR.p.photo || {};
@@ -163,7 +175,7 @@ function moreTile(it) {
 }
 function pickBtn() { $('pick').hidden = !isManager() || !!document.fullscreenElement; }
 async function pickLoad() {
-  const n = SCR.n; try { const p = (await api('action=uiprefs&user=' + SCR.id)).prefs || {}; if (n !== SCR.n || SCR.tm || JSON.stringify(p) === JSON.stringify(SCR.p)) return; SCR.p = p; store.set('uip.' + SCR.id, p); redraw(); needAll(); pvData(); pickShow(); } catch (e) {}
+  const n = SCR.n; try { const p = tankPick((await api('action=uiprefs&user=' + SCR.id)).prefs || {}); if (n !== SCR.n || SCR.tm || JSON.stringify(p) === JSON.stringify(SCR.p)) return; SCR.p = p; store.set('uip.' + SCR.id, p); redraw(); needAll(); pvData(); pickShow(); } catch (e) {}
 }
 function pickSave(p) {
   SCR.p = p; SCR.n++; store.set('uip.' + SCR.id, SCR.p); draw(); pvData(); needAll(); pickShow(); const msg = (t) => { if (SCR.box) SCR.box.querySelector('.msg').textContent = t; }; msg('שומר…');
@@ -217,10 +229,13 @@ function draw() {
   const S = steerReal(M.ev).map((e) => Date.parse(e.at)).sort((x, y) => x - y), last = S[S.length - 1], d0 = new Date().setHours(0, 0, 0, 0);
   const dn = new Set(S.filter((t) => t >= d0)).size;   // only what was measured: the suggestions and the plan are in the owner's page (Oz 26.12)
   put('irr', k2('השקיה אחרונה', last ? hm(last) : '—', '', last ? dn + ' בוצעו' : 'אין נתונים מאלדר', last ? '' : 'off', COL.irr));
-  // feeding: the last tank fill
+  // feeding: the tank now, and the last fill
   const f = M.fills[M.fills.length - 1];
-  put('ec', k2('EC מילוי', f && f.ec != null ? fmt(f.ec, 2) : '—', 'mS', f ? (f.ecRaw != null ? 'אלדר ' + fmt(f.ecRaw, 2) + ' · ' : '') + 'מחושב ' + fmt(f.ecCalc, 2) + ' · ' + hm(f.t) : '', f && f.ec != null && f.ecCalc ? (Math.abs(f.ec - f.ecCalc) > 0.3 ? 'warn' : 'good') : 'off', '#9d8cff'));
-  put('ph', k2('pH מילוי', f && f.ph != null ? fmt(f.ph, 2) : '—', '', f ? (f.reqph ? 'יעד ' + fmt(f.reqph, 1) : '') + ' · ' + dm(f.t) : '', f && f.ph != null && f.reqph ? (Math.abs(f.ph - f.reqph) > 0.5 ? 'bad' : Math.abs(f.ph - f.reqph) > 0.25 ? 'warn' : 'good') : 'off', '#e879f9'));
+  // the EC and pH of the irrigation tank now (tankTiles, as in the room page), with the last fill of Eldar under them: short, a tile of the TV has room for two lines, and in full in the tip. An old reading is grey and never replaced by Eldar's
+  const ts = ((M.st && M.st.stations) || []).find((s) => s.id === TANK.dev), T = []; R.vals = { ec_fill: f && f.ec, ph_fill: f && f.ph }; R.at = { ec_fill: f && f.t, ph_fill: f && f.t };
+  tankTiles((g, key, lab, v, unit, sub, cls) => T.push([v, M.st ? sub.replace('לא עדכני · נמדד', 'ישן').replace('נמדד ', '').replace('מילוי אלדר', 'אלדר').replace(/ \([^)]*\)$/, '') : 'טוען…', cls, '<div class="tip"><b>' + lab + '</b>' + sub.split(' · ').map((x) => '<div><span>' + x + '</span></div>').join('') + '</div></div>']), { id: TANK.dev }, ts && (ts.sensors || {})[TANK.id], true);
+  put('ec', k2('EC מיכל', T[0][0], 'mS', T[0][1], T[0][2], '#9d8cff').replace(/<\/div>$/, T[0][3]));
+  put('ph', k2('pH מיכל', T[1][0], '', T[1][1], T[1][2], '#e879f9').replace(/<\/div>$/, T[1][3]));
   // iron and chloride of the last fill, from the doses (the fertilizer calculator's tanks) – iron for the micro uptake, chloride from the calcium chloride
   const pp = (f && f.ppm) || {};
   put('fe', k2('Fe מילוי', f && pp.Fe != null ? fmt(pp.Fe, 2) : '—', 'ppm', f ? 'מחושב מהמינונים · ' + hm(f.t) : '', f && pp.Fe != null ? (pp.Fe < 1 ? 'warn' : '') : 'off', '#ff8a5b'));
@@ -330,8 +345,8 @@ async function pvPack(cam) {
 function pvData() {
   if (!PV.el || !PV.cur) return; const box = PV.el.querySelector('.pvd'), show = store.get('monOv') !== false, t = PV.cur.t, top = box.scrollTop; PV.el.querySelector('[data-ov]').classList.toggle('on', show);
   const L = show ? chosen(photoP(), false) : [], twin = (it) => /^(pw|st)\|/.test(it.key) || (!tileG[it.key] && L.some((x) => x !== it && x.name === it.name));   /* the same name from two places: say from where */
-  box.innerHTML = L.length ? L.map((it) => { const c = V[it.key] || {}, r = c.pts ? valueAt(it.M, c.pts, t) : null, w = it.M.hour ? '' : atWhen(it.M, r, t);
-    return '<div title="' + esc(it.src) + '"><span>' + esc(it.name) + (twin(it) ? ' <small>· ' + esc(it.src) + '</small>' : '') + '</span><b>' + (it.M.hour && r ? atWhen(it.M, r, t) : r ? fmt(r.v, it.M.d) + (it.M.unit ? ' <small>' + esc(it.M.unit) + '</small>' : '') : c.pts ? '—' : c.err ? '<small>לא נטען</small>' : '…') + (w ? '<i>' + w + '</i>' : '') + '</b></div>'; }).join('') : show ? '<span>לא נבחרו נתונים' + (isManager() ? ' – 🧩 מה להציג' : '') + '</span>' : '';
+  box.innerHTML = L.length ? L.map((it) => { const c = V[it.key] || {}, r = c.pts ? valueAt(it.M, c.pts, t) : null, w = it.M.hour ? '' : atWhen(r && r.src ? { dots: true } : it.M, r, t);
+    return '<div title="' + esc((r && r.src) || it.src) + '"><span>' + esc((r && r.name) || it.name) + (r && r.src ? ' <small>· ' + esc(r.src) + '</small>' : twin(it) ? ' <small>· ' + esc(it.src) + '</small>' : '') + '</span><b>' + (it.M.hour && r ? atWhen(it.M, r, t) : r ? fmt(r.v, it.M.d) + (it.M.unit ? ' <small>' + esc(it.M.unit) + '</small>' : '') : c.pts ? '—' : c.err ? '<small>לא נטען</small>' : '…') + (w ? '<i>' + w + '</i>' : '') + '</b></div>'; }).join('') : show ? '<span>לא נבחרו נתונים' + (isManager() ? ' – 🧩 מה להציג' : '') + '</span>' : '';
   box.scrollTop = top;
 }
 async function photos() {

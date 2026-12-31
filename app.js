@@ -1257,7 +1257,7 @@ METRICS.ph_fill = { name: 'pH מילוי – נמדד באלדר', unit: 'pH', c
    The irrigation parts also need steer.js, the feeding parts fert.js (metricsLoad brings them when the page has not). */
 const RM_OFF = 20;                                         // minutes without data = the station is off
 /* the irrigation tank: EC and pH of the PHEC-B2, sent by firmware/tank/tank_upload.py from the office PC as sensor 40 of the station TANK.
-   v2, v3 are only padding (the sheet keeps 4 values). ec / ph = the limits that colour the tiles – the same as in the service's config.json */
+   v2, v3 are only padding (the sheet keeps 4 values). ec / ph = the limits that colour the tiles – the same as in the service's config.json. from = its first reading (22.12.2026 06:53) */
 /* ---------- the propagation room: the targets by day after cutting (temperature + humidity are written in the settings, the VPD follows) ---------- */
 const PROP_ST = 'SEY-1d997ea0', DOME = { 'Closed': 'פרופוגטור סגור', '1 vent': 'פתח אחד פתוח', '2 vents': 'שני פתחים פתוחים', 'Lid open': 'מכסה פתוח' };
 /** a stage {from, dome, temp, rh} with what is still fine around it: ±1°, ±3% humidity, and the VPD between those corners. open = the cuttings feel the air of the room */
@@ -1275,7 +1275,7 @@ const ROOM_KIND = { prop: ['🌱', 'חדר ייחורים'], mom: ['🌿', 'חד
 const roomKind = (r) => ((store.get('roomsReg') || []).find((x) => x.id === r) || {}).type || (/^משרשה/.test(r) ? 'prop' : /^אמהות/.test(r) ? 'mom' : /^ייבוש/.test(r) ? 'dry' : '');
 /** may this person open this room? The propagation area has the cuttings and the mothers' rooms, the growing area has them all */
 const canRoom = (r) => canOpen('batch') || (canOpen('prop') && ['prop', 'mom'].includes(roomKind(r)));
-const TANK = { dev: 'TANK', id: 40, g: 'מיכל השקיה', ec: [1.0, 2.7], ph: [5.0, 6.1] };
+const TANK = { dev: 'TANK', id: 40, from: Date.parse('2026-12-22T04:53:00Z'), g: 'מיכל השקיה', ec: [1.0, 2.7], ph: [5.0, 6.1] };
 const RM_SENSOR = {
   1:  [['PPFD', 0, 'µmol', 0, 'קרינה']],
   12: [['EC', 0, 'mS/cm', 2, 'מצע ונקז', true], ['טמפ׳ מצע', 1, '°C', 1, 'מצע ונקז']],
@@ -1338,6 +1338,63 @@ async function irrData(days) {
   const [e, p] = await Promise.all([mxGet('eldar' + days, () => api('action=eldar&days=' + days)), mxGet('pw' + days, () => api('action=plantweight&days=' + days))]);
   if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
   return withNotes(await growNotes(), () => irrCalc(e.events, p.points, ((R.grow && R.grow.cycle) || {}).scale || 'M5-grow'));
+}
+/* ---------- the same irrigation in the three sources: the tank (PHEC-B2), Eldar's last fill, and Seymour at the pot and in the drain. Display only, nothing is corrected. ---------- */
+const CMP_LAG = 45, CMP_SETTLE = 15;                    // minutes: the latest a Seymour cycle comes after its shot (up to 40 seen); a fill or a transfer closer than this to the shot = the tank is still mixing
+const cmpMed = (a) => { const b = a.filter((v) => v != null && isFinite(v)).sort((x, y) => x - y), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : null; };
+/** the Seymour cycles of one side: [{t, drain: {ec, ph}, irr: {ok, ec, ph}}]. The drain is reported first and the irrigation sample of the same cycle after it (seen: north 1-4 min, south 3-18; join = the most allowed),
+    so the two are joined before they are matched: a shot that comes between them must not split them. ok = at least 0.1 L was drawn (seyRawPts) */
+function seyCycles(d, join) {
+  const pos = (v) => typeof v === 'number' && isFinite(v) && v > 0 ? v : null, ec = new Map(seyRawPts('irrigationCycleEC', d)), ph = new Map(seyRawPts('irrigationCyclePH', d)), dph = new Map(seyRawPts('runoffPH', d));
+  const L = (d.runoffCycleEC || []).filter((p) => pos(p[1])).map(([t, v]) => ({ t, drain: { t, ec: v, ph: pos(dph.get(t)) } })).sort((a, b) => a.t - b.t), out = L.slice();
+  [...new Set((d.irrigationVolume || []).concat(d.irrigationCycleEC || []).map((p) => p[0]))].sort((a, b) => a - b).forEach((t) => {
+    const e = pos(ec.get(t)), h = pos(ph.get(t)), irr = { t, ok: e != null || h != null, ec: e, ph: h }, c = L.filter((x) => x.t <= t && t - x.t <= join * 60000).pop();
+    if (c && !c.irr) c.irr = irr; else out.push({ t, irr });
+  });
+  return out.sort((a, b) => a.t - b.t);
+}
+/** each cycle goes to the latest shot before it, and a shot keeps one irrigation sample (the first; a real one before an empty one) with the drain of its own cycle.
+    Only when that cycle has none, the first drain of the shot is shown, and then there is no ratio (same = both are of one cycle) */
+function seyMatch(shots, cycles) {
+  const M = shots.map(() => ({}));
+  cycles.forEach((c) => {
+    let i = -1; shots.forEach((s, k) => { if (s.t <= c.t) i = k; }); if (i < 0 || c.t - shots[i].t > CMP_LAG * 60000) return;
+    const m = M[i]; if (c.drain && !m.first) m.first = c.drain; if (c.irr && (!m.irr || (!m.irr.ok && c.irr.ok))) { m.irr = c.irr; m.own = c.drain; }
+  });
+  return M.map((m) => ({ irr: m.irr, drain: m.own || m.first, same: !!m.own }));
+}
+/** one row per shot. tank = [[t, ec, ph]], sey = {S, N} = the raw answers of Seymour, f = the factor of Eldar's EC (from a hand measurement, as everywhere in the app) */
+function irrCompare(events, tank, sey, f, now) {
+  const EV = (events || []).map((e) => Object.assign({}, e, { t: Date.parse(e.at), prog: +e.prog })).sort((a, b) => a.t - b.t), pr = ELDAR.progs || [0, 999];
+  const shots = EV.filter((e) => IRR.progs.includes(e.prog) && e.water > 0), own = EV.filter((e) => e.prog >= pr[0] && e.prog <= pr[1] && !IRR.progs.includes(e.prog));
+  const m = { S: seyMatch(shots, seyCycles(sey.S || {}, 20)), N: seyMatch(shots, seyCycles(sey.N || {}, 6)) };
+  return shots.map((s, i) => {
+    const T = (tank || []).filter((p) => p[0] >= s.t - 15 * 60000 && p[0] <= s.t + 5 * 60000), r = { t: s.t, prog: s.prog, pend: now - s.t < CMP_LAG * 60000 };
+    r.tank = { ec: cmpMed(T.map((p) => p[1]).filter((v) => v > 0)), ph: cmpMed(T.map((p) => p[2]).filter((v) => v > 0)) };
+    const B = own.filter((e) => e.t <= s.t), k = B.map((e) => e.prog % 10 === 0 && e.water > 0).lastIndexOf(true);
+    if (k >= 0) {   // after the mixing (11), and the fill itself (10) only when there is no such reading yet
+      const L = B.slice(k), mix = L.filter((e) => e.prog % 10 === 1 && (e.ec > 0 || e.ph > 0)).pop(), x = mix || L[0];
+      r.fill = { t: L[0].t, mixed: !!mix, ec: x.ec > 0 ? x.ec * (f || 1) : null, ph: x.ph > 0 ? x.ph : null };
+      r.unsettled = L.some((e) => [0, 2, 3].includes(e.prog % 10) && s.t - e.t < CMP_SETTLE * 60000);
+    }
+    ['S', 'N'].forEach((q) => { const c = m[q][i]; r[q] = { irr: c.irr || null, drain: c.drain || null, ratio: c.irr && c.irr.ok && c.irr.ec && c.same ? c.drain.ec / c.irr.ec : null }; });
+    return r;
+  });
+}
+/** the median gaps between the sources, only of shots that have both sides, and none under 3 pairs. A shot on a tank that had not settled is left out: its readings are not of one water */
+function irrCompareSum(all) {
+  const rows = all.filter((r) => !r.unsettled);
+  const gap = (a, b) => { const o = {}; ['ec', 'ph'].forEach((k) => { const L = rows.filter((r) => a(r) && b(r) && a(r)[k] != null && b(r)[k] != null).map((r) => a(r)[k] - b(r)[k]); o[k] = L.length >= 3 ? { v: cmpMed(L), n: L.length } : null; }); return o; };
+  const tk = (r) => r.tank, sy = (q) => (r) => r[q].irr && r[q].irr.ok ? r[q].irr : null;
+  return { eldar: gap(tk, (r) => r.fill), S: gap(sy('S'), tk), N: gap(sy('N'), tk) };
+}
+async function irrCompareLoad(days) {
+  const get = (q) => seyKeys(SEY_DRAIN[q], SEY_REQ.cyc, days).catch(() => null), tk = (i) => stSensor(TANK.dev, TANK.id, i, days).catch(() => null);
+  /* two days more of Eldar, for the fill before the first irrigation of the days */
+  const [e, S, N, ec, ph] = await Promise.all([mxGet('eldar' + (days + 2), () => api('action=eldar&days=' + (days + 2))), get('S'), get('N'), tk(0), tk(1)]);
+  if (e.irr) { IRR = Object.assign({ pots: 1290, progs: [15, 16, 17] }, e.irr); store.set('irrcfg', IRR); }
+  const now = Date.now(), H = new Map(ph || []), f = (e.irr && e.irr.ecf && e.irr.ecf.f) || 1;
+  return { off: { S: !S, N: !N }, rows: irrCompare(e.events, (ec || []).map(([t, v]) => [t, v, H.get(t)]), { S, N }, f, now).filter((r) => now - r.t <= days * DAY), fail: [!S && 'Seymour דרום', !N && 'Seymour צפון', !(ec && ph) && 'המיכל'].filter(Boolean) };
 }
 METRICS.irr_ret = { name: 'נשאר במצע אחרי השקיה (משקל ÷ אלדר)', unit: '%', color: COL.w, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null && !x.unsure).map((x) => [x.t, x.ret]) };
 METRICS.irr_drain = { name: 'נקז משוער (100% פחות מה שנשאר)', unit: '%', color: COL.rh, d: 0, dots: true, load: async (d) => (await irrData(d)).filter((x) => x.ret != null && !x.unsure).map((x) => [x.t, Math.max(0, 100 - x.ret)]) };
@@ -1613,14 +1670,15 @@ function monGroups(S, keep) {
   grp('seyC', 'אקלים וקרינה · Seymour', COL.vpd, ['airTemperature', 'airHumidity', 'VPD', 'leafTemperature', 'vpdLeaf', 'PAR', 'DLI'].map((f) => sr('C', f)).concat([{ key: 'br', name: 'כחול : אדום', src: 'Seymour', M: METRICS.br }]));
   grp('seyS', 'נקז דרום · Seymour', '#d89a5b', Object.keys(SEY_RAW_D).map((f) => sr('S', f, ' דרום')));
   grp('seyN', 'נקז צפון · Seymour', '#22c3e6', Object.keys(SEY_RAW_D).map((f) => sr('N', f, ' צפון')));
-  const own = [], ec = typeof STEER_EC !== 'undefined' ? STEER_EC : { ids: [] }, scale = (id) => (SCALES.find((x) => x[0] === id) || [])[1], put = (key, name, src, M) => { if (!own.some((i) => i.key === key)) own.push({ key, name, src, M }); };
+  /* the tank's EC and pH are first tiles of the monitor, so they are not in this list a second time */
+  const own = [], ec = typeof STEER_EC !== 'undefined' ? STEER_EC : { ids: [] }, scale = (id) => (SCALES.find((x) => x[0] === id) || [])[1], put = (key, name, src, M) => { if (!key.startsWith('st|' + TANK.dev + '|' + TANK.id + '|') && !own.some((i) => i.key === key)) own.push({ key, name, src, M }); };
   const sens = (s, id, src) => { const sub = s.id === ec.dev && ec.ids.includes(+id), def = sub ? [['EC מצע ' + id, 0, 'mS', 2, '', true], ['טמפ׳ מצע ' + id, 1, '°C', 1]] : String(id) === '1' ? [['PPFD', 0, 'µmol', 0], ['LUX', 1, 'lux', 0]] : (RM_SENSOR[id] || [['מכשיר ' + id, 0, '', 2]]).map((x) => [x[0] + (x[5] ? ' ' + id : ''), x[1], x[2], x[3], '', x[5]]);
     def.forEach(([n, i, u, d, , isEc]) => { const cal = isEc && (s.cal || {})[id], M = metricOf('st|' + s.id + '|' + id + '|' + i + '|' + (cal ? 1 : 0), { n: n + ' · ' + src, u: isEc && !cal && !sub ? 'גולמי' : u, d, c: i || !isEc ? COL.temp : COL.vpd }), load = M.load;
       put('st|' + s.id + '|' + id + '|' + i, n, src, sub && !i ? Object.assign({}, M, { load: async (dd) => (await load(dd)).filter((p) => p[1] > 0.05) }) : M); }); };   /* 0 = the sensor did not answer (as on the crop-steering chart) */
   (S || []).forEach((s) => { const src = scale(s.id) || s.name || s.id, light = /^PAR/i.test(s.id);
     if (s.w != null || scale(s.id)) put('pw|' + s.id + '|w', 'משקל', src, metricOf('pw|' + s.id + '|w'));
     if (s.t != null) [['t', 'טמפרטורה'], ['h', 'לחות'], ['v', 'VPD']].forEach(([k, n]) => put('pw|' + s.id + '|' + k, n, 'תחנת ' + src, metricOf('pw|' + s.id + '|' + k)));
-    const ids = Object.keys(s.sensors || {}); (ids.length ? ids : light ? ['1'] : s.id === TANK.dev ? [String(TANK.id)] : []).sort((a, b) => a - b).forEach((id) => sens(s, id, src)); });
+    const ids = Object.keys(s.sensors || {}); (ids.length ? ids : light ? ['1'] : []).sort((a, b) => a - b).forEach((id) => sens(s, id, src)); });
   (keep || []).forEach((k) => { const p = k.split('|'), s = (S || []).find((x) => x.id === p[1]) || { id: p[1] }; if (own.some((i) => i.key === k)) return; const src = scale(p[1]) || s.name || p[1];
     if (p[0] === 'st') sens(s, p[2], src); else if (p[0] === 'pw') put(k, { w: 'משקל', t: 'טמפרטורה', h: 'לחות', v: 'VPD' }[p[2]] || k, src, metricOf(k)); });
   grp('own', 'התחנות שלנו', COL.w, own);
@@ -1666,7 +1724,9 @@ function i18nRun(D) {
     'מה להציג על התמונה': 'What to show on the photo', 'הבחירה משותפת לכל המסכים, ונפרדת מהאריחים. הערכים הם משעת הצילום.': 'One choice for all the screens, apart from the tiles. The values are from the time of the photo.', 'לא נבחרו נתונים': 'No values chosen', 'מה להציג': 'What to show', 'נתונים': 'Values', 'טוען HD': 'Loading HD', 'HD לא נטען': 'HD did not load', 'לא נטען': 'not loaded', 'אין נתון': 'no reading', 'לא מדווח': 'not reporting', 'מאז': 'since', 'הגדלת התמונה': 'Enlarge the photo', 'תמונה מוגדלת': 'Enlarged photo', 'שעת הצילום': 'Time of the photo',
     'ממוצע התחנה ו-Seymour': 'average of the station and Seymour', 'החיישן שלנו, ובלעדיו Seymour': 'our sensor, without it Seymour', 'אקלים וקרינה': 'Climate and light', 'נקז דרום': 'South drain', 'נקז צפון': 'North drain', 'התחנות שלנו': 'Our stations', 'מילוי המיכל': 'Tank fill', 'אלדר': 'Eldar', 'אלדר, מהמינונים': 'Eldar, from the doses', 'דרום': 'south', 'צפון': 'north', 'תחנת': 'station', 'משקל 1': 'Scale 1', 'משקל 2': 'Scale 2', 'קרינה שלי': 'my light sensor',
     'טמפ׳ עלה': 'Leaf temp', 'VPD עלה': 'Leaf VPD', 'כחול : אדום': 'Blue : red', 'EC נקז': 'Drain EC', 'pH נקז': 'Drain pH', 'נפח נקז': 'Drain volume', 'EC השקיה': 'Irrigation EC', 'pH השקיה': 'Irrigation pH', 'נפח השקיה': 'Irrigation volume', 'דקות השקיה': 'Irrigation minutes', 'לחות מצע': 'Substrate moisture', 'EC מי נקבוביות': 'Pore-water EC', 'EC מצע כולל': 'Substrate bulk EC', 'EC מצע': 'Substrate EC', 'טמפ׳ מצע': 'Substrate temp', 'מכשיר': 'device', 'גולמי': 'raw', 'דק׳': 'min',
-    'EC מילוי מחושב': 'Fill EC calculated', 'מילוי': 'fill', 'מיכל השקיה': 'Irrigation tank', 'EC מיכל': 'Tank EC', 'pH מיכל': 'Tank pH', 'מילוי אלדר': 'Eldar fill', 'מים בהשקיה': 'Water per irrigation', 'מים לעציץ בהשקיה': 'Water per pot, last irrigation', 'השקיות היום': 'Irrigations today', 'מים לעציץ היום': 'Water per pot today', 'נשאר במצע': 'Stayed in the substrate', 'נקז משוער': 'Estimated drain', 'מ״ל': 'ml', 'ל׳': 'L',
+    'EC מילוי מחושב': 'Fill EC calculated', 'השוואת מדידות': 'Compare readings', 'מילוי': 'fill', 'מיכל השקיה': 'Irrigation tank', 'EC מיכל': 'Tank EC', 'pH מיכל': 'Tank pH', 'ישן': 'old', 'מיכל · אלדר · Seymour – לפי השקיה': 'Tank · Eldar · Seymour – by irrigation', 'מאלדר – מילוי אחרון': 'From Eldar – last fill', 'השקיה דרום': 'Irrigation south', 'השקיה צפון': 'Irrigation north', 'נקז ÷ השקיה דרום': 'Drain ÷ irrigation south', 'נקז ÷ השקיה צפון': 'Drain ÷ irrigation north', 'לא נדגם': 'not sampled', 'עוד לא התייצב': 'not settled yet', 'לפני ערבול': 'before mixing',
+    'בכל תא EC, ומתחתיו pH. מיכל = החציון מרבע שעה לפני ההשקיה עד 5 דקות אחריה.': 'In every cell the EC, and the pH under it. Tank = the median from 15 minutes before the irrigation to 5 minutes after it.', 'עוד לא התייצב = מילוי או העברה פחות מרבע שעה לפני ההשקיה.': 'Not settled yet = a fill or a transfer less than 15 minutes before the irrigation.', 'לא נדגם = Seymour לא שאב מים (פחות מ-0.1 ליטר) או לא דיווח.': 'Not sampled = Seymour drew no water (under 0.1 liter) or did not report.', 'נקז ÷ השקיה: שניהם מ-Seymour, באותו צד.': 'Drain ÷ irrigation: both from Seymour, on the same side.',
+    'פער חציוני, 7 ימים': 'Median gap, 7 days', 'מיכל פחות אלדר': 'Tank minus Eldar', 'Seymour דרום פחות מיכל': 'Seymour south minus tank', 'Seymour צפון פחות מיכל': 'Seymour north minus tank', 'זוגות': 'pairs', 'עוד אין 3 השקיות עם קריאה מהמיכל ומהמקור השני': 'There are not yet 3 irrigations with a reading from the tank and from the other source', 'לא נטען': 'Not loaded', 'המיכל': 'the tank', 'אין השקיות מאלדר ב-3 הימים האחרונים': 'No irrigations from Eldar in the last 3 days', 'מילוי אלדר': 'Eldar fill', 'מים בהשקיה': 'Water per irrigation', 'מים לעציץ בהשקיה': 'Water per pot, last irrigation', 'השקיות היום': 'Irrigations today', 'מים לעציץ היום': 'Water per pot today', 'נשאר במצע': 'Stayed in the substrate', 'נקז משוער': 'Estimated drain', 'מ״ל': 'ml', 'ל׳': 'L',
     /* the photo compare (photos.html) */
     'השוואה': 'Compare', 'השווה': 'Compare', 'B = אותה שעה אתמול': 'B = same hour yesterday', 'B = אותה שעה לפני שבוע': 'B = same hour a week ago', 'זה לצד זה': 'Side by side', 'מחוון': 'Slider', 'בלי זום': 'No zoom',
     'הקרובה ביותר שיש (ביקשת': 'the nearest there is (you asked for', 'אין תמונה סמוך לזמן הזה': 'No photo near this time',

@@ -49,6 +49,8 @@
   @media (min-width: 900px) { body.clean .pn.on { inset-inline-start: 70px; } #pnH { inset-inline-start: 70px !important; } }
   #pnH { position: fixed; inset: 0 0 auto; z-index: 41; display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--bg2); border-bottom: 1px solid var(--line); font-size: 18px; } #pnH b { flex: 1; } body.pn-on { overflow: hidden; } #pnH .icon-btn { font: inherit; color: var(--ink); }
   body.clean #sugg .card { padding: 2px 16px; margin: 8px 0; box-shadow: none; }
+  .cmp th { white-space: normal; min-width: 52px; vertical-align: bottom; } .cmp small { display: block; color: var(--muted); font-size: 11.5px; } .cmp .uns { color: var(--amber); font-weight: 600; }
+  .cmp th:first-child, .cmp td:first-child { position: sticky; inset-inline-start: 0; background: var(--card); }
   .rm-wrap { overflow-x: auto; direction: ltr; background: #0b0f15; border: 1px solid var(--line); border-radius: 12px; padding: 6px; margin-top: 8px; } .rm-wrap svg { display: block; }
   .rm-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; } .rm-acts .btn { text-decoration: none; }
   .rm-sec { margin: 14px 2px 6px; font-weight: 800; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; } .rm-sec .btn { padding: 2px 10px; }
@@ -209,7 +211,7 @@ let UIP_T = null;
 function uipSave() { store.set('uip.' + UID, UIP); clearTimeout(UIP_T); UIP_T = setTimeout(() => apiPost({ action: 'uiprefs', user: UID, prefs: UIP }).then(() => { $('arrMsg').textContent = '✓ נשמר'; }).catch((e) => { $('arrMsg').textContent = 'נשמר רק בטלפון – ' + e.message; }), 600); }
 const KPI6 = [['vpd'], ['temp'], ['rh'], ['co2'], ['steer|dry', 'db'], ['ec_fill']], GHEAD = { 'אוויר': 'leaf', 'צמח ומשקל': 'w', 'השקיה': 'irr_day', 'מצע ונקז': 'drainS', 'קרינה': 'ppfd', 'דישון': 'ph_fill' }, GMORE = ['תקינות', 'אחר'], GICON = { 'אוויר': '🌬️', 'צמח ומשקל': '⚖️', 'השקיה': '💦', 'מיכל השקיה': '🛢️', 'מצע ונקז': '🥥', 'קרינה': '☀️', 'דישון': '🧪' };
 /* the tools of the room: [icon, name]; the key = the element that opens as a page of its own */
-const PNT = { camCard: ['📷', 'מצלמות'], dFeed: ['📋', 'כל המילויים'], dDays: ['📅', 'לפי יום'], dMap: ['🗺️', 'מפת החדר'], dEat: ['🌿', 'אכילת CO₂'], dGas: ['🧯', 'סוללת CO₂'], pnMisc: ['🔧', 'תחנות ותקינות'] };
+const PNT = { camCard: ['📷', 'מצלמות'], dFeed: ['📋', 'כל המילויים'], dCmp: ['⚖️', 'השוואת מדידות'], dDays: ['📅', 'לפי יום'], dMap: ['🗺️', 'מפת החדר'], dEat: ['🌿', 'אכילת CO₂'], dGas: ['🧯', 'סוללת CO₂'], pnMisc: ['🔧', 'תחנות ותקינות'] };
 /* one open page at a time, kept in the browser's history, so the phone's back button closes it */
 let PN = (history.state || {}).pn || null;
 function pnShow() {
@@ -411,6 +413,24 @@ async function irrTable() {
     };
   } catch (e) { box.textContent = e.message; }
 }
+/* ---------- tank, Eldar and Seymour side by side, a row per irrigation (irrCompare in app.js) ---------- */
+function cmpHtml(rows, fail, off) {   /* off = the sides of Seymour that did not load: a dash, not "not sampled" */
+  const c2 = (o, sub) => '<td class="num">' + (o && (o.ec != null || o.ph != null) ? '<b>' + fmt(o.ec, 2) + '</b><small>' + fmt(o.ph, 2) + '</small>' : '—') + (sub ? '<small>' + sub + '</small>' : '') + '</td>';
+  const no = off || {}, irr = (r, q) => { const x = r[q].irr; return no[q] ? c2() : x && x.ok ? c2(x) : '<td class="muted"><small>' + (x || !r.pend ? 'לא נדגם' : 'ממתין…') + '</small></td>'; }, dr = (r, q) => r[q].drain || !r.pend || no[q] ? c2(r[q].drain) : '<td class="muted"><small>ממתין…</small></td>';
+  const ratio = (r, q) => '<td class="num">' + (r[q].ratio != null ? '×' + fmt(r[q].ratio, 2) : '—') + '</td>';
+  const S = irrCompareSum(rows), sg = (v) => '<bdi dir="ltr">' + (v > 0 ? '+' : '') + fmt(v, 2) + '</bdi>', line = (name, g) => { const p = [['EC', g.ec], ['pH', g.ph]].filter((x) => x[1]).map((x) => x[0] + ' ' + sg(x[1].v) + ' (' + x[1].n + ' זוגות)'); return p.length ? '<div>' + name + ': ' + p.join(' · ') + '</div>' : ''; };
+  const sum = line('מיכל פחות אלדר', S.eldar) + line('Seymour דרום פחות מיכל', S.S) + line('Seymour צפון פחות מיכל', S.N);
+  const L = rows.filter((r) => Date.now() - r.t <= 3 * DAY).reverse();
+  return (fail.length ? '<p class="small" style="margin:0 2px 8px">⚠ לא נטען: ' + fail.join(' · ') + '</p>' : '') + '<div class="small" style="margin:0 2px 8px"><b>פער חציוני, 7 ימים</b>' + (sum || '<div class="muted">עוד אין 3 השקיות עם קריאה מהמיכל ומהמקור השני</div>') + '</div>' +
+    '<p class="muted small" style="margin:0 2px 8px">בכל תא EC, ומתחתיו pH. מיכל = החציון מרבע שעה לפני ההשקיה עד 5 דקות אחריה. עוד לא התייצב = מילוי או העברה פחות מרבע שעה לפני ההשקיה. לא נדגם = Seymour לא שאב מים (פחות מ-0.1 ליטר) או לא דיווח. נקז ÷ השקיה: שניהם מ-Seymour, באותו צד.</p>' +
+    (L.length ? '<div style="overflow-x:auto"><table class="ftab cmp"><thead><tr><th>מתי</th><th>מיכל השקיה</th><th>מאלדר – מילוי אחרון</th><th>השקיה דרום</th><th>השקיה צפון</th><th>נקז דרום</th><th>נקז צפון</th><th>נקז ÷ השקיה דרום</th><th>נקז ÷ השקיה צפון</th></tr></thead><tbody>' +
+      L.map((r) => '<tr><td>' + dm(r.t) + ' ' + hm(r.t) + (r.unsettled ? '<small class="uns">עוד לא התייצב</small>' : '') + '</td>' + c2(r.tank) + c2(r.fill, r.fill ? (dayKey(r.fill.t) === dayKey(r.t) ? '' : dm(r.fill.t) + ' ') + hm(r.fill.t) + (r.fill.mixed ? '' : ' · לפני ערבול') : '') + irr(r, 'S') + irr(r, 'N') + dr(r, 'S') + dr(r, 'N') + ratio(r, 'S') + ratio(r, 'N') + '</tr>').join('') + '</tbody></table></div>'
+      : '<p class="muted">אין השקיות מאלדר ב-3 הימים האחרונים</p>');
+}
+async function cmpTable() {
+  const box = $('cmpBox');
+  try { const j = await irrCompareLoad(7); box.className = ''; box.innerHTML = cmpHtml(j.rows, j.fail, j.off); } catch (e) { box.textContent = e.message; }
+}
 const STEER = { days: null, sel: 0, at: 0 };
 async function loadSteer(force) {
   if (!isGrowRoom() || (!force && Date.now() - STEER.at < 5 * 60000)) return; STEER.at = Date.now();
@@ -556,7 +576,7 @@ $('tGo').onclick = () => {
 
 /* ---------- details under the rubrics: every tank fill, and the days ---------- */
 const MORE_ROOM = '<details class="dt card pn" id="dFeed"><summary>🧪 כל המילויים (אלדר)</summary><div id="feedList" class="msg">טוען…</div></details>' +
-    '<details class="dt card pn" id="dEat"><summary>🌿 קצב אכילת CO₂</summary><div id="eatBox" class="msg">טוען…</div></details><details class="dt card pn" id="dGas"><summary>🧯 סוללת CO₂</summary><div id="gasBox" class="msg">טוען…</div></details><details class="dt card pn" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
+    '<details class="dt card pn" id="dCmp"><summary>⚖️ מיכל · אלדר · Seymour – לפי השקיה</summary><div id="cmpBox" class="msg">טוען…</div></details><details class="dt card pn" id="dEat"><summary>🌿 קצב אכילת CO₂</summary><div id="eatBox" class="msg">טוען…</div></details><details class="dt card pn" id="dGas"><summary>🧯 סוללת CO₂</summary><div id="gasBox" class="msg">טוען…</div></details><details class="dt card pn" id="dDays"><summary>📅 לפי יום – השקיות, ירידה, ייבוש</summary><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>תאריך</th><th>יום</th><th>השקיות</th><th>נכנסו</th><th>ירידה</th><th>ייבוש מקס׳</th><th>VPD ממוצע</th></tr></thead><tbody id="days"></tbody></table></div></details>';
 /* a phone of the owner that has no key yet (signed in before the lock, or signed out by a new PIN): asks for his PIN once */
 function keyBox() {
   const b = $('irrKey'); if (!b || b.innerHTML || !SET.owner || store.get('ownerKey')) return;
@@ -568,6 +588,7 @@ function more() {
   if (!$('more').innerHTML) $('more').innerHTML = !PRIV ? MORE_ROOM : '<div id="irrKey"></div><details class="dt card" id="dSteer" open><summary>🎯 Crop steering – שלבי ההשקיה P1 · P2 · P3</summary><div id="steerBox" class="msg">טוען…</div></details><details class="dt card" id="dIrr"><summary>💦 השקיות – אלדר מול המשקל</summary><div id="irrList" class="msg">טוען…</div></details>';
   if (PRIV) { $('dIrr').ontoggle = () => { if ($('dIrr').open) irrTable(); }; $('dSteer').ontoggle = () => { if ($('dSteer').open) steerCard(); }; keyBox(); steerCard(); return; }
   $('dFeed').ontoggle = () => { if ($('dFeed').open) feedTable(); };
+  $('dCmp').ontoggle = () => { if ($('dCmp').open) cmpTable(); };
   $('dEat').ontoggle = () => { if ($('dEat').open) eatCard(); };
   $('dGas').ontoggle = () => { if ($('dGas').open) gasCard(api('action=gas')); };
   $('dDays').ontoggle = () => { if ($('dDays').open) cached('grow7', 'action=grow&days=7', (j) => days(j), () => {}); };
